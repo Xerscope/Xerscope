@@ -19,9 +19,9 @@ from xerkit import snap, todo
 
 from xerscope.analysis import query
 from xerscope.analysis.ask import generated
-from xerscope.analysis.standards import loads_standard, parse_target
-from xerscope.analysis.task_filters import fold
-from xerscope.app import file_headers, table_filters, ui
+from xerscope.analysis.quality.standards import loads_standard, parse_target
+from xerscope.analysis.schedule.task_filters import fold
+from xerscope.app.base import file_headers, table_filters, ui
 from xerscope.xer import XerError, parse_text
 from xerscope.xer.parser import _Reader
 

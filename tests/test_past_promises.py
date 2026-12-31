@@ -27,10 +27,10 @@ from test_app import APP
 from xerkit import FM, done, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.against_baseline import past_promises
-from xerscope.analysis.against_baseline.asked_finishes import WorkPart, finishes_asked_funnel
-from xerscope.analysis.against_baseline.pace import planned_finishes
-from xerscope.app import ui
+from xerscope.analysis.against_baseline.completion_rate import past_promises
+from xerscope.analysis.against_baseline.completion_rate.asked_finishes import WorkPart, finishes_asked_funnel
+from xerscope.analysis.against_baseline.completion_rate.pace import planned_finishes
+from xerscope.app.base import ui
 from xerscope.store import SnapshotStore
 from xerscope.viz import charts
 

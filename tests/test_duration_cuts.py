@@ -24,7 +24,7 @@ import pandas as pd
 import pytest
 from xerkit import FM, SM, active, done, hours, snap, todo
 
-from xerscope.analysis.cpm import ScheduleError, schedule
+from xerscope.analysis.schedule.cpm import ScheduleError, schedule
 from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts, uncut_durations_kept
 from xerscope.xer import Snapshot
 

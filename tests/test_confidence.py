@@ -14,16 +14,20 @@ from test_app import APP
 from test_evm_weekly import FRIDAYS, PLAN_1, PROGRESS, tasks_at
 from xerkit import snap, xer_text
 
-from xerscope.analysis.baseline import Baseline
-from xerscope.analysis.confidence import (
+from xerscope.analysis.against_baseline.confidence import (
     changed_tasks,
     confidence_pct,
     confidence_reading,
     spi_range,
     tasks_since_baseline,
 )
-from xerscope.analysis.task_filters import CodeFilter
-from xerscope.analysis.week_by_week import tasks_of_the_week, tasks_of_the_weeks, weeks_on_their_schedule
+from xerscope.analysis.against_baseline.week_by_week import (
+    tasks_of_the_week,
+    tasks_of_the_weeks,
+    weeks_on_their_schedule,
+)
+from xerscope.analysis.schedule.baseline import Baseline
+from xerscope.analysis.schedule.task_filters import CodeFilter
 from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")

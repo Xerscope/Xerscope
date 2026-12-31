@@ -11,7 +11,7 @@ from xerkit import FM, snap, todo
 
 import xerscope
 from xerscope.analysis import Baseline
-from xerscope.analysis.explain import explain
+from xerscope.analysis.quality.explain import explain
 from xerscope.xer import xer_files
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -52,7 +52,8 @@ def test_an_anonymizer_is_not_served_for_a_baseline_file_replaced_under_the_same
     under the same name is other text, so the anonymizer of the old one does not serve it."""
     from xerkit import todo, xer_text
 
-    from xerscope.app import downloads, session
+    from xerscope.app import downloads
+    from xerscope.app.base import session
 
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
     update = xer_text([todo("A1")]).encode()
@@ -209,7 +210,7 @@ def test_a_check_that_errors_is_counted_as_an_error_not_as_not_applicable(app, m
     from dataclasses import replace
 
     from xerscope.analysis import builtin_standards
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     def boom(context, **params):
         raise ValueError("rule failed")

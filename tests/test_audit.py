@@ -99,8 +99,8 @@ def test_every_built_in_metric_round_trips_through_its_toml_block():
     """The block the page offers to copy loads back into the same metric (target, params, unit)."""
     import tomllib
 
-    from xerscope.analysis.audit import toml_block, with_settings
-    from xerscope.analysis.standards import parse_standard
+    from xerscope.analysis.quality.audit import toml_block, with_settings
+    from xerscope.analysis.quality.standards import parse_standard
 
     for standard in builtin_standards().values():
         for metric in standard.metrics:
@@ -121,7 +121,7 @@ def test_the_toml_block_is_written_as_the_standard_files_are():
     """The block is pasted into a standard file, which is UTF-8 (TOML v1.0.0, "a TOML file must be a
     valid UTF-8 encoded Unicode document"): the section sign of "PAM 200.1 §4.2" is written as
     itself, as in dcma.toml, not as a \\u00a7 escape."""
-    from xerscope.analysis.audit import toml_block
+    from xerscope.analysis.quality.audit import toml_block
 
     leads = next(metric for metric in builtin_standards()["DCMA"].metrics if metric.id == "DCMA-02")
     assert "§4.2" in leads.source
@@ -139,7 +139,7 @@ def test_the_toml_block_is_written_as_the_standard_files_are():
     ],
 )
 def test_audited_settings_are_checked_like_a_standard_file(target, params, message):
-    from xerscope.analysis.audit import with_settings
+    from xerscope.analysis.quality.audit import with_settings
 
     metric = builtin_standards()["P6"]["P6-04"]
     if message is None:
@@ -154,7 +154,7 @@ def test_audited_settings_are_checked_like_a_standard_file(target, params, messa
 def test_sets_partition_the_file(store):
     """Counted + checked-not-counted = checked, and checked + excluded = the file's activities
     (or relationships), for every check whose counted rows are checked rows."""
-    from xerscope.analysis.audit import _key, split
+    from xerscope.analysis.quality.audit import _key, split
 
     snapshot = store.latest
     for standard in builtin_standards().values():
@@ -171,7 +171,7 @@ def test_sets_partition_the_file(store):
 
 def test_bei_counts_completions_outside_the_due_set(store):
     """DCMA-14: early completions count in the numerator but are not due: shown apart, not lost."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     snapshot = store.latest
     result = run_standard(
@@ -188,7 +188,7 @@ def test_bei_early_completion_is_counted_and_shown_outside_the_due_set():
     Update, data date 03-09: A finished 03-05, E finished 03-06 (early), B not finished.
     Due by the data date: A, B, so denominator 2. Completed: A and E, so numerator 2, of which E
     is outside the due set: counted_outside 1, B is the only checked row not counted."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     def plan(finish: str) -> dict:
         return dict(early_start_date="2026-03-02 08:00", early_end_date=finish, target_end_date=finish, **hours(8))
@@ -224,7 +224,7 @@ def test_bei_early_completion_is_counted_and_shown_outside_the_due_set():
 
 def _long_cases(store):
     """(standard id, results, long table) of every built-in standard on the latest demo update."""
-    from xerscope.analysis.audit import sets_long
+    from xerscope.analysis.quality.audit import sets_long
 
     snapshot = store.latest
     for standard in builtin_standards().values():
@@ -235,7 +235,7 @@ def _long_cases(store):
 def test_the_long_table_counts_each_check_as_the_check_does(store):
     """Per check: `counted` rows number the numerator, `counted` + `checked` rows the denominator; a
     numerator row outside the checked set (BEI) is the one case where the two differ, and is told."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     assert {sid for sid, _, _ in _long_cases(store)} == {"P6", "DCMA", "DECM", "INTEGRITY"}
     for sid, results, table in _long_cases(store):
@@ -259,7 +259,7 @@ def test_the_long_table_counts_each_check_as_the_check_does(store):
 
 def test_the_long_table_is_the_audit_page_sets(store):
     """Same items as `split` gives the Audit page, set by set; nothing rebuilt."""
-    from xerscope.analysis.audit import _key, split
+    from xerscope.analysis.quality.audit import _key, split
 
     for sid, results, table in _long_cases(store):
         for result in results:
@@ -275,14 +275,14 @@ def test_the_long_table_is_the_audit_page_sets(store):
 
 
 def test_a_relationship_carries_the_fields_of_both_activities(store):
-    from xerscope.analysis.audit import PREFIXED_FIELDS
+    from xerscope.analysis.quality.audit import PREFIXED_FIELDS
 
     snapshot = store.latest
     activities = snapshot.activities.drop_duplicates("task_code").set_index("task_code")
     results = run_standard(
         builtin_standards()["P6"], AnalysisContext(snapshot, store, Baseline.from_snapshot(store.first))
     )
-    from xerscope.analysis.audit import sets_long
+    from xerscope.analysis.quality.audit import sets_long
 
     table = sets_long(results, snapshot)
     links = table[table["check_id"] == "P6-07"]
@@ -295,7 +295,7 @@ def test_a_relationship_carries_the_fields_of_both_activities(store):
 
 
 def test_by_check_cuts_the_long_table_without_losing_a_row(store):
-    from xerscope.analysis.audit import by_check
+    from xerscope.analysis.quality.audit import by_check
 
     for _, results, table in _long_cases(store):
         parts = by_check(table)
@@ -311,7 +311,7 @@ def test_by_check_cuts_the_long_table_without_losing_a_row(store):
 def _funnel():
     """Five tasks A to E. "not complete" (Oracle 101248) removes A and B: 3 left. "has hours"
     (model) removes none: 3 left. "in the report" (R1) removes C: 2 left."""
-    from xerscope.analysis.populations import Funnel
+    from xerscope.analysis.schedule.populations import Funnel
 
     rows = pd.DataFrame({"task_code": list("ABCDE"), "task_name": list("abcde"), "scratch": range(5)})
     funnel = Funnel(rows)
@@ -322,7 +322,7 @@ def _funnel():
 
 
 def test_funnel_table_lists_the_start_each_step_and_the_counted_items():
-    from xerscope.analysis.audit import funnel_table, step_rows
+    from xerscope.analysis.quality.audit import funnel_table, step_rows
 
     steps = [(row["step"], row["source"], row["removed"], row["left"]) for row in step_rows(_funnel())]
     assert steps == [
@@ -338,7 +338,7 @@ def test_funnel_table_lists_the_start_each_step_and_the_counted_items():
 
 
 def test_step_sources_name_each_source_once_and_removing_steps_those_that_took_rows_out():
-    from xerscope.analysis.audit import removing_steps, step_sources
+    from xerscope.analysis.quality.audit import removing_steps, step_sources
 
     funnel = _funnel()
     funnel.keep("started", "101248", lambda tasks: tasks["task_code"] != "E")  # a source already used
@@ -349,8 +349,8 @@ def test_step_sources_name_each_source_once_and_removing_steps_those_that_took_r
 def test_removed_set_shows_tasks_or_links_in_their_standard_columns():
     """The first step removed tasks A and B: "activities", their ID and name, the scratch column
     left out. A step that removed the link P -> S: "relationships", its two ends and type."""
-    from xerscope.analysis.audit import removed_set, removing_steps
-    from xerscope.analysis.populations import Step
+    from xerscope.analysis.quality.audit import removed_set, removing_steps
+    from xerscope.analysis.schedule.populations import Step
 
     subject, tasks = removed_set(removing_steps(_funnel())[0])
     assert subject == "activities" and tasks.columns.tolist() == ["task_code", "task_name"]
@@ -365,7 +365,7 @@ def test_counted_count_is_the_numerator_and_the_counted_rows_without_one():
     """A numerator of 7: 7. A numerator of 0 with three rows listed: 0, the check's own count.
     No numerator and three rows: 3."""
     from xerscope.analysis import CheckResult, Metric
-    from xerscope.analysis.audit import AuditSets, counted_count
+    from xerscope.analysis.quality.audit import AuditSets, counted_count
 
     metric = Metric(id="T-01", name="check", standard="T", rule="p6_01_logic")
     three_rows = pd.DataFrame({"task_code": ["A", "B", "C"]})
@@ -386,7 +386,7 @@ def _dangling(**params):
 
 
 def test_kept_params_are_those_that_differ_from_the_rule_or_that_the_standard_sets():
-    from xerscope.analysis.audit import kept_params
+    from xerscope.analysis.quality.audit import kept_params
 
     # the rule's own values picked again, the list as the page's widget returns it: nothing to hold
     assert kept_params(_dangling(), {"end": "finish", "exclude": ["complete"]}) == {}
@@ -404,7 +404,7 @@ def test_kept_params_are_those_that_differ_from_the_rule_or_that_the_standard_se
 def test_has_same_settings_compares_the_parameters_and_the_target():
     """P6-04 as the standard sets it: 352 hours, target < 5%. Typed again as it is: the same.
     264 hours, or < 3%, or the target "info": another check."""
-    from xerscope.analysis.audit import has_same_settings, with_settings
+    from xerscope.analysis.quality.audit import has_same_settings, with_settings
 
     metric = builtin_standards()["P6"]["P6-04"]
     assert (metric.params, metric.threshold_label) == ({"limit_hours": 352}, "< 5%")
@@ -417,7 +417,7 @@ def test_has_same_settings_compares_the_parameters_and_the_target():
 def test_settings_table_gives_each_setting_now_by_default_and_what_it_accepts():
     """P6-04 audited at 264 hours and < 3%: the target reads < 3% for a standard at < 5%, the limit
     264 for a rule at 352. A closed list names its values, a yes / no parameter says so."""
-    from xerscope.analysis.audit import TARGET_FORMS, settings_table, with_settings
+    from xerscope.analysis.quality.audit import TARGET_FORMS, settings_table, with_settings
 
     standard_metric = builtin_standards()["P6"]["P6-04"]
     audited = with_settings(standard_metric, "< 3%", {"limit_hours": 264})
@@ -436,7 +436,7 @@ def test_settings_table_gives_each_setting_now_by_default_and_what_it_accepts():
 def _float(target=None, unit="%", **params):
     """A check on the rule "float" (defaults: op ">", value 44, unit "days", value_max 0)."""
     from xerscope.analysis import Metric
-    from xerscope.analysis.standards import parse_target
+    from xerscope.analysis.quality.standards import parse_target
 
     comparator, threshold = parse_target(target, unit)
     return Metric(
@@ -456,8 +456,8 @@ def test_the_form_puts_what_a_measure_is_compared_with_on_one_row():
     """``op``, ``value``, ``value_max`` and ``unit`` are one question (flagged when the float is from
     0 to 20 days): one row, in that order, where the rule's signature puts ``op``. Every other
     parameter is a row of its own, and a rule that compares nothing has no such row."""
-    from xerscope.analysis.audit import form_rows
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.audit import form_rows
+    from xerscope.analysis.quality.rules import RULES
 
     assert form_rows("float") == [("op", "value", "value_max", "unit"), ("exclude",)]
     assert form_rows("duration") == [("field",), ("op", "value", "unit"), ("exclude",)]
@@ -473,7 +473,7 @@ def test_the_form_puts_what_a_measure_is_compared_with_on_one_row():
 def test_a_band_bound_is_read_only_by_a_band():
     """``rules._within`` reads ``value_max`` for ``op = "between"`` alone: a form that asked for it
     under another operator would take a number the check ignores."""
-    from xerscope.analysis.rules import is_read
+    from xerscope.analysis.quality.rules import is_read
 
     assert is_read("value_max", {"op": "between"})
     assert not any(is_read("value_max", {"op": op}) for op in ("<", "<=", ">", ">="))
@@ -485,7 +485,7 @@ def test_a_band_bound_is_read_only_by_a_band():
 def test_the_settings_are_said_in_sentences_the_parameters_then_the_target():
     """The two comparisons of a check read apart: what flags a task, then the result that passes,
     in the words of the formula under it (flagged / checked)."""
-    from xerscope.analysis.explain import settings_lines
+    from xerscope.analysis.quality.explain import settings_lines
 
     assert settings_lines(_float("< 5%", op="<=", value=40)) == [
         "Excludes: completed tasks.",
@@ -506,8 +506,8 @@ def test_the_settings_are_said_in_sentences_the_parameters_then_the_target():
 
 
 def test_every_built_in_metric_has_its_settings_in_sentences():
-    from xerscope.analysis.explain import _population, settings_lines
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.explain import _population, settings_lines
+    from xerscope.analysis.quality.rules import RULES
 
     for standard in builtin_standards().values():
         for metric in standard.metrics:

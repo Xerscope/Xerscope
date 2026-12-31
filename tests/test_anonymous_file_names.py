@@ -12,9 +12,9 @@ import pytest
 from xerkit import done, todo, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.changelog import changelog
-from xerscope.analysis.evm import earned
-from xerscope.analysis.progress import progress_delta
+from xerscope.analysis.against_baseline.evm import earned
+from xerscope.analysis.updates.changelog import changelog
+from xerscope.analysis.updates.progress import progress_delta
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.diagnostic import diagnostic_frames
 from xerscope.export import zip_tables

@@ -1,12 +1,13 @@
-"""Delay analysis page: the half-step reading of one week and its series (analysis/forensics.py)."""
+"""Delay analysis page: the half-step reading of one week and its series (analysis/updates/forensics.py)."""
 
 from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.cpm import ScheduleError
-from xerscope.analysis.delay_by_code import delay_by_code
-from xerscope.analysis.forensics import (
+from xerscope.analysis.readings import KPI_FORMULAS
+from xerscope.analysis.schedule.cpm import ScheduleError
+from xerscope.analysis.updates.delay_by_code import delay_by_code
+from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
     MUST_FINISH_BY,
@@ -17,7 +18,7 @@ from xerscope.analysis.forensics import (
     longest_path_float_d,
     revisions_by_horizon,
 )
-from xerscope.analysis.longest_path import (
+from xerscope.analysis.updates.longest_path import (
     SWITCHED,
     change_counts,
     longest_path,
@@ -26,9 +27,8 @@ from xerscope.analysis.longest_path import (
     path_churn,
     path_commitments,
 )
-from xerscope.analysis.progress import kept_count
-from xerscope.analysis.readings import KPI_FORMULAS
-from xerscope.app import ui
+from xerscope.analysis.updates.progress import kept_count
+from xerscope.app.base import ui
 from xerscope.app.cache import (
     memo,
 )
@@ -83,7 +83,7 @@ def show_engine_gap(read, old, new) -> None:
 
 
 def show_kpis(read, new) -> None:
-    """Readout of the week; the formulas are those of analysis/explain.py."""
+    """Readout of the week; the formulas are those of analysis/quality/explain.py."""
     float_d = longest_path_float_d(new)
     ui.kpis(
         [

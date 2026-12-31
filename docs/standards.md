@@ -4,8 +4,8 @@ Built in: **P6 Check Schedule** (P6 Professional 24), **DCMA DECM v8.0** (its sc
 metrics, 21 Aug 2025), **DCMA 14-Point** (legacy, still the common screen),
 **Integrity** (does the file match a P6-exact recalculation) and **your own standard**.
 All are TOML files (`src/xerscope/standards/`). The four built-in ones name one explicit
-function per check (`analysis/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML only gives
-each its target; your own standard picks parameterised rules from `analysis/rules.py` and sets
+function per check (`analysis/quality/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML only gives
+each its target; your own standard picks parameterised rules from `analysis/quality/rules.py` and sets
 their parameters, population and target.
 
 GAO-16-89G and NDIA PASEG v6.1 are out of scope for now (notes at the end).
@@ -72,7 +72,7 @@ Invalid Progress Dates is one check of the dialog but two lines of the report (b
 date, each with its own target, P6 Professional 26.8): P6-10a and P6-10b.
 P6-15 to P6-17 (out of sequence, dangling start, dangling finish) are not in 101248; they
 are written from R1 alone, and their open points are marked `UNRESOLVED` in the
-rule docstrings (`analysis/p6/check_schedule.py`). Among them: P6-16 and P6-17 read the
+rule docstrings (`analysis/quality/p6/check_schedule.py`). Among them: P6-16 and P6-17 read the
 relationships the project holds (`Snapshot.relationships`), not the external-link flags P6-01 reads
 (46291). A predecessor in a project that is not in the file is dropped by the model, so it neither
 makes a task dangling nor drives it; a successor in another project belongs to that project's
@@ -188,11 +188,11 @@ error (no such file, unreadable XER or CSV, invalid standard), reported as one
 (`PROJECT.sum_base_proj_id`, `Snapshot.file_baseline`), the project baseline Check Schedule reads for
 Late Activities and BEI (101248, P6 Professional 25 help). A file without a usable one falls back on
 `--baseline` or `--planned-baseline`, else none. It is the app's "Baseline in each file"
-(`analysis.baseline.baseline_in_file`, shared by both).
+(`analysis.schedule.baseline.baseline_in_file`, shared by both).
 
 On the Schedule health page, "Compare with a P6 Check Schedule report" does the same on the
 update and baseline picked there: type the report's counts or upload that CSV; lines left empty are
-not compared (`compare_counts` in `analysis/checks.py`, shared with `check --expect`). Nothing typed
+not compared (`compare_counts` in `analysis/quality/checks.py`, shared with `check --expect`). Nothing typed
 or uploaded is kept on the server.
 
 The Schedule health page shows the same results as `xerscope check` when both read the same
@@ -221,7 +221,7 @@ answer; DECM's status date is P6's data date.
 | 06A212a | Out of sequence | FS (S.AS\|S.FS) < P.FF, SS (S.AS\|S.FS) < P.FS, FF (S.AF\|S.FF) < P.FF, SF (S.AF\|S.FF) < P.FS | X = 0 |
 | 06A401a | Critical path test | longest path, +600 wd moves the finish | pass |
 | 06A501a | Missing baseline dates | without baseline start or finish / all (summaries excluded) | ≤ 5 % |
-| 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual | ≤ 10 % |
+| 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual in that earlier update | ≤ 10 % |
 | 06A505a | In progress without actual start | % complete > 0 or status in progress, no actual start / with that progress | ≤ 5 % |
 | 06A505b | Complete without actual finish | 100 % or status complete, no actual finish / with that completion | ≤ 5 % |
 | 06A506a | Actual dates after the status date | actual start or finish after the data date / with an actual start | ≤ 5 % |
@@ -340,7 +340,7 @@ reproduce yet. The Schedule health page prints this text above the results.
 |---|---|---|---|---|
 | INT-01 | stored early/late dates and total float = a P6-exact recalculation; the note gives the latest early finish stored and recalculated, and the activities with external dates | Scheduling Results: "Latest Early Finish Date"; Exceptions: "Activities with external dates" | [99351](https://docs.oracle.com/cd/G48897_01/p6help/en/99351.htm), [99352](https://docs.oracle.com/cd/G48897_01/p6help/en/99352.htm) | <= 0% |
 | INT-02 | started activities whose FS predecessor is not complete or SS predecessor not started at the data date (same reading as P6-15; FF and SF not listed) | Warnings: "Out of sequence activities" | [99350](https://docs.oracle.com/cd/G48897_01/p6help/en/99350.htm); link types calibrated on a P6 Check Schedule report | info |
-| INT-03 | stored resource-assignment remaining dates = the recalculation | none (xerscope) | `analysis/cpm.py` | <= 0% |
+| INT-03 | stored resource-assignment remaining dates = the recalculation | none (xerscope) | `analysis/schedule/cpm.py` | <= 0% |
 | INT-04 | activities on a relationship loop (not those downstream of it) | Errors: "Activities that have invalid relationship loops" | [99374](https://docs.oracle.com/cd/G48897_01/p6help/en/99374.htm) | <= 0 |
 | INT-05 | activities with no predecessor or no successor, unfiltered (P6-01 applies the Check Schedule exclusions) | Warnings: "Activities without predecessors", "Activities without successors" | [99350](https://docs.oracle.com/cd/G48897_01/p6help/en/99350.htm) | info |
 | INT-06 | activities with an actual start or finish after the data date, unfiltered (P6-10b / 06A506a apply exclusions) | Warnings: "Activities with actual date later than data date" | [99350](https://docs.oracle.com/cd/G48897_01/p6help/en/99350.htm) | <= 0 |
@@ -406,7 +406,7 @@ the `[[metric]]` table to paste here.
 
 | Source | Version | Used for |
 |---|---|---|
-| AACE RP 29R-03, Forensic Schedule Analysis | rev. April 25, 2011 (the current revision in AACE's catalog, Nov 2026; a draft update was posted for member comment in 2023 and is not published) | MIP 3.4 "Observational / Dynamic / Contemporaneous Split", 3.4.K.4 (bifurcation, the progress-only half-step update): the reading of each week, `analysis/forensics.py`, Delay analysis page ([formulas.md](formulas.md) 5.1). 3.4.K.4.b defines the progress data, 3.4.K.4 the non-progress revisions, 3.4.K.4.f and 3.4.E.13/E.16 the sums, 3.4.K.4.g the period check. Source validation SVP 2.1 (baseline) and 2.3 (updates) are the analyst's; the checks of the other standards serve them. 3.4.E.9 and SVP 2.3.B.6: the longest path of each update and what entered or left it, `analysis/longest_path.py` ([formulas.md](formulas.md) 5.2). Not implemented: 3.4.E.5 interim milestones, 3.4.G near-critical set, 4.2 concurrency, 4.3 float ownership, 4.4 mitigation; MIP 3.7 (TIA) |
+| AACE RP 29R-03, Forensic Schedule Analysis | rev. April 25, 2011 (the current revision in AACE's catalog, Nov 2026; a draft update was posted for member comment in 2023 and is not published) | MIP 3.4 "Observational / Dynamic / Contemporaneous Split", 3.4.K.4 (bifurcation, the progress-only half-step update): the reading of each week, `analysis/updates/forensics.py`, Delay analysis page ([formulas.md](formulas.md) 5.1). 3.4.K.4.b defines the progress data, 3.4.K.4 the non-progress revisions, 3.4.K.4.f and 3.4.E.13/E.16 the sums, 3.4.K.4.g the period check. Source validation SVP 2.1 (baseline) and 2.3 (updates) are the analyst's; the checks of the other standards serve them. 3.4.E.9 and SVP 2.3.B.6: the longest path of each update and what entered or left it, `analysis/updates/longest_path.py` ([formulas.md](formulas.md) 5.2). Not implemented: 3.4.E.5 interim milestones, 3.4.G near-critical set, 4.2 concurrency, 4.3 float ownership, 4.4 mitigation; MIP 3.7 (TIA) |
 | AACE RP 52R-06, Prospective Time Impact Analysis | May 4, 2017 | not implemented; the source for a TIA later |
 | Ballard and Tommelein, "2020 Current Process Benchmark for the Last Planner System of Project Planning and Control", Lean Construction Journal, 2021, pp. 53-155 | — | lookahead planning as where work is made ready: the split of a week's revisions within and beyond the lookahead ([formulas.md](formulas.md) 5.1). The split and its 6-week default are xerscope's; the benchmark's text was not read beyond its summary |
 | Hamzeh and Emdanat, "Last Planner System: the need for new metrics", IGLC | — | PPC does not account for the criticality of a task: the commitments on the longest path ([formulas.md](formulas.md) 5.2). Abstract read only; a conference paper |

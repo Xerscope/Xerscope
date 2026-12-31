@@ -29,8 +29,7 @@ import pytest
 from pandas.testing import assert_frame_equal
 from xerkit import done, hours, snap, todo
 
-from xerscope.analysis import cpm
-from xerscope.analysis.schedule import event_fragnet
+from xerscope.analysis.schedule import cpm, event_fragnet
 
 T = pd.Timestamp
 FIRST_DAY = T("2026-03-02")

@@ -7,7 +7,7 @@ from dataclasses import replace
 import pandas as pd
 
 from ....xer import Snapshot
-from ...cpm import Options, Recalculation, schedule
+from ..cpm import Options, Recalculation, schedule
 
 
 def recalculated(snapshot: Snapshot) -> Recalculation:

@@ -198,7 +198,7 @@ def ss_lead_from_held_start(snapshot) -> set[str]:
     predecessor whose remaining start is the data date (SS leads from started work agree there) and an
     unstarted one are not named.
     """
-    from ..analysis.cpm import schedule
+    from ..analysis.schedule.cpm import schedule
 
     if snapshot.data_date is None:
         return set()
@@ -288,7 +288,7 @@ def mpxj_inconsistent(snapshot, comparison: pd.DataFrame) -> set[str]:
     early and late spans equal the remaining duration; FS / SS successors start, FF / SF
     successors finish, no earlier than the relationship allows.
     """
-    from ..analysis.cpm import Options, Recalculation
+    from ..analysis.schedule.cpm import Options, Recalculation
 
     cpm_run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
     tasks = snapshot.by_code
@@ -547,7 +547,7 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
     placeholders (synthetic files), so judge ``xs_mpxj`` there. Dates agree only on the
     same clock time; float on the same number of hours.
     """
-    from ..analysis.cpm import CalendarAxes, axis_date_range, schedule
+    from ..analysis.schedule.cpm import CalendarAxes, axis_date_range, schedule
 
     path = Path(path)
     snapshot = build_snapshot(read_xer(path), project_code)
@@ -639,7 +639,7 @@ def driving_crosscheck(path: str | Path, project_code: str | None = None) -> pd.
     successor elsewhere (a date difference, judged by ``cpm_crosscheck``), else a ``P6_SETTLED`` or ``UNRESOLVED``
     key, else None: a difference no known case explains.
     """
-    from ..analysis.cpm import CalendarAxes, axis_date_range, schedule
+    from ..analysis.schedule.cpm import CalendarAxes, axis_date_range, schedule
 
     path = Path(path)
     snapshot = build_snapshot(read_xer(path), project_code)

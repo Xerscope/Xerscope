@@ -2,7 +2,7 @@
 timeline on the right, one row each, WBS rows folding open and closed in the browser.
 
 Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``, its helpers
-(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
+(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/base/ui.py: GANTT). Encoding:
 - Bar colour = float category (critical / near critical / normal / complete), legend shown.
 - Hollow outline behind a bar = the same activity in the comparison snapshot (previous
   update or baseline), so slippage reads as the bar leaving its outline.
@@ -25,7 +25,7 @@ from importlib.resources import files
 import numpy as np
 import pandas as pd
 
-from ..analysis.wbs import ROOT
+from ..analysis.schedule.wbs import ROOT
 from ..config import DEFAULT_SETTINGS, Settings
 from .gantt_logic import LINK_COLOURS, drawn_links, mark_path
 
@@ -138,7 +138,7 @@ def _compare_columns(activities: pd.DataFrame, compare: pd.DataFrame | None, sna
 
 
 def _wbs_row(node, top: str, top_depth: int, shown: set[str]) -> dict:
-    """The row of one WBS node (a roll-up row of ``analysis.wbs.rollup``) for the component."""
+    """The row of one WBS node (a roll-up row of ``analysis.schedule.wbs.rollup``) for the component."""
     parent = None if node.wbs_id == top else (node.parent if node.depth > 1 else ROOT)
     return {
         "id": f"w:{node.wbs_id}",
@@ -202,7 +202,7 @@ def gantt_rows(
 ) -> list[dict]:
     """One row per WBS node, each followed by its own activities, in P6 order.
 
-    ``nodes`` is analysis.wbs.rollup output for the branch to draw, its first row the
+    ``nodes`` is analysis.schedule.wbs.rollup output for the branch to draw, its first row the
     branch's top node; ``tasks`` the activities to draw, with a ``category`` column.
     Activities on a node outside ``nodes`` go under the top node. ``keep_empty`` False
     drops WBS rows with no activity below them (a filter is on). WBS rows carry the
@@ -297,7 +297,7 @@ def gantt_data(
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
-    ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
+    ``links``, ``path``: ``analysis.updates.relationship_changes.RelationshipChanges`` (no link drawn without them);
     ``logic_since``: the update they are compared with; ``task``: ``task_sheet.task_sheet`` of the one picked;
     ``logic_request``: not 0 when the links are awaited; the chart asks for them once (trigger "logic").
     ``sequence``: the row ids highlighted until a task is picked.
@@ -362,7 +362,7 @@ GANTT_SCRIPTS = [
 
 
 def gantt_assets() -> dict[str, str]:
-    """The component's markup, stylesheet and script (app/ui.py registers them once)."""
+    """The component's markup, stylesheet and script (app/base/ui.py registers them once)."""
     return component_assets("gantt", helpers=GANTT_SCRIPTS)
 
 

@@ -8,24 +8,31 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import (
+from xerscope.analysis.schedule.baseline import (
     DEFAULT_EV_BASIS,
     EV_BASES,
     KIND_CHOSEN,
-    KIND_EXACT,
     KIND_FALLBACK,
-    KIND_IN_FILE,
     KIND_NONE,
-    KIND_PICKED,
-    KIND_PLANNED,
     KIND_PROBABLE,
+    KIND_TEXT,
     absent_project_baselines,
     other_project_baselines,
     project_codes,
     renumbered,
     uses_project_baseline,
 )
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
+    BASELINE_ASKED,
+    BASELINE_SET,
+    BL_EACH,
+    BL_FILE,
+    BL_NONE,
+    BL_PLANNED,
+    counted,
+    session_cache,
+)
 from xerscope.app.baseline_export import baseline_export_or_error, is_undecided
 from xerscope.app.baseline_file import (
     BASELINE_FILES,
@@ -37,16 +44,6 @@ from xerscope.app.baseline_file import (
 from xerscope.app.baseline_window import baseline_options, baseline_short_name, fallback_choices
 from xerscope.app.baselines import apply_fallback_choice, baseline_for, baseline_from_choice, data_identity, kind_of
 from xerscope.app.kept_baselines import keep_baselines
-from xerscope.app.session import (
-    BASELINE_ASKED,
-    BASELINE_SET,
-    BL_EACH,
-    BL_FILE,
-    BL_NONE,
-    BL_PLANNED,
-    counted,
-    session_cache,
-)
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
@@ -65,18 +62,6 @@ def _describe_baseline(sidebar, store: SnapshotStore, baseline: Baseline) -> lis
             )
         ]
     return []
-
-
-KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.baseline.KIND_*``)
-    KIND_IN_FILE: "the baseline of its file",
-    KIND_EXACT: "the baseline it names, from the export",
-    KIND_PROBABLE: "an uncertain baseline",
-    KIND_CHOSEN: "a baseline chosen in the window",
-    KIND_FALLBACK: "the fallback",
-    KIND_PLANNED: "its planned dates",
-    KIND_PICKED: "the baseline picked for it",
-    KIND_NONE: "no baseline",
-}
 
 
 def _kinds(store: SnapshotStore) -> dict[str, str]:

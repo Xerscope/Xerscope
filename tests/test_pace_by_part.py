@@ -28,11 +28,11 @@ from test_pace import (
 from xerkit import FM, ROOT_WBS, snap, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.against_baseline import pace
+from xerscope.analysis.against_baseline.completion_rate import pace
+from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.analysis.readings import PACE_LIMITS
-from xerscope.analysis.variance_by_group import WBS_LEVEL_1
 from xerscope.anonymize import Anonymizer
-from xerscope.app.session import GANTT_ORIGIN, PAGE_SHOWN
+from xerscope.app.base.session import GANTT_ORIGIN, PAGE_SHOWN
 
 NO_CODE = "(no value)"
 PLAN_DATE = "2026-03-30 08:00"

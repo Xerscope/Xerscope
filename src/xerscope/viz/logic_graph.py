@@ -1,7 +1,7 @@
 """Trace Logic: one activity, its predecessors on the left, its successors on the right.
 
 ``logic_graph_data`` places the activities and words their changes; ``logic_graph.js`` and
-``logic_graph.css`` draw them as a Streamlit component (app/ui.py: LOGIC_GRAPH). Encoding:
+``logic_graph.css`` draw them as a Streamlit component (app/base/ui.py: LOGIC_GRAPH). Encoding:
 - One box per layer, nearest the task first; a card on the longest path carries the Gantt's amber line.
 - A link's line and label say what happened to it: added, deleted, changed; thick where it drives.
 - A gain or a loss is written with its sign, as in the changelog: a later date reads negative.
@@ -45,12 +45,12 @@ def logic_graph_data(
     layers: tuple[int, int] = (1, 1),
     previous: str = "",
 ) -> dict:
-    """Return the component's data, all plain JSON values, from the fields of ``analysis.logic_graph.LogicGraph``.
+    """Return the component's data, plain JSON values, from the fields of ``analysis.updates.logic_graph.LogicGraph``.
 
     ``since``: the date of the update compared with, "" when there is none. ``by_update``: the series seen
-    from the task, ``{"updates": status dates, "states": analysis.logic_history.change_by_update, "task":
-    analysis.logic_history.task_by_update}``; without it the cards have no cell per update and there is no history.
-    ``layers``: the links followed before and after the task, as the steppers show them. ``previous``: the
+    from the task, ``{"updates": status dates, "states": analysis.updates.logic_history.change_by_update, "task":
+    analysis.updates.logic_history.task_by_update}``; without it the cards have no cell per update and there is no
+    history. ``layers``: the links followed before and after the task, as the steppers show them. ``previous``: the
     name of the task traced before this one, "" for the first.
     """
     by_update = by_update or {"updates": [], "states": {}, "task": None}
@@ -316,5 +316,5 @@ def _driving_change(link) -> str:
 
 
 def logic_graph_assets() -> dict[str, str]:
-    """Return the component's markup, stylesheet and script (app/ui.py registers them once)."""
+    """Return the component's markup, stylesheet and script (app/base/ui.py registers them once)."""
     return component_assets("logic_graph", helpers=["pan_zoom.js", "logic_graph_words.js", "logic_graph_cards.js"])

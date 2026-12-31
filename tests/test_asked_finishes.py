@@ -23,10 +23,10 @@ from test_pace import STATUS_DATE, finished_on, open_until, update_of, working_d
 from test_pace_by_part import NO_CODE, PLAN_DATE, due_together, every_task, three_parts, trade_codes
 from xerkit import FM, ROOT_WBS, todo, xer_text
 
-from xerscope.analysis.against_baseline import asked_finishes, pace
-from xerscope.analysis.variance_by_group import WBS_LEVEL_1
+from xerscope.analysis.against_baseline.completion_rate import asked_finishes, pace
+from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.anonymize import Anonymizer
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 COLUMNS = ["task_code", "task_name", "start", "finish", "due_before", "total_float_d", "wbs_code"]
 WHOLE_PROJECT = "The whole project"

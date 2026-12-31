@@ -22,9 +22,9 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP, PAGES, page_file
 
 import xerscope
-from xerscope.analysis.forensics import STEP_NAMES
 from xerscope.analysis.readings import READINGS
-from xerscope.app import ui
+from xerscope.analysis.updates.forensics import STEP_NAMES
+from xerscope.app.base import ui
 
 pytestmark = pytest.mark.oracle("characterization")
 

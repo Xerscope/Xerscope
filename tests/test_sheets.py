@@ -12,7 +12,7 @@ import pytest
 
 import xerscope
 from xerscope.analysis import builtin_standards
-from xerscope.analysis.audit import sheet
+from xerscope.analysis.quality.audit import sheet
 
 PACKAGE = Path(xerscope.__file__).parent
 MODEL = "\n".join(path.read_text(encoding="utf-8") for path in sorted((PACKAGE / "xer").glob("*.py")))
@@ -86,7 +86,7 @@ def p6_results(store):
 def test_the_rule_the_sheet_and_the_standard_name_the_same_steps(p6_results, metric_id):
     """Each population step of the rule is listed in the sheet in the same order with the same
     source; the source is named in the metric's `source` in p6.toml and linked from the sheet."""
-    from xerscope.analysis.populations import STEP_SOURCES
+    from xerscope.analysis.schedule.populations import STEP_SOURCES
 
     result = p6_results[metric_id]
     metric = result.metric
@@ -110,7 +110,7 @@ def test_the_rule_the_sheet_and_the_standard_name_the_same_steps(p6_results, met
 def test_the_rule_docstring_excludes_what_its_steps_remove(p6_results, metric_id):
     """The 'Excludes:' line Schedule health shows lists exactly the activity steps (any order);
     a link rule says which relationships it counts; a rule without step says nothing is excluded."""
-    from xerscope.analysis.explain import LINKS_TEXT
+    from xerscope.analysis.quality.explain import LINKS_TEXT
 
     result = p6_results[metric_id]
     lines = RULES_POPULATION(result.metric.rule)
@@ -127,7 +127,7 @@ def test_the_rule_docstring_excludes_what_its_steps_remove(p6_results, metric_id
 
 
 def RULES_POPULATION(rule_name: str) -> tuple[str, ...]:
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     return RULES[rule_name].population
 
@@ -142,7 +142,7 @@ def test_funnel_ends_on_the_denominator_and_removes_the_excluded(store, standard
     """start - every step's removals = denominator, for every metric of the four standards; for P6 the rows
     removed are the Audit page's Excluded tab."""
     from xerscope.analysis import AnalysisContext, Baseline, run_standard
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     for snapshot in store:
         context = AnalysisContext(snapshot, store, Baseline.from_snapshot(store.first))

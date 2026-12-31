@@ -15,8 +15,8 @@ from streamlit.testing.v1 import AppTest
 from xerkit import FM, todo, xer_text
 
 import xerscope
-from xerscope.analysis.progress import codes_to_follow
-from xerscope.analysis.task_filters import rows_of_tasks
+from xerscope.analysis.schedule.task_filters import rows_of_tasks
+from xerscope.analysis.updates.progress import codes_to_follow
 
 pytestmark = pytest.mark.oracle("property")
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")

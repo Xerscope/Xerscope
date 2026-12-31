@@ -14,7 +14,7 @@ from file_projects import two_projects
 from test_baseline_choice import DATES, _done, _is_waiting, _read, _started
 from test_file_baseline import _export_of_versions, _series_and_export
 
-from xerscope.app.session import BL_EACH, BL_FILE, BL_NONE
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_NONE
 
 pytestmark = pytest.mark.oracle("standard")
 

@@ -10,7 +10,7 @@ import tomllib
 from dataclasses import dataclass, replace
 from importlib import resources
 
-from ..analysis.standards import decode
+from ..analysis.quality.standards import decode
 
 TEXT = "text"  # the one kind with no figure: a title and the planner's words
 WEEK_TITLES = {  # kind of section -> its title unless the layout gives another, in the order the page lists them

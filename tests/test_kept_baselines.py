@@ -19,9 +19,9 @@ from test_baseline_of_earlier_updates import _choose, _show
 from test_file_baseline import _series_and_export
 from xerkit import xer_text
 
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
 from xerscope.app.baseline_file import baseline_files_tag, baseline_items
 from xerscope.app.kept_baselines import KEPT_BASELINES, kept_by_update, kept_in_use
-from xerscope.app.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
 
 pytestmark = pytest.mark.oracle("standard")
 

@@ -20,9 +20,9 @@ from xerkit import DD, done, todo, xer_text
 
 from xerscope import cli
 from xerscope.analysis import AnalysisContext, Baseline, run_metric, run_standard
-from xerscope.analysis.explain import explain
-from xerscope.analysis.rules import RULES
-from xerscope.analysis.standards import Standard, discover_standards, load_standard, loads_standard
+from xerscope.analysis.quality.explain import explain
+from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import Standard, discover_standards, load_standard, loads_standard
 from xerscope.anonymize import Anonymizer
 from xerscope.export import write_tables, zip_tables
 from xerscope.store import DuplicateDataDate, SnapshotStore
@@ -253,7 +253,8 @@ def test_empty_store_is_refused_or_consistent():
 @pytest.fixture
 def session(monkeypatch):
     """The session modules talking to a plain dict instead of st.session_state (no Streamlit runtime)."""
-    from xerscope.app import baseline_export, baseline_file, baselines, cache, session
+    from xerscope.app import baseline_export, baseline_file, baselines, cache
+    from xerscope.app.base import session
 
     fake = types.SimpleNamespace(session_state={})
     for module in (baselines, baseline_export, baseline_file, cache, session):
@@ -273,7 +274,7 @@ def test_memo_is_bounded_and_evicts_least_recently_used(session):
 
 
 def test_parsed_file_cache_is_bounded(session):
-    from xerscope.app.session import parsed_snapshot
+    from xerscope.app.base.session import parsed_snapshot
 
     for i in range(70):
         parsed_snapshot(f"f{i}.xer", xer_text([todo(f"A{i}")]).encode())
@@ -283,7 +284,7 @@ def test_parsed_file_cache_is_bounded(session):
 @pytest.mark.oracle("property")
 def test_a_file_over_the_bound_drops_the_least_recently_read_one_only(session, monkeypatch):
     """Emptied whole, the cache would have a series of 66 updates read again on the next click."""
-    from xerscope.app import session as session_module
+    from xerscope.app.base import session as session_module
 
     read = []
     monkeypatch.setattr(session_module, "load_snapshot", lambda data, name, **_: read.append(name))
@@ -315,15 +316,8 @@ def test_no_process_wide_cache_in_the_split_modules():
     """The same, in the modules the baseline domain and the caches were split into: two sessions never share."""
     import inspect
 
-    from xerscope.app import (
-        baseline_export,
-        baseline_file,
-        baseline_warnings,
-        baseline_window,
-        baselines,
-        cache,
-        session,
-    )
+    from xerscope.app import baseline_export, baseline_file, baseline_warnings, baseline_window, baselines, cache
+    from xerscope.app.base import session
 
     for module in (baselines, baseline_file, baseline_export, baseline_window, baseline_warnings, cache, session):
         source = inspect.getsource(module)

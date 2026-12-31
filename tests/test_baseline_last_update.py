@@ -18,7 +18,7 @@ from pmxmlkit import activity, baseline, pmxml_bytes
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.analysis.baseline import Baseline, baseline_in_file, last_updated
+from xerscope.analysis.schedule.baseline import Baseline, baseline_in_file, last_updated
 from xerscope.xer import load_snapshot
 
 pytestmark = pytest.mark.oracle("standard")

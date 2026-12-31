@@ -135,13 +135,13 @@ flowchart LR
   population -.-> rest
 ```
 
-Un entonnoir part d'un ensemble de lignes : les activités de la mise à jour, ses relations, ou les
-activités de la Baseline. Chaque étape conserve les lignes qui remplissent une condition et cite le
-texte que suit cette condition. Les lignes qui restent après la dernière étape forment la
-population, qui est le dénominateur d'un contrôle. Les lignes comptées forment le numérateur. La
-page **Audit** affiche les étapes sous **Population, step by step** (Population, étape par étape),
-et les lignes dans trois onglets : **Counted** (Comptés), **Checked, not counted** (Vérifiés, non
-comptés) et **Excluded** (Exclus).
+Un entonnoir part d'un ensemble de lignes : les activités de la mise à jour, ses relations, les
+activités de la Baseline, ou celles d'une mise à jour antérieure. Chaque étape conserve les lignes
+qui remplissent une condition et cite le texte que suit cette condition. Les lignes qui restent
+après la dernière étape forment la population, qui est le dénominateur d'un contrôle. Les lignes
+comptées forment le numérateur. La page **Audit** affiche les étapes sous **Population, step by
+step** (Population, étape par étape), et les lignes dans trois onglets : **Counted** (Comptés),
+**Checked, not counted** (Vérifiés, non comptés) et **Excluded** (Exclus).
 
 Cette fiche écrit un entonnoir sur une ligne :
 
@@ -156,7 +156,7 @@ contrôle se termine par le résultat de démonstration : la valeur telle que `
 l'affiche dans sa colonne `actual`, et le statut.
 
 Les 56 contrôles des quatre standards intégrés portent un objet `Funnel`
-(`analysis/populations.py`), sauf DCMA-12, DCMA-13, 06A401a et INT-03. Le Longest Path (chemin le
+(`analysis/schedule/populations.py`), sauf DCMA-12, DCMA-13, 06A401a et INT-03. Le Longest Path (chemin le
 plus long) d'une mise à jour, les divergences du recalcul et le champ Ask en portent un aussi. Pour
 tout autre chiffre, la ligne d'entonnoir de son entrée décrit la population telle que le code la
 découpe. Dans les lignes d'entonnoir et les schémas, une étape d'un objet `Funnel` garde le libellé
@@ -257,7 +257,7 @@ Tableau 6. Grandeurs lues dans le fichier
 ### Cibles et statuts
 
 Le tableau 7 donne les formes que prend une cible dans un fichier de standard
-(`analysis/standards.py`).
+(`analysis/quality/standards.py`).
 
 Tableau 7. Cibles
 
@@ -291,7 +291,7 @@ valeur avec deux décimales dans la colonne `actual`.
 Une Baseline est un fichier XER désigné (`Baseline.from_snapshot`) ou les dates planifiées de la
 mise à jour elle-même (`Baseline.planned`). Ses activités sont rapprochées de celles de la mise à
 jour par Activity ID. Le tableau 8 donne les colonnes de Baseline que lisent les formules
-(`analysis/baseline.py`).
+(`analysis/schedule/baseline.py`).
 
 Tableau 8. Colonnes de Baseline
 
@@ -349,21 +349,21 @@ Tableau 9. Documents associés
 | Libellé | Document et section |
 |---|---|
 | Formules 1.1 à 1.4 | [Formules, conventions](formulas.md#1-conventions) (en anglais) |
-| Formules 1.5 | [Formules, cibles et statuts](formulas.md#15-targets-and-statuses-analysisstandardspy-analysischeckspy) |
-| Formules 1.6 | [Formules, score d'un standard](formulas.md#16-standard-score-analysischeckspy-standard_score) |
+| Formules 1.5 | [Formules, cibles et statuts](formulas.md#15-targets-and-statuses-analysisqualitystandardspy-analysisqualitycheckspy) |
+| Formules 1.6 | [Formules, score d'un standard](formulas.md#16-standard-score-analysisqualitycheckspy-standard_score) |
 | Formules 2.1 | [Formules, P6 Check Schedule](formulas.md#21-p6-check-schedule-standardsp6toml-standard-id-p6) |
 | Formules 2.2 | [Formules, DCMA DECM v8.0](formulas.md#22-dcma-decm-v80-guideline-6-standardsdecmtoml-standard-id-decm) |
 | Formules 2.3 | [Formules, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
-| Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisrulespy-listed-by-xerscope-standards---rules) |
+| Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
-| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisbaselinepy-analysisevmpy) |
-| Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisprogresspy-storepy) |
-| Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysischangelogpy) |
-| Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisforensicspy) |
-| Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysislongest_pathpy) |
+| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
+| Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogresspy-storepy) |
+| Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
+| Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
+| Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-apprecalculation_departurespy-debug-block-3) |
-| Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysiscpmpy-compare_with_stored-compare_assignments) |
+| Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
 | Formules 7 | [Formules, limites connues](formulas.md#7-known-limits) |
 | Standards | [Les standards dans xerscope](standards.md) (en anglais) : une section par standard, la comparaison des standards et les sources |
 | Standards, sources | [Standards, sources](standards.md#sources) : les pages Oracle, les fiches DECM, PAM 200.1 et le rapport R1 |
@@ -378,7 +378,7 @@ Tableau 9. Documents associés
 ## P6 Check Schedule
 
 Le standard `P6` (`standards/p6.toml`, nom `P6 Check Schedule`) contient 18 contrôles, à raison
-d'une fonction par contrôle dans `analysis/p6/check_schedule.py`. L'application les affiche sur la
+d'une fonction par contrôle dans `analysis/quality/p6/check_schedule.py`. L'application les affiche sur la
 page **Schedule health** (Santé du planning) : tableau des résultats, **Detail by check** (Détail
 par contrôle), **Trend across updates** (Tendance au fil des mises à jour). Elle les affiche un par
 un sur la page **Audit**. La commande est `xerscope check FILE --standard P6`.
@@ -559,7 +559,7 @@ associés.
 ## DCMA DECM v8.0
 
 Le standard `DECM` (`standards/decm.toml`, nom `DCMA DECM v8.0 (schedule)`) contient 16 contrôles du
-Guideline 6, à raison d'une fonction par contrôle dans `analysis/decm/schedule_metrics.py`.
+Guideline 6, à raison d'une fonction par contrôle dans `analysis/quality/decm/schedule_metrics.py`.
 L'application les affiche sur les pages **Schedule health** et **Audit**. La commande est
 `xerscope check FILE --standard DECM`.
 
@@ -611,12 +611,13 @@ flowchart LR
   n6["relations (39)"]
   n7["into a task [model] (39)"]
   n8["predecessor not complete [DECM 8.0] (26)"]
-  n9["with that actual date in either update [DECM 8.0] (11)"]
-  n10["with that actual date in either update [DECM 8.0] (7)"]
+  n9["with that actual date in the earlier update [DECM 8.0] (8)"]
+  n10["with that actual date in the earlier update [DECM 8.0] (3)"]
   n11["progress reported [DECM 8.0] (11)"]
   n12["completion reported [DECM 8.0] (7)"]
   n13["with an actual start [DECM 8.0] (11)"]
   n14["in the earlier update [DECM 8.0] (21)"]
+  n15["activités de la mise à jour antérieure (29)"]
   c0(["06A204b, 06A211a"])
   c1(["06A205a, 06A209a, 06A506b"])
   c2(["06A208a"])
@@ -639,8 +640,9 @@ flowchart LR
   root --> n6
   n6 --> n7
   n7 --> n8
-  n0 --> n9
-  n0 --> n10
+  root --> n15
+  n15 --> n9
+  n15 --> n10
   n0 --> n11
   n0 --> n12
   n0 --> n13
@@ -662,7 +664,7 @@ flowchart LR
 
 Légende des libellés d'étape qui n'ont pas encore été traduits : `WBS summary` (synthèse WBS),
 `level of effort` (Level of Effort), `predecessor not complete` (prédécesseur non terminé),
-`with that actual date in either update` (avec cette date réelle dans l'une ou l'autre mise à jour),
+`with that actual date in the earlier update` (avec cette date réelle dans la mise à jour antérieure),
 `progress reported` (avancement déclaré), `completion reported` (achèvement déclaré),
 `with an actual start` (avec un début réel), `in the earlier update` (présente dans la mise à jour
 antérieure).
@@ -688,10 +690,12 @@ démonstration.
   population (26) → comptées (0) ; résultat de démonstration 0.00, pass
 - 06A401a : la chaîne de DCMA-12 ; pas d'objet `Funnel` ; résultat de démonstration 1.00, pass
 - 06A501a : activités (30) → population (30) → comptées (1) ; résultat de démonstration 3.33, pass
-- 06A504a : activités (30) → with that actual date in either update [DECM 8.0] (11) → population
-  (11) → comptées (0) ; résultat de démonstration 0.00, pass
-- 06A504b : activités (30) → with that actual date in either update [DECM 8.0] (7) → population (7)
-  → comptées (1) ; résultat de démonstration 14.29, fail
+- 06A504a : activités de la mise à jour antérieure (29) →
+  with that actual date in the earlier update [DECM 8.0] (8) → population (8) → comptées (0) ;
+  résultat de démonstration 0.00, pass
+- 06A504b : activités de la mise à jour antérieure (29) →
+  with that actual date in the earlier update [DECM 8.0] (3) → population (3) → comptées (1) ;
+  résultat de démonstration 33.33, fail
 - 06A505a : activités (30) → progress reported [DECM 8.0] (11) → population (11) → comptées (0) ;
   résultat de démonstration 0.00, pass
 - 06A505b : activités (30) → completion reported [DECM 8.0] (7) → population (7) → comptées (0) ;
@@ -705,10 +709,11 @@ démonstration.
   0.00, pass
 
 L'ensemble de départ `TASK rows` (lignes TASK) de 06A208a contient les lignes de synthèse WBS que
-tous les autres ensembles de départ écartent. La série de démonstration n'en a aucune. L'étape
-`with that actual date in either update` de 06A504a et 06A504b conserve les activités qui ont la
-date dans cette mise à jour, et celles des deux mises à jour qui ont la date dans la mise à jour
-antérieure.
+tous les autres ensembles de départ écartent. La série de démonstration n'en a aucune. 06A504a et
+06A504b partent des activités de la mise à jour antérieure (la plus récente qui précède celle-ci d'au
+moins 28 jours), et non de celles de cette mise à jour. Leur étape
+`with that actual date in the earlier update` conserve les activités qui y ont la date, y compris
+celles supprimées depuis.
 
 ### Points ouverts des contrôles DECM
 
@@ -725,8 +730,9 @@ associés.
 - 06A401a : la fiche compare le chemin critique au chemin que donne une méthode par contrainte. La
   règle exécute le test de glissement de DCMA-12, une approximation et non la méthode de la fiche
   (Backlog, DECM).
-- 06A504a et 06A504b : le dénominateur est l'union des deux mises à jour. Celui de la fiche est
-  l'ensemble des activités qui ont la date dans la mise à jour antérieure (Backlog, DECM).
+- 06A504a et 06A504b : les fiches ne disent pas si une activité supprimée depuis la mise à jour
+  antérieure est modifiée. Elle reste au dénominateur, pas au numérateur, et la note la compte
+  (docstring de la règle).
 - 06A505a : le « in progress » de la fiche est un pourcentage de valeur acquise supérieur à 0 et
   inférieur à 100, et son numérateur compte aussi une fin réelle. La règle retient une activité
   commencée ou un pourcentage d'avancement supérieur à 0, et le seul début réel (Backlog, DECM).
@@ -739,7 +745,7 @@ associés.
 ## DCMA 14-Point
 
 Le standard `DCMA` (`standards/dcma.toml`, nom `DCMA 14-Point`) contient 14 contrôles, à raison
-d'une fonction par contrôle dans `analysis/dcma/fourteen_point.py`. L'application les affiche sur
+d'une fonction par contrôle dans `analysis/quality/dcma/fourteen_point.py`. L'application les affiche sur
 les pages **Schedule health** et **Audit**. La commande est `xerscope check FILE --standard DCMA`.
 
 La source est DCMA-EA PAM 200.1 (octobre 2012), citée par section. Les limites de Lag sont en heures
@@ -967,7 +973,7 @@ associés.
 ## Integrity
 
 Le standard `INTEGRITY` (`standards/integrity.toml`, nom `Integrity`) contient huit contrôles, à
-raison d'une fonction par contrôle dans `analysis/integrity.py`. L'application les affiche sur les
+raison d'une fonction par contrôle dans `analysis/quality/integrity.py`. L'application les affiche sur les
 pages **Schedule health** et **Audit**. La commande est `xerscope check FILE --standard INTEGRITY`.
 
 Integrity n'est pas un standard publié. INT-01 et INT-03 comparent le fichier au recalcul décrit
@@ -1095,7 +1101,7 @@ associés.
 
 ## Règles pour un standard personnalisé
 
-Un standard personnalisé est un fichier TOML qui choisit des règles de `analysis/rules.py` par leur
+Un standard personnalisé est un fichier TOML qui choisit des règles de `analysis/quality/rules.py` par leur
 nom et donne à chacune ses paramètres et sa cible. Les 12 règles paramétrées tirent la population de
 leurs paramètres : `exclude` liste des clés du tableau 5, à raison d'une étape d'entonnoir par clé
 dans l'ordre donné, chaque étape citant le jeton `xerscope`. Une règle sur les relations part des
@@ -1206,7 +1212,7 @@ flowchart LR
 - **Prérequis** : les résultats des contrôles. Un contrôle qui est `n/a` faute de Baseline sort des
   deux termes. Deux scores calculés avec et sans Baseline ne se comparent donc pas.
 - **Source** : xerscope. Aucun standard publié ne définit de score pour un planning.
-- **Code** : `analysis/checks.py`, `standard_score`.
+- **Code** : `analysis/quality/checks.py`, `standard_score`.
 - **Pour approfondir** : Formules 1.6.
 
 ### Décomptes des contrôles par statut
@@ -1222,7 +1228,7 @@ flowchart LR
 - **Cible et statut** : aucune.
 - **Prérequis** : les résultats des contrôles.
 - **Source** : xerscope.
-- **Code** : `analysis/checks.py`, `status_counts`.
+- **Code** : `analysis/quality/checks.py`, `status_counts`.
 - **Pour approfondir** : Formules 1.5.
 
 ## Recalcul
@@ -1291,7 +1297,7 @@ prédécesseur dans le même cas).
 - **Prérequis** : une mise à jour.
 - **Source** : règles de calcul d'Oracle P6, validées par rapport à des sorties de P6 ; xerscope
   pour les conventions qu'aucune référence ne tranche.
-- **Code** : `analysis/cpm.py`, `schedule`.
+- **Code** : `analysis/schedule/cpm.py`, `schedule`.
 - **Pour approfondir** : CPM.
 - **Point ouvert** : le nivellement des ressources, les Multiple Float Paths (chemins de Float
   multiples) et les relations vers des projets absents du fichier ne sont pas modélisés (CPM,
@@ -1318,7 +1324,7 @@ prédécesseur dans le même cas).
 - **Prérequis** : une mise à jour que P6 a calculée ; un fichier sans dates enregistrées affiche
   `no stored dates to compare (never scheduled in P6?)`.
 - **Source** : xerscope.
-- **Code** : `analysis/cpm.py`, `compare_with_stored`.
+- **Code** : `analysis/schedule/cpm.py`, `compare_with_stored`.
 - **Pour approfondir** : Formules 6.
 
 ### Dates d'affectation comparées au recalcul
@@ -1335,7 +1341,7 @@ prédécesseur dans le même cas).
 - **Cible et statut** : aucune ici ; INT-03 la fixe.
 - **Prérequis** : une mise à jour avec des affectations de ressources.
 - **Source** : xerscope.
-- **Code** : `analysis/cpm.py`, `compare_assignments`.
+- **Code** : `analysis/schedule/cpm.py`, `compare_assignments`.
 - **Pour approfondir** : Formules 6.
 
 ### Divergences du recalcul
@@ -1378,7 +1384,7 @@ l'analyse des retards.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/changelog.py`, `changelog`.
+- **Code** : `analysis/updates/changelog.py`, `changelog`.
 - **Pour approfondir** : Formules 5.
 
 Le tableau 15 donne la condition de chaque ligne ainsi que l'unité et le calendrier de son `delta`.
@@ -1429,7 +1435,7 @@ Tableau 15. Lignes du journal des modifications
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/changelog.py`, `summary`, `category_totals`, `headline_counts`,
+- **Code** : `analysis/updates/changelog.py`, `summary`, `category_totals`, `headline_counts`,
   `forecast_finish`.
 - **Pour approfondir** : Formules 5.
 
@@ -1445,7 +1451,7 @@ Tableau 15. Lignes du journal des modifications
 - **Cible et statut** : aucune.
 - **Prérequis** : au moins deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/changelog.py`, `weekly_change_counts`, `weekly_change_matrix`.
+- **Code** : `analysis/updates/changelog.py`, `weekly_change_counts`, `weekly_change_matrix`.
 - **Pour approfondir** : Formules 5.
 
 ## Analyse des retards
@@ -1511,7 +1517,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   calculer garde sa ligne dans la série avec `not read:` suivi de la raison.
 - **Source** : AACE RP 29R-03, MIP 3.4, 3.4.K.4 ; xerscope pour l'ordre des étapes et pour les
   champs que la pratique recommandée ne nomme pas.
-- **Code** : `analysis/forensics.py`, `half_step`, `half_step_series`.
+- **Code** : `analysis/updates/forensics.py`, `half_step`, `half_step_series`.
 - **Pour approfondir** : Formules 5.1.
 - **Point ouvert** : l'ordre dans lequel les types de révision sont appliqués, et l'étape qui reçoit
   les options de calcul, sont des conventions qu'aucune source ne tranche (Formules 5.1).
@@ -1531,7 +1537,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   et quand le glissement dépasse la période.
 - **Prérequis** : deux mises à jour.
 - **Source** : AACE RP 29R-03, 3.4.K.4.f et 3.4.K.4.g.
-- **Code** : `analysis/forensics.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
+- **Code** : `analysis/updates/forensics.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Écart du moteur
@@ -1548,7 +1554,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   quand l'écart n'est pas 0.
 - **Prérequis** : une mise à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/forensics.py`, `engine_gap_wd`.
+- **Code** : `analysis/updates/forensics.py`, `engine_gap_wd`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Cas de fin
@@ -1566,7 +1572,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : aide d'Oracle P6 pour les trois cas ; xerscope pour l'ordre dans lequel ils sont lus.
-- **Code** : `analysis/forensics.py`, `finish_case`.
+- **Code** : `analysis/updates/forensics.py`, `finish_case`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Float du Longest Path
@@ -1582,7 +1588,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/forensics.py`, `longest_path_float_d`.
+- **Code** : `analysis/updates/forensics.py`, `longest_path_float_d`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Révisions par horizon
@@ -1604,7 +1610,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le lookahead, vu comme l'horizon où le travail est rendu prêt à être
   exécuté, suit le Last Planner System, et aucune source ne fixe de seuil sur cette part.
-- **Code** : `analysis/forensics.py`, `revisions_by_horizon`.
+- **Code** : `analysis/updates/forensics.py`, `revisions_by_horizon`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Longest Path d'une mise à jour
@@ -1622,7 +1628,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : AACE RP 29R-03, 3.4.E.9.
-- **Code** : `analysis/longest_path.py`, `longest_path_funnel`.
+- **Code** : `analysis/updates/longest_path.py`, `longest_path_funnel`.
 - **Pour approfondir** : Formules 5.2.
 
 ### Changements du Longest Path et stabilité
@@ -1644,7 +1650,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   n'est encore ouverte.
 - **Prérequis** : deux mises à jour.
 - **Source** : AACE RP 29R-03, SVP 2.3.B.6 ; xerscope pour le ratio de stabilité.
-- **Code** : `analysis/longest_path.py`, `path_changes`, `path_churn`.
+- **Code** : `analysis/updates/longest_path.py`, `path_changes`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
 ### PPC sur le Longest Path
@@ -1661,7 +1667,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune ; vide quand rien n'a été engagé sur le chemin.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le PPC lui-même suit le Last Planner System.
-- **Code** : `analysis/longest_path.py`, `path_commitments`, `path_churn`.
+- **Code** : `analysis/updates/longest_path.py`, `path_commitments`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
 ### Réductions de durée suivies
@@ -1752,7 +1758,7 @@ flowchart TD
 - **Source** : P6 totalise ses champs de valeur acquise sur les activités du projet courant (P6
   Professional 25, How data is summarized) ; la base de valeur acquise suit l'onglet Earned Value
   des préférences d'administration de P6.
-- **Code** : `analysis/evm.py`, `earned`, `ev_point` ; `analysis/baseline.py`, `Baseline`.
+- **Code** : `analysis/against_baseline/evm.py`, `earned`, `ev_point` ; `analysis/schedule/baseline.py`, `Baseline`.
 - **Pour approfondir** : Formules 3.
 
 ### Schedule % Complete et valeur planifiée
@@ -1775,7 +1781,7 @@ flowchart TD
 - **Prérequis** : une Baseline et une Data Date.
 - **Source** : P6, Planned Value Labor Units = unités de main-d'œuvre de la Baseline × Schedule %
   Complete.
-- **Code** : `analysis/evm.py`, `schedule_pct`, `earned`.
+- **Code** : `analysis/against_baseline/evm.py`, `schedule_pct`, `earned`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : le Schedule % court jusqu'à la fin de Baseline, là où l'aide de P6 Professional
   26 nomme la fin planifiée courante pour le coût de la valeur planifiée (`UNRESOLVED` dans
@@ -1797,7 +1803,7 @@ flowchart TD
 - **Prérequis** : une Baseline.
 - **Source** : P6, Earned Value Labor Units = unités de main-d'œuvre de la Baseline × Performance %
   Complete ; `PROJWBS.ev_compute_type`.
-- **Code** : `analysis/schedule/ev_techniques.py`, `performance_pct` ; `analysis/evm.py`, `earned`.
+- **Code** : `analysis/schedule/ev_techniques.py`, `performance_pct` ; `analysis/against_baseline/evm.py`, `earned`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la technique des jalons WBS et tout code inconnu se rabattent sur le
   pourcentage d'avancement de l'activité et sont listés. Seul `EC_Cmp_pct` a été lu dans des exports
@@ -1833,7 +1839,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline pour la VAC.
 - **Source** : P6, Actual Labor Units et Remaining Labor Units ; EAC = ACWP + ETC dans le
   vocabulaire EVMS.
-- **Code** : `analysis/evm.py`, `ev_point`, `EvPoint`.
+- **Code** : `analysis/against_baseline/evm.py`, `ev_point`, `EvPoint`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la technique d'ETC de chaque élément WBS (`PROJWBS.ev_etc_compute_type`) est
   signalée, pas appliquée : l'ETC reste égal aux heures restantes (Formules 7 ; Backlog, contrôles).
@@ -1852,7 +1858,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline et une Data Date.
 - **Source** : colonne P6 Schedule Performance Index - Labor Units ; SPI = BCWP / BCWS dans le
   vocabulaire EVMS.
-- **Code** : `analysis/evm.py`, `EvPoint.spi`, `EvPoint.as_row`.
+- **Code** : `analysis/against_baseline/evm.py`, `EvPoint.spi`, `EvPoint.as_row`.
 - **Pour approfondir** : Formules 3.
 
 ### Indice de performance des coûts et productivité
@@ -1872,7 +1878,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline.
 - **Source** : colonne P6 Cost Performance Index - Labor Units (aide d'Oracle P6 EPPM, page 47224) ;
   xerscope pour la productivité.
-- **Code** : `analysis/evm.py`, `EvPoint.cpi`, `EvPoint.productivity`.
+- **Code** : `analysis/against_baseline/evm.py`, `EvPoint.cpi`, `EvPoint.productivity`.
 - **Pour approfondir** : Formules 3.
 
 ### Chiffres de coût
@@ -1894,8 +1900,8 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline dont les affectations ou les dépenses portent `target_cost`.
 - **Source** : aide de P6 Professional 26, glossaire : Budget At Completion, Planned Value Cost,
   Earned Value Cost, Schedule Performance Index.
-- **Code** : `analysis/evm.py`, `planned_value_cost`, `earned`, `EvPoint.spi_cost` ;
-  `analysis/baseline.py`, `_with_costs`.
+- **Code** : `analysis/against_baseline/evm.py`, `planned_value_cost`, `earned`, `EvPoint.spi_cost` ;
+  `analysis/schedule/baseline.py`, `_with_costs`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la différence de dates du coût de la valeur planifiée est prise en temps de
   travail, ce qui est supposé et non vérifié (`evm.PV_COST_WORKING_TIME`) ; les courbes de
@@ -1921,7 +1927,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Cible et statut** : aucune.
 - **Prérequis** : une Baseline pour la courbe de PV ; une Data Date pour les deux.
 - **Source** : xerscope ; la répartition est celle du Schedule %.
-- **Code** : `analysis/evm.py`, `pv_curve`, `forecast_curve`.
+- **Code** : `analysis/against_baseline/evm.py`, `pv_curve`, `forecast_curve`.
 - **Pour approfondir** : Formules 3.
 
 ### Baseline Execution Index par mise à jour
@@ -1934,7 +1940,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Cible et statut** : aucune sur cette page ; les deux contrôles portent les cibles.
 - **Prérequis** : une Baseline ; sans Baseline les deux sont vides.
 - **Source** : les sources de P6-13 et de DCMA-14.
-- **Code** : `analysis/evm.py`, `bei_series`.
+- **Code** : `analysis/against_baseline/evm.py`, `bei_series`.
 - **Pour approfondir** : Formules 3.
 
 ### Earned Schedule
@@ -1985,6 +1991,11 @@ flowchart TD
   intervalle qui contient l'EV, ES prend la Data Date quand elle se trouve dans l'intervalle, sinon
   l'extrémité la plus proche. Une fois toutes les heures acquises, ES = PD. Une durée en jours de
   plan vaut ses minutes / 60 / les heures par jour du calendrier du projet de la mise à jour.
+- **Temps réel d'un travail terminé** : une fois toutes les heures acquises, Lipke donne AT = la
+  durée réelle ; la fin qui la clôt est une lecture de xerscope : la dernière fin réelle des
+  activités qui ont des heures dans la Baseline, jamais après la Data Date, la Data Date tant que
+  l'une d'elles n'en a pas (un jalon de fin à zéro heure encore ouvert ne la retient pas), et aucun
+  SPI(t) quand AT <= 0.
 - **Entonnoir** : activités de la Baseline présentes dans la mise à jour (29) → avec des heures de
   la base EV (22) → avec les deux dates EV (22) → population : mesurées (22). La démonstration donne
   PD 190 jours de plan, AT 49, ES 38, plan atteint le 2026-10-08 et fin planifiée le 2027-03-08.
@@ -1994,7 +2005,7 @@ flowchart TD
 - **Prérequis** : un fichier de Baseline et une Data Date.
 - **Source** : Lipke, « Schedule is Different » (2003) ; xerscope pour la lecture à l'intérieur d'un
   intervalle sans heures planifiées.
-- **Code** : `analysis/evm.py`, `earned_schedule`, `EarnedSchedule`.
+- **Code** : `analysis/against_baseline/evm.py`, `earned_schedule`, `EarnedSchedule`.
 - **Pour approfondir** : Formules 3.
 
 ### Écart en temps, indice en temps et indice restant à réaliser
@@ -2003,7 +2014,9 @@ flowchart TD
   (Écart en temps) ; `tspi`, carte **TSPI (planned finish)** (TSPI, fin planifiée).
 - **Affichage** : page **Earned value**, section **Earned Schedule**, pour SPI(t), l'écart en temps
   et TSPI ; page **Debug**, bloc 9, pour SV(t) en jours de plan (`sv_t_plan_d`).
-- **Formule** : SV(t) = ES − AT, en temps de plan, négatif en cas de retard. SPI(t) = ES / AT. Écart
+- **Formule** : SV(t) = ES − AT, en temps de plan, négatif en cas de retard. SPI(t) = ES / AT, aucune
+  valeur quand AT n'est pas supérieur à zéro (travail terminé avant le début de son plan). Une fois
+  toutes les heures acquises, les deux gardent leur valeur à la dernière fin réelle. Écart
   en temps = `es_date` − Data Date, en jours calendaires ; aucune valeur une fois ES = PD. TSPI =
   (PD − ES) / (PD − AT) ; aucune valeur une fois que ES atteint au moins PD ou que AT atteint au
   moins PD.
@@ -2012,7 +2025,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : un fichier de Baseline et une Data Date.
 - **Source** : Lipke : SV(t), SPI(t), et TSPI avec la durée totale voulue prise égale à PD.
-- **Code** : `analysis/evm.py`, `EarnedSchedule.sv_min`, `spi_t`, `gap_calendar_d`, `tspi`.
+- **Code** : `analysis/against_baseline/evm.py`, `EarnedSchedule.sv_min`, `spi_t`, `gap_calendar_d`, `tspi`.
 - **Pour approfondir** : Formules 3.
 
 ### SPI sur quatre semaines
@@ -2029,7 +2042,7 @@ flowchart TD
 - **Cible et statut** : aucune ; vide sans mise à jour datée de 28 jours avant, ou quand rien n'était demandé.
 - **Prérequis** : la série.
 - **Source** : xerscope, sur les heures budgétées, les dates et le Performance % de P6.
-- **Code** : `analysis/week_by_week.py` ; `analysis/evm.py`, `weeks_in_window`, `spi_by_window`.
+- **Code** : `analysis/against_baseline/week_by_week.py` ; `analysis/against_baseline/evm.py`, `weeks_in_window`, `spi_by_window`.
 - **Pour approfondir** : Formules 3.
 
 ### Confiance dans le SPI
@@ -2045,7 +2058,7 @@ flowchart TD
 - **Cible et statut** : aucune dans un standard ; 90 % est de xerscope. C'est une part d'heures, pas une probabilité.
 - **Prérequis** : une Baseline, ou une mise à jour datée de 28 jours avant.
 - **Source** : xerscope, sur les heures budgétées et le Performance % de P6.
-- **Code** : `analysis/confidence.py` ; `analysis/week_by_week.py`, `tasks_of_the_weeks`.
+- **Code** : `analysis/against_baseline/confidence.py` ; `analysis/against_baseline/week_by_week.py`, `tasks_of_the_weeks`.
 - **Pour approfondir** : Formules 3.
 
 ### Gains hebdomadaires et rythme
@@ -2057,7 +2070,8 @@ flowchart TD
   **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines).
 - **Formule** : une semaine est une paire de mises à jour consécutives. Ses gains sont l'EV, la PV,
   l'ES et l'AT de la mise à jour de clôture moins ceux de la mise à jour d'ouverture, tous lus sur
-  la Baseline de la mise à jour d'ouverture. La fenêtre contient les semaines à partir de la mise à
+  la Baseline de la mise à jour d'ouverture ; l'AT gagné est le temps entre les deux instants
+  auxquels AT est lu : une semaine ouverte après l'achèvement n'en gagne aucun et n'a pas de rythme. La fenêtre contient les semaines à partir de la mise à
   jour la plus récente datée d'au moins 28 jours avant la Data Date. Pace (4 weeks) = Σ ES gagné / Σ AT gagné sur la fenêtre. Pace (all
   updates) est le même ratio sur toutes les semaines qui contiennent les quatre gains.
 - **Entonnoir** : mises à jour (8) → paires consécutives : semaines (7) → à partir de la mise à jour
@@ -2068,7 +2082,7 @@ flowchart TD
 - **Prérequis** : la série, et la Baseline de chaque mise à jour d'ouverture.
 - **Source** : xerscope pour la fenêtre et le ratio des sommes ; le rythme est le facteur de
   performance de Lipke, ES gagné sur temps écoulé.
-- **Code** : `analysis/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`.
+- **Code** : `analysis/against_baseline/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`.
 - **Pour approfondir** : Formules 3.
 
 ### Fins prévisionnelles de l'Earned Schedule
@@ -2083,7 +2097,7 @@ flowchart TD
 - **Cible et statut** : aucune ; `n/a` sans ES, une fois ES = PD, ou sans rythme supérieur à 0.
 - **Prérequis** : un fichier de Baseline, une Data Date et la série.
 - **Source** : Lipke, IEAC(t) = AT + (PD − ES) / PF(t).
-- **Code** : `analysis/evm.py`, `EarnedSchedule.finish_at`.
+- **Code** : `analysis/against_baseline/evm.py`, `EarnedSchedule.finish_at`.
 - **Pour approfondir** : Formules 3.
 
 ### Earned Schedule min et max
@@ -2111,7 +2125,7 @@ flowchart TD
 - **Source** : Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290, équations
   (1) à (5). Ce que l'article ne fixe pas (% d'avancement, début, Total Float, calendriers, population, Level
   of Effort, jalons, bornes, égalités) est listé dans Formules 3.1 et ADR-0041.
-- **Code** : `analysis/earned_schedule_min_max.py`, `earned_schedule_min_max`.
+- **Code** : `analysis/against_baseline/earned_schedule_min_max.py`, `earned_schedule_min_max`.
 - **Pour approfondir** : Formules 3.1.
 
 ### Changements de Baseline, retard copié et écart par statut
@@ -2135,7 +2149,7 @@ flowchart TD
 - **Prérequis** : un fichier de Baseline ; la série pour les changements de Baseline.
 - **Source** : xerscope ; P6 cesse de déplacer les dates planifiées d'une activité une fois qu'elle
   a commencé (guide utilisateur d'Oracle P6 EPPM, Planned Dates).
-- **Code** : `analysis/evm.py`, `baseline_changes`, `copied_lag`, `schedule_gap_by_status`.
+- **Code** : `analysis/against_baseline/evm.py`, `baseline_changes`, `copied_lag`, `schedule_gap_by_status`.
 - **Pour approfondir** : Formules 3.
 
 ## Tendance des jalons
@@ -2159,7 +2173,7 @@ d'une mise à jour à la suivante.
 - **Prérequis** : au moins deux mises à jour pour le graphique.
 - **Source** : xerscope ; le graphique est une analyse de tendance des jalons (milestone trend
   analysis).
-- **Code** : `analysis/progress.py`, `milestone_codes`, `milestone_trend`, `plotted_trend`.
+- **Code** : `analysis/updates/progress.py`, `milestone_codes`, `milestone_trend`, `plotted_trend`.
 - **Pour approfondir** : Formules 4.
 
 ### Glissement d'un jalon
@@ -2177,7 +2191,7 @@ d'une mise à jour à la suivante.
 - **Cible et statut** : aucune.
 - **Prérequis** : la série.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `milestone_slips`.
+- **Code** : `analysis/updates/progress.py`, `milestone_slips`.
 - **Pour approfondir** : Formules 4.
 
 ## PPC et avancement
@@ -2229,7 +2243,7 @@ flowchart TD
 - **Prérequis** : deux mises à jour consécutives ; sans Data Date dans W rien n'engage.
 - **Source** : Last Planner System pour les engagements de fin ; xerscope pour les engagements de
   début.
-- **Code** : `analysis/progress.py`, `committed`.
+- **Code** : `analysis/updates/progress.py`, `committed`.
 - **Pour approfondir** : Formules 4.
 
 ### Pourcentage du plan réalisé
@@ -2253,7 +2267,7 @@ flowchart TD
   travail ouvert, et quand des Activity ID ont changé.
 - **Source** : Last Planner System, PPC = réalisé / planifié, pour PPC Finish ; xerscope pour PPC
   Start et PPC W/W−1.
-- **Code** : `analysis/progress.py`, `ppc_series`, `percent_kept`.
+- **Code** : `analysis/updates/progress.py`, `ppc_series`, `percent_kept`.
 - **Pour approfondir** : Formules 4.
 
 ### Jalons engagés et travail non planifié
@@ -2271,7 +2285,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `committed_milestones`, `unplanned_work`.
+- **Code** : `analysis/updates/progress.py`, `committed_milestones`, `unplanned_work`.
 - **Pour approfondir** : Formules 4.
 
 ### Fiabilité du lookahead
@@ -2293,7 +2307,7 @@ flowchart TD
 - **Prérequis** : n + 2 mises à jour pour l'horizon n.
 - **Source** : Hamzeh, Ballard et Tommelein (2012), Tasks Anticipated et Tasks Made Ready ; xerscope
   pour les horizons de 4 et 8 mises à jour et pour l'engagement pris comme unité.
-- **Code** : `analysis/progress.py`, `planned_for_week`, `lookahead_series`.
+- **Code** : `analysis/updates/progress.py`, `planned_for_week`, `lookahead_series`.
 - **Pour approfondir** : Formules 4.
 
 ### Avancement par activité
@@ -2311,7 +2325,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives ; la Baseline change les pondérations.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `progress_delta`, `progressed_tasks`.
+- **Code** : `analysis/updates/progress.py`, `progress_delta`, `progressed_tasks`.
 - **Pour approfondir** : Formules 4.
 
 ### Avancement par WBS et avancement du projet
@@ -2329,7 +2343,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `rollup_delta`, `project_progress`.
+- **Code** : `analysis/updates/progress.py`, `rollup_delta`, `project_progress`.
 - **Pour approfondir** : Formules 4.
 
 ### Écart de début et de fin
@@ -2347,7 +2361,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour antérieure pour les colonnes W−1, deux pour les colonnes W−2.
 - **Source** : xerscope ; l'aide d'Oracle ne nomme aucun calendrier pour un écart.
-- **Code** : `analysis/progress.py`, `date_variances`, `moved_variances`.
+- **Code** : `analysis/updates/progress.py`, `date_variances`, `moved_variances`.
 - **Pour approfondir** : Formules 1.1 à 1.4 ; Formules 4.
 
 ### Fins à venir
@@ -2384,9 +2398,9 @@ flowchart TD
   demandées et dix faites.
 - **Source** : GAO-16-89G, page 144, et NDIA PASEG v6.1, 10.4.8, pour la comparaison avec la
   moyenne ; xerscope pour la meilleure fenêtre, le plus de la Baseline, les mots et leurs limites.
-- **Code** : `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_by_part`,
-  `pace_reading` ; `analysis/against_baseline/asked_finishes.py`, `finishes_asked_funnel` ;
-  `analysis/against_baseline/past_promises.py`, `past_promises`, `promise_curves` ;
+- **Code** : `analysis/against_baseline/completion_rate/pace.py`, `pace_of_project`, `pace_by_part`,
+  `pace_reading` ; `analysis/against_baseline/completion_rate/asked_finishes.py`, `finishes_asked_funnel` ;
+  `analysis/against_baseline/completion_rate/past_promises.py`, `past_promises`, `promise_curves` ;
   `analysis/schedule/finish_windows.py`.
 - **Pour approfondir** : Formules 4.
 
@@ -2414,7 +2428,7 @@ mise à jour de comparaison.
 - **Source** : P6, le Finish le plus tardif des activités ; xerscope pour les déplacements et leur
   calendrier.
 - **Code** : `xer/model.py`, `_project_finish` ; `store.py`, `SnapshotStore.summary` ;
-  `analysis/progress.py`, `finish_shift_since_first`.
+  `analysis/updates/progress.py`, `finish_shift_since_first`.
 - **Pour approfondir** : Formules 4.
 
 ### Décomptes d'une mise à jour
@@ -2446,7 +2460,7 @@ mise à jour de comparaison.
 - **Prérequis** : une mise à jour.
 - **Source** : P6, la définition des activités critiques du projet (`PROJECT.critical_path_type`,
   `critical_drtn_hr_cnt`).
-- **Code** : `xer/model.py`, `_task_frame` ; `analysis/explain.py`, `critical_definition`.
+- **Code** : `xer/model.py`, `_task_frame` ; `analysis/quality/explain.py`, `critical_definition`.
 - **Pour approfondir** : Formules 1.1 à 1.4.
 
 ### Consolidation par WBS
@@ -2468,7 +2482,7 @@ mise à jour de comparaison.
 - **Cible et statut** : aucune.
 - **Prérequis** : une Baseline pour l'écart ; sans Baseline il est vide.
 - **Source** : xerscope ; le pourcentage d'avancement d'un nœud n'est pas un champ de P6.
-- **Code** : `analysis/wbs.py`, `rollup`.
+- **Code** : `analysis/schedule/wbs.py`, `rollup`.
 - **Pour approfondir** : Formules 4 ; Formules 7.
 
 ### Catégorie de Float du Gantt
@@ -2503,7 +2517,7 @@ mise à jour de comparaison.
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour de comparaison ; vide sans elle.
 - **Source** : xerscope.
-- **Code** : `viz/gantt.py`, `_compare_columns` ; `analysis/progress.py`, `activity_finish_shift`.
+- **Code** : `viz/gantt.py`, `_compare_columns` ; `analysis/updates/progress.py`, `activity_finish_shift`.
 - **Pour approfondir** : Formules 1.1 à 1.4.
 
 ## Ask
@@ -2559,7 +2573,7 @@ Les chiffres suivants sont affichés par l'application et ont leur formule aille
   WBS, les unités de main-d'œuvre de la valeur planifiée par affectation (`evm.pv_labor_check`) et
   la comparaison avec un export Activities de P6 (`evm.pv_p6_comparison`, aussi
   `xerscope pv-compare`). Ces deux comparaisons sont des diagnostics qu'aucun chiffre des autres
-  pages ne lit. Formules 3 et les docstrings de `analysis/evm.py` contiennent leurs définitions.
+  pages ne lit. Formules 3 et les docstrings de `analysis/against_baseline/evm.py` contiennent leurs définitions.
 - Page **Debug**, blocs 2, 4, 5, 6, 11, 13 et 14 : ce que contient le fichier et ce que
   l'application lui a appliqué, sans formule qui leur soit propre. Ils listent les activités ayant
   une Expected Finish à côté de leurs dates enregistrées et recalculées, les cibles et les options

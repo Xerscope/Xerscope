@@ -13,11 +13,11 @@ import subprocess
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.analysis.relationship_changes import (
+from xerscope.analysis.schedule.wbs import rollup
+from xerscope.analysis.updates.relationship_changes import (
     relationship_changes,
     relationships_awaited,
 )
-from xerscope.analysis.wbs import rollup
 from xerscope.viz import categorise, gantt_assets, gantt_data, gantt_rows
 from xerscope.viz.gantt_logic import DRIVING, ON_PATH, P6_DRIVING, dcma_notes
 

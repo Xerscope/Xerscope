@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import streamlit as st
 
-from xerscope.analysis.baseline import (
+from xerscope.analysis.schedule.baseline import (
     KIND_CHOSEN,
     KIND_EXACT,
     KIND_FALLBACK,
@@ -20,7 +20,7 @@ from xerscope.analysis.baseline import (
     KIND_PROBABLE,
     Baseline,
 )
-from xerscope.app.session import BL_PLANNED, cached_pmxml_index, content_sha256
+from xerscope.app.base.session import BL_PLANNED, cached_pmxml_index, content_sha256
 from xerscope.store import SnapshotStore
 from xerscope.xer import RawXer, Snapshot, is_pmxml, read_pmxml_baseline
 from xerscope.xer.pmxml import DiskFile

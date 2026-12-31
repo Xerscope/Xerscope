@@ -26,7 +26,7 @@ from rulekit import STANDARDS, codes, run
 from test_cpm_properties import random_network
 from xerkit import CONSTRAINT_TYPES, active, done, hours, snap, todo, xer_text
 
-from xerscope.analysis.cpm import MAX_HOURS, CycleError, ScheduleError, critical_path_test, schedule
+from xerscope.analysis.schedule.cpm import MAX_HOURS, CycleError, ScheduleError, critical_path_test, schedule
 from xerscope.xer import XerError, build_snapshot, parse_text
 
 pytestmark = pytest.mark.oracle("property")
@@ -281,7 +281,7 @@ def test_loop_members_are_those_the_engine_names_and_none_when_it_schedules():
     """A -> B -> C -> A with D after C and a level of effort L spanning A to B: the loop is A, B, C,
     as the engine's refusal names it; D is downstream, L is not part of the network. A link of an
     activity to itself is a loop of one. A chain has none."""
-    from xerscope.analysis.cpm import loop_members
+    from xerscope.analysis.schedule.cpm import loop_members
 
     tasks = [todo(code, **hours(8)) for code in "ABCD"] + [todo("L", task_type="TT_LOE")]
     links = [("A", "B", "FS", 0), ("B", "C", "FS", 0), ("C", "A", "FS", 0), ("C", "D", "FS", 0)]

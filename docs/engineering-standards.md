@@ -47,10 +47,10 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 | DOM-02 | Each metric names its source in the TOML `source` field and in the docstring of its function. | CONTRIBUTING.md rule 2; ADR-0009 | `standards/*.toml`, checks | `tests/test_standards_conformity.py` |
 | DOM-03 | Identity is `task_code` (Activity ID), never `task_id`. | ADR-0003 | model, analyses, pages | Review |
 | DOM-04 | Durations and floats are stored in hours; `_d` columns are working days of the activity's own calendar. | ADR-0004 | model, analyses | `tests/test_calendar_and_standards.py`; `tests/test_model.py` |
-| DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
+| DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/quality/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
 | DOM-06 | Every number is traced: named population, formula, explanation. | ADR-0010 | analyses, pages | `tests/test_explain.py` |
-| DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/cpm.py`, `xer/calendar.py` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
-| DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
+| DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/schedule/cpm.py`, `xer/calendar.py` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
+| DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/against_baseline/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
 
 Open questions (2026-12-14), each to be settled by the reading named:
 
@@ -96,7 +96,7 @@ Open questions (2026-12-14), each to be settled by the reading named:
 | TST-01 | Test design names its ISO/IEC/IEEE 29119-4 technique (partitions, boundary values, decision tables, state transitions, metamorphic relations). | CONTRIBUTING.md | `tests/` | Review |
 | TST-02 | Missing evidence fails in CI instead of skipping. | ADR-0008; CONTRIBUTING.md, Setup | `tests/` | `tests/test_docker.py::test_ci_cannot_pass_by_skipping_its_evidence` |
 | TST-03 | Every built-in standard and every page has a golden; a refactor moves none. | ADR-0011 | `tests/golden/` | `tests/test_characterization.py`; `tests/test_page_golden.py` |
-| TST-04 | The XER boundary is fuzzed; the engine has property tests. | ADR-0002, ADR-0007 | `xer/`, `analysis/cpm.py` | `tests/test_fuzz_parser.py`; `tests/test_cpm_properties.py` |
+| TST-04 | The XER boundary is fuzzed; the engine has property tests. | ADR-0002, ADR-0007 | `xer/`, `analysis/schedule/cpm.py` | `tests/test_fuzz_parser.py`; `tests/test_cpm_properties.py` |
 | TST-05 | Mutation score per module never drops. | ADR-0013 | modules in `tests/mutation_baseline.json` | `mutation.yml:mutation`; `scripts/mutation.py`; `tests/test_mutation.py` |
 | TST-06 | No real schedule in a test: files are built in code or downloaded, checksum-pinned and never vendored. | ADR-0014 | `tests/` | `tests.yml:lint` (no tracked `.xer`, `.parquet`, `.csv`, `.xls(x)`); `tests/reference/sources.py` |
 | TST-07 | A bug fix starts with the test that reproduces it, red before the fix. | CONTRIBUTING.md | `tests/` | `values.yml:value-justification` for moved values; Review |
@@ -112,7 +112,7 @@ Open questions (2026-12-14), each to be settled by the reading named:
 | SEC-03 | Every CSV leaving the app is neutralised against formula injection, through one writer. | ADR-0023 (CWE-1236) | `csv_safe.py`, downloads | `tests/test_downloads.py::test_csv_bytes_is_the_only_csv_writer`; `tests/test_downloads.py::test_every_csv_path_writes_the_same_bytes` |
 | SEC-04 | Downloads are anonymised by default; no original project identifier is left. | ADR-0015 | downloads, CLI export | `tests/test_anonymize.py::test_no_original_project_id_is_left_in_any_anonymous_output` |
 | SEC-05 | A folder typed in the app is read only under the allowed root, links resolved first. | ADR-0029 | Files window | `tests/test_folder_root.py::test_a_folder_under_the_root_is_accepted_and_one_outside_or_climbing_out_is_not`; `tests/test_folder_root.py::test_a_link_inside_the_root_is_followed_before_the_check` |
-| SEC-06 | Remote readers sign in with their own passkey; the reader comes from an ID token the app verifies; a sign-in without a reader is refused. | ADR-0031 | `app/sign_in.py`, `deploy/` | `tests/test_sign_in.py`; `tests/test_docker.py::test_oauth2_proxy_signs_readers_in_with_pkce_nonce_and_an_absolute_session` |
+| SEC-06 | Remote readers sign in with their own passkey; the reader comes from an ID token the app verifies; a sign-in without a reader is refused. | ADR-0031 | `app/access/sign_in.py`, `deploy/` | `tests/test_sign_in.py`; `tests/test_docker.py::test_oauth2_proxy_signs_readers_in_with_pkce_nonce_and_an_absolute_session` |
 | SEC-07 | The app binds the loopback; `compose.yaml` publishes on 127.0.0.1 only and `deploy/` publishes no port. | ADR-0024, ADR-0025 | `compose.yaml`, `deploy/` | `tests/test_docker.py::test_compose_publishes_on_loopback_only` |
 | SEC-08 | Logs keep no token, no OAuth code or state, no secret prefix and no project code. | ADR-0025, ADR-0031 | `deploy/` | `tests/test_docker.py::test_caddy_logs_keep_no_token_and_no_project_code`; `tests/test_docker.py::test_the_logs_keep_no_oauth_code_or_state`; `tests/test_docker.py::test_ci_fails_when_the_secret_prefix_reaches_the_log` |
 | SEC-09 | Static and dependency scanning on every pull request: CodeQL, Bandit (medium and high), pip-audit. | ADR-0028 | `src/`, `uv.lock` | `codeql.yml:analyze`; `tests.yml:audit` |
@@ -233,7 +233,7 @@ The planned guard names the item of the remediation queue that brings it.
 | ADP-01 | Data of a closed or idle session is kept no longer than needed; caches are bounded and hold nothing of a file process-wide. | ASVS 5.0.0 7.3.1, 7.3.2, 14.2.2, 14.2.7, 15.4.1; CWE-226, CWE-400, CWE-524, CWE-770 | app | an ADR on session-data lifetime; a test that no process-wide cache takes an argument |
 | ADP-02 | Session management and authorization meet ASVS 5.0.0 V7 and V8 at level 2, each requirement with its test. | ASVS 5.0.0 V7, V8; ADR-0031 | app, `deploy/` | one test per requirement, listed against its ASVS id |
 | ADP-03 | The web framework's security settings are set explicitly, not left to its defaults. | ASVS 5.0.0 V3, V13 | app configuration | a test that pins each setting |
-| ADP-04 | File and request text is escaped in one place before it reaches Markdown or chart HTML. | ASVS 5.0.0 V1, V3; CWE-79 | `app/ui.py`, `viz/` | one escaping helper and a test over every sink |
+| ADP-04 | File and request text is escaped in one place before it reaches Markdown or chart HTML. | ASVS 5.0.0 V1, V3; CWE-79 | `app/base/ui.py`, `viz/` | one escaping helper and a test over every sink |
 | ADP-05 | Secret scanning of the whole history (gitleaks), workflow lint (zizmor), Dockerfile lint (hadolint), passive dynamic scan of the served stack (OWASP ZAP baseline). | ADR-0028 (extension); stabilisation plan 2026-12-09 | repository, `deploy/` | one CI step each |
 | ADP-06 | The app runs in CI behind the whole stack, with a passkey sign-in. | ASVS 5.0.0 V6, V7 | `tests.yml:deploy` | a CI step that signs in |
 | ADP-07 | Oracle kinds `hand` and `differential`; every test carries a marker; the count of unmarked tests only goes down. | ADR-0008; stabilisation plan 2026-12-09 | `tests/` | `tests/conftest.py` and a ratchet in `scripts/oracle_report.py` |

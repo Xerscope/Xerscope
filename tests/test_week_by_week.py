@@ -15,8 +15,8 @@ from test_app import APP
 from test_evm_weekly import FRIDAYS, PLAN_1, PROGRESS, tasks_at, two_plans
 from xerkit import snap, xer_text
 
-from xerscope.analysis.evm import spi_by_window
-from xerscope.analysis.week_by_week import weeks_on_their_schedule, work_of_the_week
+from xerscope.analysis.against_baseline.evm import spi_by_window
+from xerscope.analysis.against_baseline.week_by_week import weeks_on_their_schedule, work_of_the_week
 from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")

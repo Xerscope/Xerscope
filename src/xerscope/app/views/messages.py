@@ -6,8 +6,8 @@ One row per message with the files it comes from (``SnapshotStore.messages``), a
 import pandas as pd
 import streamlit as st
 
-from xerscope.app import ui
-from xerscope.app.session import counted
+from xerscope.app.base import ui
+from xerscope.app.base.session import counted
 from xerscope.app.state import page_header, require_store
 from xerscope.store import Message
 from xerscope.xer.load_warnings import CATEGORIES, LoadWarning

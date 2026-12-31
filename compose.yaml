@@ -18,7 +18,7 @@ services:
       XERSCOPE_DATA: /data
       # The only host names a page may open the app under: a web page whose name is made to resolve to 127.0.0.1
       # (DNS rebinding) is refused. If you publish the port on the network or put a proxy in front, add the host
-      # name or the address your readers type to the list (separated by spaces, no port).
+      # name or the address your readers type to the list (separated by spaces, no port), and keep the names still used.
       STREAMLIT_SERVER_ALLOWED_HOSTS: "localhost 127.0.0.1 ::1"
       # XERSCOPE_BASELINE: /data/BL.xer
       # XERSCOPE_STANDARDS: /standards

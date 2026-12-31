@@ -1,4 +1,4 @@
-"""The tasks the Gantt page's filters keep (analysis/task_filters.py), on a schedule built by hand.
+"""The tasks the Gantt page's filters keep (analysis/schedule/task_filters.py), on a schedule built by hand.
 
 Five tasks under Eng (W1) > Design (W11) and Civil (W2), with the activity code Phase:
 
@@ -15,8 +15,14 @@ import pandas as pd
 import pytest
 from xerkit import active, done, snap, todo
 
-from xerscope.analysis.task_filters import branch_tasks, dated_within, filtered_tasks, matching_code_ids, search_mask
-from xerscope.analysis.wbs import ROOT, path_to, rollup
+from xerscope.analysis.schedule.task_filters import (
+    branch_tasks,
+    dated_within,
+    filtered_tasks,
+    matching_code_ids,
+    search_mask,
+)
+from xerscope.analysis.schedule.wbs import ROOT, path_to, rollup
 
 
 def _node(wbs_id: str, parent: str, code: str, name: str) -> dict:

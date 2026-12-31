@@ -19,9 +19,9 @@ import plotly.graph_objects as go
 # (except "info", used as a label background only) and NEUTRAL reaches 3:1 against the light
 # and the dark page backgrounds (WCAG 2.2 SC 1.4.11), so a chart need not be redrawn when the
 # viewer switches theme. Text, grid and axes are left to Streamlit's Plotly theme, which the
-# browser applies live (app/style.css only fades the grid). STATUS is reserved for
+# browser applies live (app/base/style.css only fades the grid). STATUS is reserved for
 # meaning (critical / warning / pass / complete / info / muted, the grey of a check that does
-# not apply, and the check statuses in app/ui.py) and never decorates; SERIES is the categorical
+# not apply, and the check statuses in app/base/ui.py) and never decorates; SERIES is the categorical
 # palette for lines and keeps clear of those hues: azure, copper, teal, brass, orchid, violet. Order
 # checked with the data-viz palette validator, light (#ffffff) and dark (#070b14) surfaces: adjacent
 # pairs >= 8 CVD delta E (worst 12.6) and >= 15 normal-vision delta E (worst 16.0); the first three
@@ -36,9 +36,9 @@ STATUS = {
     "muted": "#5b6b82",
 }
 NEUTRAL = "#7b8794"  # reference lines: data date, reporting line, index 1.0
-# Decoration (app/style.css, through CSS light-dark()), one per theme: the theme's linkColor.
+# Decoration (app/base/style.css, through CSS light-dark()), one per theme: the theme's linkColor.
 ACCENT = {"light": "#2456d6", "dark": "#7fa8ff"}
-# The theme's textColor, for the hover text (app/ui.py: chart): Streamlit's Plotly theme fades it.
+# The theme's textColor, for the hover text (app/base/ui.py: chart): Streamlit's Plotly theme fades it.
 TEXT = {"light": "#15171a", "dark": "#eceef0"}
 MIN_DATE_SPAN = pd.Timedelta(days=14)  # a date axis narrower than this is widened by DATE_PAD each side
 DATE_PAD = pd.Timedelta(days=7)
@@ -535,7 +535,7 @@ def _widen_dates(update_axis, low, high) -> None:
 
 
 # How each kind of line of the float chart is drawn: the task, then the neighbours picked (the roles of
-# analysis.activity_trail.logic_by_update, written here as text: viz does not import that module).
+# analysis.updates.activity_trail.logic_by_update, written here as text: viz does not import that module).
 LOGIC_DASH = {"task": "solid", "predecessor": "dot", "successor": "dash"}
 LOGIC_ROLE = {"task": "task", "predecessor": "pred", "successor": "succ"}
 NOT_DRIVING_OPACITY = 0.35  # a point whose link does not drive, still readable on both themes
@@ -837,7 +837,7 @@ def build_metric_trend(
 
 
 def build_half_step(steps: pd.DataFrame) -> go.Figure:
-    """Shift of the project finish at each step of a half-step reading (analysis/forensics.py).
+    """Shift of the project finish at each step of a half-step reading (analysis/updates/forensics.py).
 
     One bar per step after the as-scheduled row: working days lost (negative, critical colour) or
     gained (positive, good colour), the finish once the step is applied in the hover.
@@ -863,7 +863,7 @@ def build_half_step(steps: pd.DataFrame) -> go.Figure:
 
 
 def build_slip_trend(series: pd.DataFrame) -> go.Figure:
-    """Finish shown and finish before replanning per update (analysis/forensics.py ``half_step_series``).
+    """Finish shown and finish before replanning per update (analysis/updates/forensics.py ``half_step_series``).
 
     Two lines, as ``build_activity_dates`` draws an activity's: the recalculated finish of each update,
     and where the previous update's plan lands with that update's progress alone. A gap between them,
@@ -885,7 +885,8 @@ def build_slip_trend(series: pd.DataFrame) -> go.Figure:
 
 # --- finishes to come -----------------------------------------------------------------------------
 
-# The lines of analysis/against_baseline/past_promises.py, in the order drawn: the finishes made come last, on top.
+# The lines of analysis/against_baseline/completion_rate/past_promises.py, in the order drawn: the finishes made come
+# last, on top.
 # Each differs from the others by its dash or its width, not by its colour alone (WCAG 2.2, 1.4.1). The past promises
 # are faint on purpose, under 3:1: the table below the chart holds their figures (WCAG 2.2, Understanding 1.4.11).
 PROMISE_LINES = {

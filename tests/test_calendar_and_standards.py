@@ -180,7 +180,7 @@ def test_a_derived_calendar_inherits_the_holidays_of_its_base():
 def test_a_derived_calendar_moves_the_cpm_dates():
     """16 h from Thu 2 April 08:00 on a calendar whose base has Good Friday off: P6's holiday,
     so the finish is Mon 6 April 17:00 (MPXJ gives the same, tests/test_crosscheck_mpxj.py)."""
-    from xerscope.analysis.cpm import schedule
+    from xerscope.analysis.schedule.cpm import schedule
 
     week = clndr_data(range(2, 7), [("08:00", "12:00"), ("13:00", "17:00")])  # no exception of its own
     derived = {**DERIVED, "base_clndr_id": CALENDAR_IDS["C8"], "clndr_data": week}
@@ -293,7 +293,7 @@ def test_overlapping_periods_count_once():
 def test_threshold_defaults_of_the_rules_equal_the_standard_files():
     """A threshold lives in the standard file and as the rule's default; the two never disagree, and
     every built-in metric states each threshold its rule takes, so the explanation shows 'standard'."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     checked = 0
     for standard in builtin_standards().values():

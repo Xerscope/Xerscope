@@ -4,18 +4,22 @@ from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.against_baseline.asked_finishes import WorkPart, finishes_asked_funnel
-from xerscope.analysis.against_baseline.pace import (
+from xerscope.analysis.against_baseline.completion_rate.asked_finishes import WorkPart, finishes_asked_funnel
+from xerscope.analysis.against_baseline.completion_rate.pace import (
     WINDOWS_WEEKS,
     left_out_note,
     pace_by_part,
     pace_of_project,
     pace_sentence,
 )
-from xerscope.analysis.against_baseline.past_promises import past_promises, promise_curves, promises_sentence
+from xerscope.analysis.against_baseline.completion_rate.past_promises import (
+    past_promises,
+    promise_curves,
+    promises_sentence,
+)
+from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.analysis.readings import PACE_LIMITS
-from xerscope.analysis.variance_by_group import WBS_LEVEL_1
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.app.baselines import baseline_for, what_gives_a_baseline
 from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, sources_of

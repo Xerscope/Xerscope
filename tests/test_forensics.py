@@ -1,4 +1,4 @@
-"""Half-step reading of one week (analysis/forensics.py): hand-checked shifts, invariants.
+"""Half-step reading of one week (analysis/updates/forensics.py): hand-checked shifts, invariants.
 
 Source: AACE RP 29R-03 (rev. April 25, 2011) MIP 3.4, Observational / Dynamic / Contemporaneous
 Split, 3.4.K.4 (bifurcation: the progress-only half-step update).
@@ -15,10 +15,10 @@ import pytest
 from conftest import P6_CORPUS_HINT, missing
 from xerkit import FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo
 
-from xerscope.analysis import forensics
-from xerscope.analysis.changelog import changelog
-from xerscope.analysis.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
-from xerscope.analysis.forensics import (
+from xerscope.analysis.schedule.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
+from xerscope.analysis.updates import forensics
+from xerscope.analysis.updates.changelog import changelog
+from xerscope.analysis.updates.forensics import (
     AS_SCHEDULED,
     BEYOND_LOOKAHEAD,
     LAST_ACTIVITY,

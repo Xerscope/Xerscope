@@ -79,7 +79,7 @@ def _cmd_app(args: argparse.Namespace) -> int:
     ):
         if getattr(args, flag):
             env[var] = str(Path(getattr(args, flag)).expanduser().resolve())
-    # The start of the app for the sign-in (app/sign_in.py), taken here because Streamlit imports
+    # The start of the app for the sign-in (app/access/sign_in.py), taken here because Streamlit imports
     # that module only at the first page run, after the first reader signed in.
     env["XERSCOPE_STARTED"] = str(int(time.time()))
     # Without this list Streamlit accepts a WebSocket under any host name, so a web page whose name is made to
@@ -230,7 +230,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
     import pandas as pd
 
     from .analysis import AnalysisContext, Baseline, results_frame, run_standard
-    from .analysis.baseline import baseline_in_file
+    from .analysis.schedule.baseline import baseline_in_file
     from .store import SnapshotStore
 
     standard = _standard(args.standard)
@@ -362,7 +362,7 @@ def _args_recalc(parser: argparse.ArgumentParser) -> None:
 
 
 def _cmd_recalc(args: argparse.Namespace) -> int:
-    from .analysis.cpm import compare_assignments, compare_with_stored, schedule
+    from .analysis.schedule.cpm import compare_assignments, compare_with_stored, schedule
     from .xer import load_snapshot
 
     paths = _expand(args.paths)
@@ -494,7 +494,7 @@ def _args_changelog(parser: argparse.ArgumentParser) -> None:
 
 
 def _cmd_changelog(args: argparse.Namespace) -> int:
-    from .analysis.changelog import changelog, summary
+    from .analysis.updates.changelog import changelog, summary
     from .xer import load_snapshot
 
     old, new = load_snapshot(args.old, args.project), load_snapshot(args.new, args.project)

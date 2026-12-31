@@ -8,8 +8,9 @@ import pandas as pd
 import pytest
 from xerkit import active, snap, todo
 
-from xerscope.analysis import Baseline, evm
-from xerscope.analysis.evm import earned, ev_point, evm_series
+from xerscope.analysis import Baseline
+from xerscope.analysis.against_baseline import evm
+from xerscope.analysis.against_baseline.evm import earned, ev_point, evm_series
 from xerscope.store import SnapshotStore
 
 MON = "2026-03-02 08:00"

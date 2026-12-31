@@ -39,15 +39,15 @@ from xerkit import active, hours, todo, with_second_project, xer_text
 
 import xerscope
 from xerscope.analysis import Baseline
-from xerscope.analysis.changelog import category_totals, changelog, summary
-from xerscope.analysis.evm import earned, evm_series, evm_series_on_own_baselines
-from xerscope.analysis.progress import ppc_of_week, ppc_series
-from xerscope.app import theme, ui
+from xerscope.analysis.against_baseline.evm import earned, evm_series, evm_series_on_own_baselines
+from xerscope.analysis.updates.changelog import category_totals, changelog, summary
+from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
+from xerscope.app.base import theme, ui
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
+from xerscope.app.base.theme import font_fallback_css
 from xerscope.app.baseline_file import picked_folder_baseline
 from xerscope.app.diagnostic import baseline_pointers
 from xerscope.app.downloads import anonymizers_built
-from xerscope.app.session import BL_EACH, BL_FILE, BL_PLANNED
-from xerscope.app.theme import font_fallback_css
 from xerscope.app.xml_baselines import with_names
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
@@ -75,7 +75,7 @@ PAGES = [
 ]
 
 
-# The ten rows of Debug block 12, in the order src/xerscope/app/ui.py runtime_table lists them.
+# The ten rows of Debug block 12, in the order src/xerscope/app/base/ui.py runtime_table lists them.
 RUNTIME_SETTINGS = [
     "Config read",
     "Working directory (config is read here)",
@@ -133,7 +133,7 @@ def test_widget_keys_do_not_show_the_folder_path(sample_dir, monkeypatch):
 def test_milestone_trend_starts_on_finish_milestones_and_keeps_the_picks(app, store):
     """The page opens on the finish milestones of the latest update (critical first, at most six);
     Clear empties it; a pick survives a visit to another page."""
-    from xerscope.analysis.progress import milestone_codes
+    from xerscope.analysis.updates.progress import milestone_codes
 
     app.switch_page("views/milestones.py").run()
     _ok(app)
@@ -342,7 +342,7 @@ def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged,
 def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_asked(app, monkeypatch):
     """The page's first run draws the chart without its links and schedules no update; the run the chart
     then asks for (trigger "logic", stored as gantt_logic_asked) gives the driving flags and the path."""
-    from xerscope.analysis import cpm
+    from xerscope.analysis.schedule import cpm
 
     passes = []
     scheduled = cpm._schedule
@@ -371,7 +371,7 @@ def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_
 def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_next(app, monkeypatch):
     """A click elsewhere stops the run the chart asked for: the next run still owes the links, without the chart
     asking again; and each drawing without links carries a new request number, so that the chart can ask again."""
-    from xerscope.analysis import relationship_changes
+    from xerscope.analysis.updates import relationship_changes
 
     compared = relationship_changes.relationship_changes
 
@@ -1391,7 +1391,7 @@ def test_an_export_that_cannot_be_read_is_said_in_the_sidebar_when_an_update_nam
     """w2 names baseline 370; export.xml, picked as the baseline file, is cut short afterwards. The sidebar
     says the baseline was not read; the page still draws. In "Baseline in each file" the same export is
     said not read, and no update is measured against it."""
-    from xerscope.app.session import BL_EACH
+    from xerscope.app.base.session import BL_EACH
 
     _updates_and_a_p6_xml_export(tmp_path)
     named = {"proj_id": "20", "sum_base_proj_id": "370"}
@@ -1703,7 +1703,7 @@ def test_the_window_reopened_after_esc_shows_the_folder_and_its_files(sample_dir
 
 def test_a_new_session_reuses_nothing_parsed_by_another(sample_dir, monkeypatch):
     """Parsed files live in their session only: once it ends, nothing of them stays in the process."""
-    from xerscope.app import session
+    from xerscope.app.base import session
 
     calls = []
     real = session.load_snapshot  # the session's parse cache calls it
@@ -2363,8 +2363,8 @@ def _probe_script():
 @pytest.mark.parametrize("change", ["other_file", "none", "planned", "ev_basis"])
 def test_memo_recomputes_when_the_baseline_changes(store, change):
     """The cache key carries the baseline's identity: a page need not add it by hand."""
-    from xerscope.analysis.baseline import Baseline
-    from xerscope.app.session import BL_PLANNED
+    from xerscope.analysis.schedule.baseline import Baseline
+    from xerscope.app.base.session import BL_PLANNED
 
     first, second = store.labels[:2]
     at = AppTest.from_function(_probe_script, default_timeout=120)
@@ -2395,7 +2395,7 @@ def test_debug_block_4_follows_an_uploaded_standard_with_the_builtin_id(app):
     """A session standard that takes a built-in id replaces it (state.standards): Debug must show it."""
     import dataclasses
 
-    from xerscope.analysis.standards import builtin_standards
+    from xerscope.analysis.quality.standards import builtin_standards
 
     app.switch_page("views/debug.py").run()
     _ok(app)
@@ -2409,7 +2409,7 @@ def test_debug_block_4_follows_an_uploaded_standard_with_the_builtin_id(app):
 
 def test_memo_recomputes_for_a_baseline_file_of_other_content(store):
     """Same name, same budget, other bytes (dates moved): not served from the cache."""
-    from xerscope.analysis.baseline import Baseline
+    from xerscope.analysis.schedule.baseline import Baseline
 
     baseline = Baseline.from_snapshot(store.by_label(store.labels[0]), "budgeted_planned")
     at = AppTest.from_function(_probe_script, default_timeout=120)
@@ -2426,7 +2426,7 @@ def test_memo_recomputes_for_a_baseline_file_of_other_content(store):
 
 def test_uploading_a_standard_with_a_builtin_id_is_refused(app):
     """A built-in id is not replaceable from the page: the upload is rejected and not kept."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     app.switch_page("views/health.py").run()
     text = template_text().replace('id = "CUSTOM"', 'id = "P6"', 1)
@@ -2515,7 +2515,7 @@ def test_debug_lists_the_curated_load_errors_to_every_session_without_their_word
     """A curated/ file that cannot be read, or a refusal that cannot apply, is named in block 14
     with where it fails, in every session (not only the first that loaded the lexicon); the text
     an error quotes (a word, a key) is never shown."""
-    from xerscope.app import ui
+    from xerscope.app.base import ui
 
     (lexicon_root / "curated" / "bad.toml").write_text('[[group]]\nwords = ["qwfpsecret" "CIV"]\n', encoding="utf-8")
     (lexicon_root / "curated" / "refusals.toml").write_text(
@@ -2534,7 +2534,7 @@ def test_debug_lists_the_curated_load_errors_to_every_session_without_their_word
 def test_debug_names_a_curated_file_not_utf8_or_misshaped_and_the_gantt_still_renders(app, lexicon_root):
     """A curated/ file in another encoding, or a refusal that is not a table, does not stop the
     Gantt page; block 14 names it with where it fails, never its words."""
-    from xerscope.app import ui
+    from xerscope.app.base import ui
 
     latin = '[[group]]\nwords = ["Mécaniquesecret", "MEC"]\n'
     (lexicon_root / "curated" / "latin.toml").write_bytes(latin.encode("cp1252"))
@@ -2574,7 +2574,7 @@ def test_a_lexicon_uploaded_as_a_standard_never_reaches_the_ask_field(app):
     """The only upload of the locked app is a standard (.toml); the Ask field reads the folder
     XERSCOPE_LEXICON names and nothing else. A lexicon file is not a standard: refused. A standard
     carrying lexicon tables is a standard: its groups are not read as trade words."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     group = '\n[[group]]\nwords = ["qwfp", "CIV", "Civil works"]\n'
     app.switch_page("views/health.py").run()
@@ -2662,7 +2662,7 @@ def _sets_files(at, downloads, suffix=""):
 @pytest.mark.parametrize("standard_id", ["P6", "DCMA", "DECM", "INTEGRITY"])
 def test_health_all_sets_file_counts_each_check_as_the_check_does(app, store, downloads, standard_id):
     """Plain export: per check, `counted` rows = numerator, `counted` + `checked` rows = denominator."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     snapshot, results = _open_health(app, store, standard_id, anonymous=False)
     long, archive = _sets_files(app, downloads)
@@ -2820,7 +2820,7 @@ def test_step_sources_read_the_same_under_the_ask_field_and_on_the_audit_page(ap
     """The line under a population's steps names each source once: its key alone when the source is
     a web page (the address is in docs/standards.md, Sources), its text otherwise. The Ask field's
     steps follow "ask" (a text); P6-04's on the Audit page follow Oracle's pages 101248 and 46282."""
-    from xerscope.analysis.populations import STEP_SOURCES
+    from xerscope.analysis.schedule.populations import STEP_SOURCES
 
     app.switch_page("views/gantt.py").run()
     _ask(app, "critical")
@@ -3047,7 +3047,7 @@ def _open_task_tab(app, name: str) -> None:
 @pytest.mark.oracle("property")
 def test_a_task_picked_schedules_no_other_update_until_its_history_is_opened(app, monkeypatch):
     """The first click took 5 s on 3,243 tasks: the logic of all eight updates, for tabs that were shut."""
-    from xerscope.analysis import activity_trail
+    from xerscope.analysis.updates import activity_trail
 
     asked = []
     read = activity_trail.logic_by_update
@@ -3250,7 +3250,7 @@ def test_debug_block_10_compares_a_p6_export_and_keeps_the_activity_list_out_of_
     import io
     import zipfile
 
-    from xerscope.analysis.evm import earned
+    from xerscope.analysis.against_baseline.evm import earned
 
     app.switch_page("views/debug.py").run()
     values = earned(app.session_state["store"].latest, app.session_state["baseline"])
@@ -3287,7 +3287,7 @@ def test_score_cards_not_computed_show_a_short_value(app):
 def test_score_cards_include_a_standard_of_the_standards_folder(sample_dir, tmp_path, monkeypatch):
     """A standard read from XERSCOPE_STANDARDS gets its score card beside the four built-in ones,
     with the standard's name; the Schedule health and Audit pages already list it."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     (tmp_path / "mine.toml").write_text(template_text(), encoding="utf-8")  # id CUSTOM, "My standard"
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
@@ -3589,7 +3589,7 @@ def test_the_audit_settings_are_read_as_text_not_as_dates(app):
 @pytest.fixture
 def float_audit(sample_dir, tmp_path, monkeypatch):
     """The Audit page on CUS-06 of the template standard: rule "float", op ">", 30 days, target <= 10%."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     (tmp_path / "mine.toml").write_text(template_text(), encoding="utf-8")
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
@@ -3804,7 +3804,7 @@ def test_overview_counts_a_period_across_midnight_as_a_limit_listed_on_messages(
 def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_own():
     """An exclusion set in a company standard's TOML follows no Oracle or DCMA page: its step is sourced
     "xerscope", and the caption then names the standard's own ``source`` text, when it has one."""
-    from xerscope.analysis.populations import Funnel, Step
+    from xerscope.analysis.schedule.populations import Funnel, Step
     from xerscope.app.sets import source_caption
 
     funnel = Funnel(pd.DataFrame(), steps=[Step("not complete", "xerscope", pd.DataFrame(), 0)])
@@ -3817,7 +3817,7 @@ def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_ow
 def test_uploaded_standard_is_in_the_picker_on_the_run_that_loads_it(app):
     """The picker sits above the upload box: the standard just uploaded is read before the picker is
     drawn, so it is listed at once, not on the next rerun."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     app.switch_page("views/health.py").run()
     app.file_uploader(key="std_upload").set_value(("mine.toml", template_text().encode(), "application/toml")).run()

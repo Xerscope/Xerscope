@@ -9,22 +9,11 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import Baseline, Standard, discover_standards
-from xerscope.analysis.baseline import DEFAULT_EV_BASIS, KIND_CHOSEN, KIND_IN_FILE, KIND_PROBABLE, last_updated
-from xerscope.analysis.task_selection import TaskSelection
-from xerscope.analysis.wbs import ROOT
-from xerscope.app import ui
-from xerscope.app.baseline_export import is_undecided
-from xerscope.app.baseline_warnings import MATCH_WARN_BELOW
-from xerscope.app.baseline_window import banner_kind
-from xerscope.app.baselines import baseline_for, baseline_for_checks, kind_of
-from xerscope.app.downloads import (
-    costs_shown,
-)
-from xerscope.app.loading import (
-    LoadJob,
-    files_and_projects_label,
-)
-from xerscope.app.session import (
+from xerscope.analysis.quality.task_selection import TaskSelection
+from xerscope.analysis.schedule.baseline import DEFAULT_EV_BASIS, KIND_CHOSEN, KIND_IN_FILE, KIND_PROBABLE, last_updated
+from xerscope.analysis.schedule.wbs import ROOT
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
     BASELINE_SET,
     BL_EACH,
     BL_FILE,
@@ -37,6 +26,17 @@ from xerscope.app.session import (
     PAGE_SHOWN,
     SNAP_CHOICE,
     data_locked,
+)
+from xerscope.app.baseline_export import is_undecided
+from xerscope.app.baseline_warnings import MATCH_WARN_BELOW
+from xerscope.app.baseline_window import banner_kind
+from xerscope.app.baselines import baseline_for, baseline_for_checks, kind_of
+from xerscope.app.downloads import (
+    costs_shown,
+)
+from xerscope.app.loading import (
+    LoadJob,
+    files_and_projects_label,
 )
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore

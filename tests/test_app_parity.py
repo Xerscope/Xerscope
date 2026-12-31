@@ -17,13 +17,13 @@ from xerkit import done, hours, snap, todo, xer_text
 
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.checks import results_frame, run_metric
-from xerscope.analysis.evm import bei_series, evm_series, evm_series_on_own_baselines
-from xerscope.analysis.explain import fmt_value
-from xerscope.analysis.progress import ppc_series
-from xerscope.app import ui
-from xerscope.app.session import BL_NONE, BL_PLANNED
-from xerscope.app.ui import md_text, status_label
+from xerscope.analysis.against_baseline.evm import bei_series, evm_series, evm_series_on_own_baselines
+from xerscope.analysis.quality.checks import results_frame, run_metric
+from xerscope.analysis.quality.explain import fmt_value
+from xerscope.analysis.updates.progress import ppc_series
+from xerscope.app.base import ui
+from xerscope.app.base.session import BL_NONE, BL_PLANNED
+from xerscope.app.base.ui import md_text, status_label
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 STANDARDS = builtin_standards()
@@ -213,7 +213,7 @@ def test_overview_kpis_equal_store_summary(app, store):
 def test_debug_page_shows_the_options_comparisons_and_targets_as_computed(app, store):
     """Block 1 = ``Options.from_snapshot``, block 3 = the rows of ``compare_with_stored`` that
     disagree, block 4 = the targets of standards/p6.toml, on the latest update."""
-    from xerscope.analysis.cpm import Options, compare_with_stored
+    from xerscope.analysis.schedule.cpm import Options, compare_with_stored
 
     app.switch_page("views/debug.py")
     _run(app)
@@ -302,7 +302,7 @@ def _shown_sets(app) -> dict[str, int]:
 def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
     """Every check of every standard on the latest update, first update as baseline: the value, the
     counts and the size of each set shown are those of run_metric and audit.split."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     baseline_box(app).set_value(store.labels[0])
     _run(app)
@@ -330,7 +330,7 @@ def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
 def test_audit_settings_rerun_the_check_and_leave_schedule_health_alone(app, store):
     """x = 100 h on P6-06: the Audit column is run_metric with that parameter; Schedule health and the
     standard keep x = 352 h; Reset brings the standard back."""
-    from xerscope.analysis.audit import with_settings
+    from xerscope.analysis.quality.audit import with_settings
 
     baseline_box(app).set_value(store.labels[0])
     _run(app)
@@ -369,7 +369,7 @@ def test_audit_settings_rerun_the_check_and_leave_schedule_health_alone(app, sto
 
 def test_audit_page_shows_the_calculation_sheet_of_a_p6_check(app):
     """The sheet shown is the file's text (the P6-04 sheet names its field and x)."""
-    from xerscope.analysis.audit import sheet
+    from xerscope.analysis.quality.audit import sheet
 
     _open_audit(app, "P6", "P6-04")
     expected = sheet("P6", STANDARDS["P6"]["P6-04"])
@@ -416,7 +416,7 @@ def test_baseline_in_each_file_equals_check_baseline_in_file(tmp_path, monkeypat
     from file_projects import two_projects
 
     from xerscope import cli
-    from xerscope.app.session import BL_EACH
+    from xerscope.app.base.session import BL_EACH
 
     data, out_dir = tmp_path / "data", tmp_path / "out"
     data.mkdir()
@@ -504,7 +504,7 @@ def test_earned_value_table_csv_and_chart_total_the_kpi_population(tmp_path, mon
 def test_earned_value_captions_list_what_ev_point_reports(tmp_path, monkeypatch):
     """a: A and M (WBS on EV technique "WBS milestones"), D; b: A, M and N (D deleted, N new). The page's
     "not modelled" and "not in the baseline" captions name ev_point's lists for b: M, and N."""
-    from xerscope.analysis.evm import ev_point
+    from xerscope.analysis.against_baseline.evm import ev_point
 
     wbs = [{"wbs_id": "W1", "proj_id": "1", "wbs_short_name": "W1", "wbs_name": "W1", "proj_node_flag": "N",
             "parent_wbs_id": "", "seq_num": "1", "ev_compute_type": "EC_WBS_Mile"}]  # fmt: skip

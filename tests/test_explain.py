@@ -5,9 +5,9 @@ from dataclasses import replace
 import pytest
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_metric, run_standard
-from xerscope.analysis.explain import explain, fmt_value
-from xerscope.analysis.rules import RULES
-from xerscope.analysis.standards import loads_standard, template_text
+from xerscope.analysis.quality.explain import explain, fmt_value
+from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import loads_standard, template_text
 
 
 @pytest.fixture(scope="module")
@@ -89,9 +89,27 @@ def test_parameters_show_standard_and_defaults(results, store):
     assert {origin for _name, _value, origin in lines} == {"standard", "default"}
 
 
+@pytest.mark.oracle("characterization")
+@pytest.mark.parametrize(("metric_id", "reported"), [("06A504a", "started"), ("06A504b", "finished")])
+def test_changed_actual_dates_say_the_tasks_checked_are_those_of_the_earlier_update(results, metric_id, reported):
+    """The sets list rows of an update a month older: the population says so before the reader opens them.
+
+    Decision table: 06A504a says "started", 06A504b "finished"; 06A506c, whose population is the update shown,
+    keeps the 28 days sentence and says nothing of the kind."""
+    population = {r.metric.id: explain(r).population for r in results if r.metric.id in (metric_id, "06A506c")}
+    compared = "Compared with the latest update at least 28 days older."
+    checked = (
+        f"Checked = the tasks {reported} in that earlier update: a task {reported} since is excluded, one deleted "
+        "since is still checked. Those not counted are listed with the status and dates they had there."
+    )
+    assert population[metric_id][-2:] == [compared, checked]
+    assert compared in population["06A506c"]
+    assert not any("earlier update" in line for line in population["06A506c"])
+
+
 def test_link_rules_word_exclusions_on_the_successor():
-    from xerscope.analysis.explain import _population
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.explain import _population
+    from xerscope.analysis.quality.rules import RULES
 
     lines = _population(RULES["lag"], {"exclude": ["loe", "milestones"], "links": "succ_incomplete"})
     assert "Relationships whose successor is excluded: level of effort, milestones." in lines
@@ -110,8 +128,8 @@ def test_rules_that_flag_relationships_declare_links(results):
 
 
 def test_explain_tables_match_registry():
-    from xerscope.analysis.populations import EXCLUSIONS
-    from xerscope.analysis.rules import EXEMPT, RULES
+    from xerscope.analysis.quality.rules import EXEMPT, RULES
+    from xerscope.analysis.schedule.populations import EXCLUSIONS
 
     # the CPLI (ratio) and critical path test (pass/fail) rules have no numerator/denominator/flagged
     # list to word; explain() falls back to defaults for them.
@@ -129,7 +147,7 @@ def test_every_exemption_has_a_mask():
     """An EXEMPT key without its mask in _exempt_masks would only fail when a standard uses it."""
     from xerkit import snap, todo
 
-    from xerscope.analysis.rules import EXEMPT, _exempt_masks
+    from xerscope.analysis.quality.rules import EXEMPT, _exempt_masks
 
     pop = snap([todo("A")]).activities
     assert set(_exempt_masks(pop, set(), set())) == set(EXEMPT)
@@ -147,7 +165,7 @@ def test_critical_definition_says_the_critical_path_type_the_counts_use(project,
     """The Overview's "Critical tasks" help: the rule model.py applies to is_critical."""
     from xerkit import snap, todo
 
-    from xerscope.analysis.explain import critical_definition
+    from xerscope.analysis.quality.explain import critical_definition
 
     said = critical_definition(snap([todo("A")], project=project), default_days=0.0)
     assert said == f"Open tasks (LOE and milestones included) {text}"

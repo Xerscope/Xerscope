@@ -10,7 +10,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from xerscope.analysis.ev_anomalies import ev_anomalies
+from xerscope.analysis.against_baseline.ev_anomalies import ev_anomalies
 
 pytestmark = pytest.mark.oracle("standard")
 

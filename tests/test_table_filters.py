@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 FRAME = pd.DataFrame(
     {

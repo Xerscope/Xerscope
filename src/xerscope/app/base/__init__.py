@@ -1,1 +1,1 @@
-"""What every page and every folder of app/ draws with (ADR-0049)."""
+"""What every page is built from: the look, the tables, what the session keeps."""

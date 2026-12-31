@@ -102,7 +102,7 @@ STEPS = (
 FINISH_CASES = ("last task", "must finish by", "mandatory finish")
 EV_TECHNIQUES = ("activity", "0/100", "50/50", "custom", "wbs_milestones", "unknown")
 CHECK_STATUSES = ("pass", "fail", "info", "n/a", "error")
-PACE_READINGS = (  # analysis/against_baseline/pace.py
+PACE_READINGS = (  # analysis/against_baseline/completion_rate/pace.py
     "Nothing asked", "No working day", "Held before", "Too early to compare", "Too few to compare",
     "Never held", "Planned, never held", "Never held, nor planned",
 )  # fmt: skip

@@ -241,7 +241,7 @@ def test_pv_labor_check_by_assignment_against_by_activity():
     E, 40 h the week before, one assignment Wed 02-25 to Fri 03-06 (24 + 16 = 40 of 64 h elapsed = 0.625
       -> 25) against the activity's 40 (complete by its dates): gap -15."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     week_before = dict(early_start_date="2026-02-23 08:00", early_end_date="2026-02-27 17:00")
     next_week = dict(early_start_date="2026-03-09 08:00", early_end_date="2026-03-13 17:00")
@@ -276,7 +276,7 @@ def test_pv_labor_check_by_assignment_against_by_activity():
 
 def test_pv_labor_check_equals_the_activity_value_without_assignments():
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     tasks = [todo("B", **WEEK, target_work_qty="40")]
     totals, _ = pv_labor_check(snap(tasks, data_date=WED), Baseline.from_snapshot(snap(tasks)))
@@ -295,7 +295,7 @@ def test_pv_labor_check_variants_calendar_time_and_end_of_the_data_date():
     End of the data date's day (Thu 00:00), working time: Mon to Wed, 24 of 40 h -> 24; calendar
     time: 64 of 105 h -> 40 x 64 / 105."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     tasks = [todo("B", **WEEK, target_work_qty="40")]
     totals, _ = pv_labor_check(snap(tasks, data_date=WED), Baseline.from_snapshot(snap(tasks)))
@@ -352,7 +352,7 @@ def test_task_date_columns_lists_a_baseline_column_the_data_map_does_not_have():
     that reads like a date, which must not come out as one.
     By hand: base_end_date 2 activities, earliest 2026-01-09 17:00, latest 2026-02-20 17:00;
     base_start_date 1 activity, 2026-01-05 08:00; update_user 2 activities, no date."""
-    from xerscope.app.xer_columns import NOT_IN_DATA_MAP, task_date_columns_table
+    from xerscope.app.base.xer_columns import NOT_IN_DATA_MAP, task_date_columns_table
 
     tasks = [
         todo("A", base_start_date="2026-01-05 08:00", base_end_date="2026-01-09 17:00", update_user="U1"),
@@ -379,7 +379,7 @@ def test_xer_columns_lists_every_column_of_the_file_with_the_rows_holding_a_valu
     """By hand: TASK has 3 rows; base_end_date is written on A only, blank on B and C, so 1 row holds a
     value; task_code is on all 3. PROJECT has 1 row with last_recalc_date. A column of the file that
     xerscope never reads is listed all the same."""
-    from xerscope.app.xer_columns import xer_columns_table
+    from xerscope.app.base.xer_columns import xer_columns_table
 
     tasks = [todo("A", base_end_date="2026-01-09 17:00", zz_unread="x"), todo("B"), todo("C")]
     rows = xer_columns_table(snap(tasks)).set_index(["table", "column"])["rows_with_value"]
@@ -396,7 +396,7 @@ def test_file_fields_lists_every_field_of_the_raw_file_in_its_order_without_the_
     place in the %F line, 3 rows, 1 with a value; ZZTABLE zz_field 1 row, 0 with a value."""
     from xerkit import xer_text
 
-    from xerscope.app.xer_columns import file_fields_table
+    from xerscope.app.base.xer_columns import file_fields_table
     from xerscope.xer import parse_text
 
     tasks = [todo("A", base_start_date="2026-01-05 08:00", base_end_date="2026-01-09 17:00"), todo("B"), todo("C")]
@@ -417,7 +417,7 @@ def test_file_fields_of_says_why_a_file_has_no_field():
     after the file. A readable XER: its fields and no note."""
     from xerkit import xer_text
 
-    from xerscope.app.xer_columns import NO_FILE, XML_FILE, file_fields_of
+    from xerscope.app.base.xer_columns import NO_FILE, XML_FILE, file_fields_of
 
     assert file_fields_of(None, None)[1] == NO_FILE
     xml = b'<?xml version="1.0"?><APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V8.3/API/BusinessObjects"/>'
@@ -704,7 +704,7 @@ def test_baseline_block_names_the_kind_basis_and_link_of_the_baseline_in_use():
     row = baseline_table(update, xml, updates=["b.xer"]).iloc[0]
     assert (row["kind"], row["source"]) == ("P6 XML baseline file", "P6 Project Baseline 370 from export.xml")
     assert baseline_table(update, xml, anonymous=True, updates=["b.xer"]).loc[0, "source"] == ""
-    # the app marks a fallback by its kind (analysis.baseline.KIND_FALLBACK), as baselines.py sets it
+    # the app marks a fallback by its kind (analysis.schedule.baseline.KIND_FALLBACK), as baselines.py sets it
     fallback = dataclasses.replace(Baseline.planned(update), source="fallback (planned dates)", kind="fallback")
     assert baseline_table(update, fallback).loc[0, "kind"] == "fallback, planned dates (target_*)"
 
@@ -713,7 +713,7 @@ def test_pv_labor_check_states_its_basis_and_population():
     """Block 9: baseline B and D (40 h each), the update holds B only: PV over 1 of 2 baseline activities,
     1 deleted, on the default EV basis."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     baseline = Baseline.from_snapshot(snap([todo("B", **WEEK, target_work_qty="40"), todo("D", **WEEK)]))
     totals, _ = pv_labor_check(snap([todo("B", **WEEK)], data_date=WED), baseline)

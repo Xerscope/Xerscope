@@ -6,7 +6,7 @@ import pytest
 from xerkit import active, done, snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import earned, ev_point
+from xerscope.analysis.against_baseline.evm import earned, ev_point
 from xerscope.analysis.schedule.ev_techniques import ev_technique
 
 DATES = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-13 17:00", "target_work_qty": "80"}

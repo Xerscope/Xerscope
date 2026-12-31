@@ -12,7 +12,7 @@ from collections.abc import Callable
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.activity_trail import (
+from xerscope.analysis.updates.activity_trail import (
     BOTH,
     DOWNSTREAM,
     PREDECESSOR,
@@ -22,8 +22,8 @@ from xerscope.analysis.activity_trail import (
     constraint_history,
     trail_by_update,
 )
-from xerscope.analysis.progress import activity_finish_shift
-from xerscope.app import ui
+from xerscope.analysis.updates.progress import activity_finish_shift
+from xerscope.app.base import ui
 from xerscope.viz.charts import build_activity_history, link_text
 
 ROW_PREFIX = "a:"  # Gantt row id of an activity (viz/gantt.py); "w:" is a WBS row

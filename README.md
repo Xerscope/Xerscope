@@ -66,7 +66,7 @@ questions: [docs/cpm.md](docs/cpm.md#validation), [docs/backlog.md](docs/backlog
 
 | What | Against | Result |
 |---|---|---|
-| CPM: early / late dates, floats | P6 Professional 23.12.1 held-out corpus (cpp-cpm-engine, MIT: 360 synthetic schedules scheduled by P6, results read from its database), `tests/test_p6_heldout.py` | 99.9 % identical on task-dependent work without LOE (sets H1–H7), 99.7 % on all task-dependent work, 99.3 % on resource-dependent work (99.6 % of all 54,726 values; every set at 98.2 % or more); a floor per set, one pinned witness per rule |
+| CPM: early / late dates, floats | P6 Professional 23.12.1 held-out corpus (cpp-cpm-engine, MIT: 360 synthetic schedules scheduled by P6, results read from its database), `tests/test_p6_heldout.py` | 99.9 % identical on task-dependent work without LOE (sets H1–H7), 99.9 % on all task-dependent work, 99.8 % on resource-dependent work (99.9 % of all 54,726 values; every set at 99.0 % or more); a floor per set, one pinned witness per rule |
 | CPM, assignments, longest path | public P6 exports with stored dates (Hotel 6.0, Terminal 5.0, PV 25.12, XER-editor 20.12), `tests/test_cpm.py` | every value identical to the minute: 26,100 activity values, 9,360 assignment dates, 4,360 longest-path flags |
 | CPM | MPXJ's PrimaveraScheduler, a second engine, `tests/test_crosscheck_mpxj.py` | identical on random networks and the demo outside the named open cases |
 | Reading of the XER tables | MPXJ as an independent reader, `xerscope crosscheck` | identical on every reference file |
@@ -153,11 +153,14 @@ src/xerscope/
 ├── dalux/          a Dalux list export (XLSX) → one row per item; columns.toml, the titles it reads
 ├── report/         the report of an update: layout file, sections, one HTML file
 ├── store.py        snapshots → weekly history frames
-├── analysis/       p6/ dcma/ decm/ integrity.py (one function per check), populations.py,
-│                   rules.py (registry, parameterised rules for your own standard), standards.py,
-│                   checks.py, explain.py, audit.py, baseline.py, baseline_resolution.py,
-│                   cpm.py + resource_placement.py, longest_path.py, forensics.py, changelog.py,
-│                   evm.py, progress.py, wbs.py, task_filters.py, query.py + ask/ (the Ask field)
+├── analysis/       schedule/ (one update alone: populations.py, baseline.py, baseline_resolution.py,
+│                   cpm.py + resource_placement.py, wbs.py, task_filters.py), updates/ (an update
+│                   with another: changelog.py, forensics.py, longest_path.py, progress.py…),
+│                   quality/ (an update with a standard: p6/ dcma/ decm/ integrity.py, one function
+│                   per check; rules.py, the registry and the rules for your own standard;
+│                   standards.py, checks.py, explain.py, audit.py), against_baseline/ (an update
+│                   with its baseline: evm.py, variance_by_group.py, confidence.py…), site/ (an
+│                   update with the site's Dalux items), query.py + ask/ (the Ask field)
 ├── standards/      p6, decm, dcma, integrity, custom-template (.toml)
 ├── sheets/         calculation sheets shown by Audit, one per check (P6/<id>.md: the P6 standard)
 ├── viz/            Plotly figures (S-curve, indices, MTA, PPC) and the WBS Gantt (HTML/JS/CSS)

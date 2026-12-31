@@ -3,7 +3,7 @@ from functools import partial
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.baseline_lookahead import (
+from xerscope.analysis.against_baseline.baseline_lookahead import (
     ASKED_COLUMNS,
     LOOKAHEAD_DAYS,
     dates_asked_funnel,
@@ -11,7 +11,9 @@ from xerscope.analysis.baseline_lookahead import (
     late_funnel,
     lookahead_reading,
 )
-from xerscope.analysis.progress import (
+from xerscope.analysis.readings import KPI_FORMULAS
+from xerscope.analysis.schedule.wbs import tree
+from xerscope.analysis.updates.progress import (
     LOOKAHEAD_HORIZONS,
     VARIANCE_COLUMNS,
     committed,
@@ -31,15 +33,13 @@ from xerscope.analysis.progress import (
     rollup_delta,
     unplanned_work,
 )
-from xerscope.analysis.readings import KPI_FORMULAS
-from xerscope.analysis.wbs import tree
-from xerscope.app import ui
 from xerscope.app.ask_field import ask_sentence, asked_funnel
+from xerscope.app.base import ui
+from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.session import counted
 from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.cache import memo, ppc_by_week
-from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
-from xerscope.app.session import counted
 from xerscope.app.sets import show_steps
 from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.viz.charts import PPC_TARGET, build_ppc

@@ -14,10 +14,10 @@ dependencies = [
     "numpy>=2.4.6",  # imported directly; 2.4.6 is the last numpy for Python 3.11 in uv.lock
     "pandas>=3.1.0",
     "plotly>=7.1.0",
-    "pyjwt[crypto]>=2.15.1",  # the reader's ID token (app/id_token.py): RS256 needs cryptography
+    "pyjwt[crypto]>=2.15.1",  # the reader's ID token (app/access/id_token.py): RS256 needs cryptography
     "pyarrow>=26.0.0",
     "python-calamine>=0.11.0",
-    "starlette>=1.11.2",  # imported by the check of each HTTP request (app/sign_in.py ReaderOnly), as st.App takes it
+    "starlette>=1.11.2",  # imported by the check of each HTTP request (app/access/sign_in.py ReaderOnly), as st.App takes it
     "streamlit>=1.66.1",
 ]
 
@@ -94,14 +94,14 @@ filterwarnings = [
 
 [tool.mutmut]
 # The modules whose mutation score is kept in tests/mutation_baseline.json (scripts/mutation.py).
-# mutmut leaves decorated functions alone: the @rule checks of analysis/p6 and analysis/dcma are
+# mutmut leaves decorated functions alone: the @rule checks of analysis/quality/p6 and analysis/quality/dcma are
 # out of its reach, so their modules are not listed.
 # Only the mutated files are copied by default: the rest of the package is copied as it is,
 # and docs/ because a test reads docs/standards.md.
 source_paths = [
-    "src/xerscope/analysis/progress.py",
+    "src/xerscope/analysis/updates/progress.py",
     "src/xerscope/xer/calendar.py",
-    "src/xerscope/analysis/standards.py",
+    "src/xerscope/analysis/quality/standards.py",
 ]
 also_copy = ["src", "docs"]
 # The test files that exercise these modules and run in seconds. A mutant only a slow suite
@@ -167,31 +167,31 @@ convention = "pep257"
 "src/xerscope/analysis/ask/parser.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/text.py" = ["D102", "D103", "D107", "D205", "D209", "D401"]
 "src/xerscope/analysis/ask/vocab.py" = ["D205", "D209", "D401", "D403"]
-"src/xerscope/analysis/audit.py" = ["D101", "D103", "D205", "D209", "D401"]
-"src/xerscope/analysis/baseline.py" = ["D101", "D102", "D205", "D209", "D401"]
-"src/xerscope/analysis/changelog.py" = ["D103", "D205", "D209", "D401"]
-"src/xerscope/analysis/checks.py" = ["D101", "D102", "D103", "D205", "D209", "D401", "D403"]
-"src/xerscope/analysis/cpm.py" = ["D101", "D102", "D103", "D105", "D107", "D205", "D209", "D401"]
-"src/xerscope/analysis/dcma/fourteen_point.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/decm/schedule_metrics.py" = ["D205", "D400", "D401"]
-"src/xerscope/analysis/evm.py" = ["D101", "D102", "D205", "D209", "D401"]
-"src/xerscope/analysis/explain.py" = ["D101", "D103", "D205", "D209", "D401"]
-"src/xerscope/analysis/integrity.py" = ["D205", "D400", "D401"]
-"src/xerscope/analysis/p6/check_schedule.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/populations.py" = ["D101", "D102", "D105", "D205", "D209", "D401"]
-"src/xerscope/analysis/progress.py" = ["D103", "D205", "D209"]
+"src/xerscope/analysis/quality/audit.py" = ["D101", "D103", "D205", "D209", "D401"]
+"src/xerscope/analysis/schedule/baseline.py" = ["D101", "D102", "D205", "D209", "D401"]
+"src/xerscope/analysis/updates/changelog.py" = ["D103", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/checks.py" = ["D101", "D102", "D103", "D205", "D209", "D401", "D403"]
+"src/xerscope/analysis/schedule/cpm.py" = ["D101", "D102", "D103", "D105", "D107", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/dcma/fourteen_point.py" = ["D205", "D209", "D401"]
+"src/xerscope/analysis/quality/decm/schedule_metrics.py" = ["D205", "D400", "D401"]
+"src/xerscope/analysis/against_baseline/evm.py" = ["D101", "D102", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/explain.py" = ["D101", "D103", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/integrity.py" = ["D205", "D400", "D401"]
+"src/xerscope/analysis/quality/p6/check_schedule.py" = ["D205", "D209", "D401"]
+"src/xerscope/analysis/schedule/populations.py" = ["D101", "D102", "D105", "D205", "D209", "D401"]
+"src/xerscope/analysis/updates/progress.py" = ["D103", "D205", "D209"]
 "src/xerscope/analysis/query.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
-"src/xerscope/analysis/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
+"src/xerscope/analysis/quality/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]
 "src/xerscope/anonymize.py" = ["D102", "D103", "D205", "D209", "D401"]
 "src/xerscope/app/__init__.py" = ["D104"]
 "src/xerscope/app/diagnostic.py" = ["D103", "D205", "D209", "D400", "D401"]
-"src/xerscope/app/glossary.py" = ["D401"]
-"src/xerscope/app/reading.py" = ["D205", "D209", "D401"]
+"src/xerscope/app/base/glossary.py" = ["D401"]
+"src/xerscope/app/base/reading.py" = ["D205", "D209", "D401"]
 "src/xerscope/app/sets.py" = ["D103", "D401"]
 "src/xerscope/app/streamlit_app.py" = ["D103"]
 "src/xerscope/app/task_panel.py" = ["D103", "D205", "D209", "D401"]
-"src/xerscope/app/ui.py" = ["D101", "D103", "D205", "D209", "D401", "D402", "D403"]
+"src/xerscope/app/base/ui.py" = ["D101", "D103", "D205", "D209", "D401", "D402", "D403"]
 "src/xerscope/app/views/audit.py" = ["D103"]
 "src/xerscope/app/views/changelog.py" = ["D100", "D103", "D401"]
 "src/xerscope/app/views/debug.py" = ["D100", "D103", "D205", "D209", "D210", "D401"]

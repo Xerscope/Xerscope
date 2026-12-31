@@ -18,8 +18,8 @@ from functools import cached_property
 import pandas as pd
 
 from ....xer.model import CONSTRAINT
-from ...cpm import MANDATORY, START_LIKE, Recalculation
-from ...resource_placement import start_set_by_finish_bound
+from ..cpm import MANDATORY, START_LIKE, Recalculation
+from ..resource_placement import start_set_by_finish_bound
 
 Node = tuple[str, str]  # Activity ID, then "start", "finish", or "carry": the date a complete task passes on
 Arc = tuple[Node, Node]

@@ -15,7 +15,7 @@ import pandas as pd
 
 from ....xer import Snapshot
 from ....xer.model import CONSTRAINT, TASK_TYPE
-from ...cpm import Recalculation
+from ..cpm import Recalculation
 from .driving_network import (
     Arc,
     DrivingNetwork,

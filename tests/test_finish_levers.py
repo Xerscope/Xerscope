@@ -26,7 +26,7 @@ import pandas as pd
 import pytest
 from xerkit import FM, active, clndr_data, done, hours, labour_assignment, snap, todo
 
-from xerscope.analysis.cpm import Recalculation, schedule
+from xerscope.analysis.schedule.cpm import Recalculation, schedule
 from xerscope.analysis.schedule.recovery.driving_network import driving_network, is_only_way
 from xerscope.analysis.schedule.recovery.finish_levers import finish_levers
 from xerscope.analysis.schedule.recovery.replay import plain_run

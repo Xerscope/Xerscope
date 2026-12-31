@@ -10,7 +10,7 @@ from pmxmlkit import activity, baseline, pmxml_bytes
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import ev_point
+from xerscope.analysis.against_baseline.evm import ev_point
 from xerscope.xer import XerError, build_snapshot, is_pmxml, load_snapshot, pmxml
 from xerscope.xer.pmxml import DiskFile, index_pmxml, read_pmxml_baseline
 
@@ -156,7 +156,7 @@ def test_each_update_is_measured_against_the_baseline_its_file_names_in_the_xml(
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.app.session import BL_EACH, BL_FILE
+    from xerscope.app.base.session import BL_EACH, BL_FILE
 
     data = tmp_path / "updates"
     data.mkdir()
@@ -278,7 +278,7 @@ def test_earned_value_of_two_updates_against_two_xml_baselines_of_the_same_date(
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.app.session import BL_EACH, BL_FILE
+    from xerscope.app.base.session import BL_EACH, BL_FILE
 
     data = tmp_path / "updates"
     data.mkdir()
@@ -314,8 +314,9 @@ def test_a_rerun_reads_the_xml_baselines_from_the_session(tmp_path, monkeypatch)
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.app import downloads, session
-    from xerscope.app.session import BL_EACH, BL_FILE
+    from xerscope.app import downloads
+    from xerscope.app.base import session
+    from xerscope.app.base.session import BL_EACH, BL_FILE
 
     data = tmp_path / "updates"
     data.mkdir()
@@ -456,7 +457,8 @@ def test_a_file_cut_short_is_a_xer_error():
 
 def _count_index_passes(monkeypatch) -> list[str]:
     """Each pass ``index_pmxml`` makes through a file from now on adds the file's name to the list."""
-    from xerscope.app import downloads, session
+    from xerscope.app import downloads
+    from xerscope.app.base import session
 
     passes: list[str] = []
     indexed = pmxml.index_pmxml
@@ -495,7 +497,7 @@ def test_a_session_goes_through_the_p6_xml_baseline_file_once(tmp_path, monkeypa
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.app.session import BL_EACH, BL_FILE
+    from xerscope.app.base.session import BL_EACH, BL_FILE
 
     data = tmp_path / "updates"
     data.mkdir()

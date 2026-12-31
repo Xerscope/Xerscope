@@ -6,8 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import query
-from xerscope.analysis.cpm import ScheduleError
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     baseline_changes,
     earned_schedule,
     schedule_gap_by_status,
@@ -15,8 +14,16 @@ from xerscope.analysis.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.forensics import engine_gap_wd
-from xerscope.app import diagnostic, ui, xml_baselines
+from xerscope.analysis.schedule.cpm import ScheduleError
+from xerscope.analysis.updates.forensics import engine_gap_wd
+from xerscope.app import diagnostic, xml_baselines
+from xerscope.app.base import ui
+from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.session import (
+    counted,
+    data_locked,
+)
+from xerscope.app.base.xer_columns import file_fields_of
 from xerscope.app.baseline_export import (
     baseline_export,
     export_contents,
@@ -29,7 +36,6 @@ from xerscope.app.baselines import (
 from xerscope.app.cache import (
     memo,
 )
-from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import (
     anonymous_exports,
     built_download,
@@ -39,17 +45,12 @@ from xerscope.app.downloads import (
 from xerscope.app.loading import (
     lexicon_and_errors,
 )
-from xerscope.app.session import (
-    counted,
-    data_locked,
-)
 from xerscope.app.state import (
     page_header,
     require_store,
     snapshot_picker,
     standards,
 )
-from xerscope.app.xer_columns import file_fields_of
 from xerscope.export import zip_frames
 
 store = require_store()
@@ -377,7 +378,8 @@ with st.expander("9 · XER tables and planned value labor units", key="debug_pv_
         st.caption(
             "Earned Schedule (Lipke): the instant of the plan where PV = EV, on the tasks of the update that have "
             "baseline hours and both EV dates (pv_hr is the update's PV). Plan days from plan_start, the first EV "
-            "date: PD to plan_finish, AT to the status date, ES to that instant. Plan time is when at least one "
+            "date: PD to plan_finish, AT to the status date, or to the last actual finish once every hour is earned, "
+            "ES to that instant. Plan time is when at least one "
             "of these tasks' baseline calendars works; a plan day is the project calendar's hours per day. "
             "sv_t_plan_d = ES - AT (negative = behind), spi_t = ES / AT. ev_left_out_hr: earned on tasks without "
             "both EV dates, not in ev_hr. Where the plan asks for no hours, the status date is the ES. "

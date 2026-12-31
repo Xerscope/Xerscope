@@ -1,4 +1,4 @@
-"""Longest path of each update and what entered or left it (analysis/longest_path.py): hand cases.
+"""Longest path of each update and what entered or left it (analysis/updates/longest_path.py): hand cases.
 
 Source: AACE RP 29R-03 (rev. April 25, 2011) 3.4.E.9 (the longest path identifies the controlling
 chain) and SVP 2.3.B.6 (the changes that change the longest path, update by update).
@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from xerkit import active, done, hours, snap, todo
 
-from xerscope.analysis.longest_path import (
+from xerscope.analysis.updates.longest_path import (
     DELETED,
     ENTERED,
     FINISHED,
@@ -138,7 +138,7 @@ def test_a_week_between_a_flagged_and_an_unflagged_file_names_both_sources():
 @pytest.mark.oracle("standard")
 def test_the_population_of_the_path_is_a_funnel_whose_steps_can_be_read():
     """Four activities: one complete (removed by "not complete"), one open off the path (removed by
-    the path step), two left. The steps are those of analysis.populations, as for a check."""
+    the path step), two left. The steps are those of analysis.schedule.populations, as for a check."""
     snapshot = snap([todo("A", **ON_PATH), todo("B", **ON_PATH), todo("C"), done("D", **ON_PATH)])
     funnel, source = longest_path_funnel(snapshot)
     steps = [(step.label, len(step.removed), step.left) for step in funnel.steps]

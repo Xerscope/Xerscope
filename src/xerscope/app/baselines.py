@@ -8,7 +8,7 @@ from dataclasses import replace
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import (
+from xerscope.analysis.schedule.baseline import (
     DEFAULT_EV_BASIS,
     KIND_CHOSEN,
     KIND_EXACT,
@@ -22,14 +22,24 @@ from xerscope.analysis.baseline import (
     named_with_id,
     relinked,
 )
-from xerscope.analysis.baseline_resolution import (
+from xerscope.analysis.schedule.baseline_resolution import (
     IN_EXPORT,
     IN_FILE,
     LOADED_UPDATE,
     SAME_GENERATION,
     UNDECIDED,
 )
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
+    BL_EACH,
+    BL_FILE,
+    BL_NONE,
+    BL_PLANNED,
+    content_sha256,
+    data_locked,
+    parsed_snapshot,
+    session_cache,
+)
 from xerscope.app.baseline_export import (
     baseline_export,
     candidates,
@@ -40,16 +50,6 @@ from xerscope.app.baseline_export import (
 )
 from xerscope.app.baseline_file import BASELINE_FILES, separate_baseline_file
 from xerscope.app.kept_baselines import kept_baseline, kept_in_use
-from xerscope.app.session import (
-    BL_EACH,
-    BL_FILE,
-    BL_NONE,
-    BL_PLANNED,
-    content_sha256,
-    data_locked,
-    parsed_snapshot,
-    session_cache,
-)
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile
@@ -133,7 +133,7 @@ CHOSEN_IN_THE_WINDOW = "chosen in the window"
 
 
 def kind_of(baseline: Baseline | None) -> str:
-    """Return how ``baseline`` relates to its update (``analysis.baseline.KIND_*``), "none" without one."""
+    """Return how ``baseline`` relates to its update (``analysis.schedule.baseline.KIND_*``), "none" without one."""
     return KIND_NONE if baseline is None else baseline.kind
 
 
@@ -182,7 +182,7 @@ def _loaded_update_baseline(snapshot: Snapshot, project_id: str) -> Baseline:
 
 
 def _resolved_baseline(snapshot: Snapshot) -> Baseline | None:
-    """Return the baseline found for an update whose file holds none (``analysis.baseline_resolution``).
+    """Return the baseline found for an update whose file holds none (``analysis.schedule.baseline_resolution``).
 
     The one the export holds under the id the update names is what P6 measured against. The two others
     are not, and their ``source`` opens with ``PROBABLE`` so that every page, warning and download says

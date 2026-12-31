@@ -1,6 +1,6 @@
 """The tables of the Debug page: what xerscope read from the file and what it decided.
 
-Reads only: ``Snapshot``, ``analysis.cpm.Options`` and ``schedule``, the integrity comparisons,
+Reads only: ``Snapshot``, ``analysis.schedule.cpm.Options`` and ``schedule``, the integrity comparisons,
 the P6 standard. Nothing here computes a date or a count; the page shows these frames and
 ``Anonymizer.zip_frames`` hands them out.
 """
@@ -18,10 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from xerscope.analysis.audit import step_rows
-from xerscope.analysis.baseline import KIND_FALLBACK, RENUMBERED_COLUMNS, Baseline, renumbered
-from xerscope.analysis.cpm import ASSIGNMENT_FIELDS, FIELDS, Options, compare_assignments, compare_with_stored, schedule
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     PV_P6_OPTIONAL,
     PV_P6_REQUIRED,
     PV_P6_TOLERANCE_HR,
@@ -31,17 +28,27 @@ from xerscope.analysis.evm import (
     pv_labor_check,
     pv_p6_comparison,
 )
-from xerscope.analysis.rules import RULES
-from xerscope.analysis.standards import Standard, builtin_standards
-from xerscope.app.expected_finish_forms import expected_finish_forms
-from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
-from xerscope.app.table_filters import as_dates
-from xerscope.app.xer_columns import (
+from xerscope.analysis.quality.audit import step_rows
+from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import Standard, builtin_standards
+from xerscope.analysis.schedule.baseline import KIND_FALLBACK, RENUMBERED_COLUMNS, Baseline, renumbered
+from xerscope.analysis.schedule.cpm import (
+    ASSIGNMENT_FIELDS,
+    FIELDS,
+    Options,
+    compare_assignments,
+    compare_with_stored,
+    schedule,
+)
+from xerscope.app.base.table_filters import as_dates
+from xerscope.app.base.xer_columns import (
     NOT_IN_DATA_MAP,
     TASK_DATE_LABELS,
     task_date_columns_table,
     xer_columns_table,
 )
+from xerscope.app.expected_finish_forms import expected_finish_forms
+from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.xer.calendar import Intervals
 from xerscope.xer.model import (
@@ -56,7 +63,7 @@ from xerscope.xer.pmxml import XmlBaseline
 
 FROM_FILE, DEFAULTED, BLANK = "file", "default (blank in file)", "blank in file (no default)"
 
-# Activity inputs the CPM reads (analysis/cpm.py, Recalculation.__init__): shown next to every difference.
+# Activity inputs the CPM reads (analysis/schedule/cpm.py, Recalculation.__init__): shown next to every difference.
 INPUT_COLS = [
     "task_type",
     "status_code",

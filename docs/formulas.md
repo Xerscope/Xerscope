@@ -105,7 +105,7 @@ the finish driver's float on the project's `hours_per_day`, and its margin witho
 in project working days (PAM 200.1 §3.1.2.3 gives "days" without a calendar): a convention that does
 not follow the end activity's own calendar.
 
-### 1.5 Targets and statuses (analysis/standards.py, analysis/checks.py)
+### 1.5 Targets and statuses (analysis/quality/standards.py, analysis/quality/checks.py)
 
 | Target text | Comparator | Threshold | Metric unit |
 |---|---|---|---|
@@ -137,7 +137,7 @@ for review (`RuleOutput.status`, DCMA-13 on the planned dates baseline); else `p
 `comparator(round(value, 6), threshold)` holds, else `fail`. So `<= 0%` and `<= 0` pass
 only when the numerator is 0.
 
-### 1.6 Standard score (analysis/checks.py `standard_score`)
+### 1.6 Standard score (analysis/quality/checks.py `standard_score`)
 
 `score = criteria in pass / (criteria in pass + criteria in fail)`, with the number of fail and their
 ids: card `67 %`, detail `3 evaluated · 1 fail: T-02` (`StandardScore.value`, `.detail`). A criterion is one metric, or the metrics that share an
@@ -242,8 +242,8 @@ the repository (real schedule), so the tests rebuild each behaviour by hand
 | 06A212a | Out of sequence | links whose predecessor is incomplete (LOE included); the successor may be complete | using `start` / `finish` (actual, else forecast): FS `S.start < P.finish`; SS `S.start < P.start`; FF `S.finish < P.finish`; SF `S.finish < P.start`; lags ignored | count | <= 0 | 06A212a: X = 0; FS (S.AS\|S.FS) < P.FF, SS (S.AS\|S.FS) < P.FS, FF (S.AF\|S.FF) < P.FF, SF (S.AF\|S.FF) < P.FS | test_decm_out_of_sequence_counts_relationships, test_decm_out_of_sequence_ignores_a_completed_predecessor, test_decm_06a212a_keeps_a_level_of_effort_predecessor |
 | 06A401a | Critical path test | see §2.6 | +600 wd | pass/fail | pass | 06A401a: the schedule's critical path is the longest path (constraint method) | rule: test_critical_path_test_passes_on_clean_logic, test_critical_path_test_fails_when_a_mandatory_date_absorbs_the_delay |
 | 06A501a | Missing baseline dates | all activities | no `bl_start` or no `bl_finish` (not in the baseline, or baseline dates blank) | % | <= 5% | 06A501a: X/Y <= 5%, summaries excluded | test_decm_baseline_and_actual_dates |
-| 06A504a | Actual starts changed | activities with an actual start in this update, plus those present in both updates with one in the earlier update; earlier = the latest update whose data date is <= this one − 28 days (`status_period_days`) | present in both updates with an earlier actual start and a different (or now blank) actual start | % | <= 10% | 06A504a: X/Y <= 10%, Y = tasks with an actual start; compared with the update one status period (28 days) earlier, by calendar day | test_decm_actuals_changed_needs_the_previous_update, test_actuals_changed_counts_a_removed_date_on_both_sides |
-| 06A504b | Actual finishes changed | same, on actual finish | same | % | <= 10% | 06A504b: X/Y <= 10%, Y = tasks with an actual finish; compared with the update one status period (28 days) earlier, by calendar day | test_decm_actuals_changed_needs_the_previous_update |
+| 06A504a | Actual starts changed | activities with an actual start in the earlier update, those deleted since included (UNRESOLVED: in the denominator, not in the numerator); earlier = the latest update whose data date is <= this one − 28 days (`status_period_days`) | present in both updates with an earlier actual start and a different (or now blank) actual start | % | <= 10% | 06A504a: X/Y <= 10%, Y = tasks with an actual start in the previous update, the latest at least one status period (28 days) older (block 10 step 1); dates compared by calendar day. UNRESOLVED: a task deleted since stays in Y and not in X, the sheet does not say | test_decm_actuals_changed_needs_the_previous_update, test_actuals_changed_divides_by_the_activities_dated_in_the_earlier_update, test_actuals_changed_counts_a_removed_date_on_both_sides |
+| 06A504b | Actual finishes changed | same, on actual finish | same | % | <= 10% | 06A504b: X/Y <= 10%, Y = tasks with an actual finish in the previous update, the latest at least one status period (28 days) older (block 10 step 1); dates compared by calendar day. UNRESOLVED: a task deleted since stays in Y and not in X, the sheet does not say | test_decm_actuals_changed_needs_the_previous_update, test_actuals_changed_divides_by_the_activities_dated_in_the_earlier_update |
 | 06A505a | In progress without actual start | `pct_complete > 0` or started (LOE included) | no `act_start_date` | % | <= 5% | 06A505a: X/Y <= 5% | test_decm_baseline_and_actual_dates |
 | 06A505b | Complete without actual finish | `pct_complete >= 100` or complete | no `act_end_date` | % | <= 5% | 06A505b: X/Y <= 5% | test_decm_100_percent_is_100_percent |
 | 06A506a | Actual dates after the status date | denominator: activities with an actual start (all activities examined) | `act_start_date > data date` or `act_end_date > data date` | % | <= 5% | 06A506a: X/Y <= 5%, Y = tasks with an actual start | test_decm_baseline_and_actual_dates |
@@ -276,7 +276,7 @@ float and duration thresholds in working days of the activity's calendar.
 
 ### 2.4 Integrity (`standards/integrity.toml`, standard id `INTEGRITY`)
 
-Source string: "xerscope: analysis/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log". INT-02 and INT-04..08 mirror the log P6 writes at each F9 (section per check in `docs/standards.md`).
+Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log". INT-02 and INT-04..08 mirror the log P6 writes at each F9 (section per check in `docs/standards.md`).
 
 | Id | Name | Population | Found | Unit | Target | Tests |
 |---|---|---|---|---|---|---|
@@ -289,7 +289,7 @@ Source string: "xerscope: analysis/cpm.py, validated against P6-scheduled export
 | INT-07 | Unsatisfied constraints | not complete, not LOE, with a dated constraint among Start on (or before, or after), Finish on (or before, or after), Mandatory start, Mandatory finish; start constraints of started activities excluded | recalculated `es` / `ef` not on the required side of `cstr_date` / `cstr_date2`, measured in working time of the activity's calendar (on or before: `<=`; on or after: `>=`; on, mandatory: `==`), so a date in non-working time is the start of the next working period. Unconfirmed against a P6 log | count (denominator = constrained) | info | test_unsatisfied_constraint_is_a_constraint_the_recalculated_date_misses |
 | INT-08 | Unsatisfied relationships | relationships between two scheduled non-LOE activities of the file, lag >= 0, whose successor end (start for FS / SS, finish for FF / SF) has no actual date | FS: successor start < predecessor finish; SS: successor start < predecessor start; FF: successor finish < predecessor finish; SF: successor finish < predecessor start; successor at its recalculated early date, predecessor at its actual date else its recalculated early date; lag not added. A P6 Professional 26.8 log lists no out-of-sequence link here (test_p6_checksched.py) | count (denominator = relationships checked) | info | test_unsatisfied_relationship_is_a_link_the_successor_dates_break |
 
-### 2.5 Rules for a company standard only (`analysis/rules.py`, listed by `xerscope standards --rules`)
+### 2.5 Rules for a company standard only (`analysis/quality/rules.py`, listed by `xerscope standards --rules`)
 
 | Rule | Population | Found | Unit | Source | Test |
 |---|---|---|---|---|---|
@@ -334,7 +334,7 @@ the project calendar when it is less than the delay); on failure it names a dela
 without FS or FF successor, the open activities with a mandatory constraint, and the expected
 finishes that absorbed the delay (`_what_stops_the_delay`).
 
-## 3. Earned value (analysis/baseline.py, analysis/evm.py)
+## 3. Earned value (analysis/schedule/baseline.py, analysis/against_baseline/evm.py)
 
 Units: labour hours, and cost for the rows marked cost. Baseline = a designated XER (`Baseline.from_snapshot`), the project the file names
 as its P6 Project Baseline (`PROJECT.sum_base_proj_id` of the analysed project, built as a snapshot and
@@ -398,22 +398,22 @@ one of them works); a plan day = the hours per day of the update's project calen
 | Quantity | Definition |
 |---|---|
 | plan start, plan finish | first and last EV date of the measured activities |
-| `pd_min`, `at_min` | plan-time minutes from the plan start to the plan finish (PD) and to the status date (AT) |
+| `pd_min`, `at_min` | plan-time minutes from the plan start to the plan finish (PD) and to the instant AT is read at (AT): the status date. Once every hour is earned (ES = PD), Lipke gives AT = the actual duration (Lipke and Henderson, Table 1); which finish ends it is xerscope's reading: the last actual finish of the activities with baseline hours, never after the status date, the status date while one of them has none (a zero-hour finish milestone still open does not hold it back), and no SPI(t) when AT <= 0 |
 | `es_min` (ES) | plan-time minutes from the plan start to the instant at which the PV curve (`_Spread` on the measured activities) reaches the EV, read to the minute (Lipke's `C + (EV − PV_C) / (PV_C+1 − PV_C)` where the PV is linear). Where the plan asks for no hours over a stretch, every instant of it holds that EV and the status date is taken when it lies in the stretch, else the nearer end; once every hour is earned, ES = PD. None without a status date, with the planned dates baseline (a late start does not show in it), without a measured activity, or with a status date before the plan start (`note` says which) |
 | `es_date` | that instant as a date (plan reached) |
-| `sv_min`, `spi_t` | SV(t) = ES − AT (negative = behind); SPI(t) = ES / AT |
+| `sv_min`, `spi_t` | SV(t) = ES − AT (negative = behind); SPI(t) = ES / AT, none when AT is not above zero (work finished before its plan starts) |
 | `gap_calendar_d` | `(es_date − status date)` in calendar days, weekends included; none once ES = PD |
 | `tspi` | `(PD − ES) / (PD − AT)` (Lipke, TD taken as PD); none once ES >= PD or AT >= PD |
 | `finish_at(pace)` | status date + `(PD − ES) / pace` minutes of plan time (Lipke, IEAC(t) = AT + (PD − ES) / PF(t)); none without ES, once ES = PD, or without a pace above 0 |
-| `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
+| `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min` (the time elapsed between the two instants AT is read at: none for a week opened after completion, negative when a finish dated before the week opened is reported, and then no pace); `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
-| `weeks_on_their_schedule` (`analysis/week_by_week.py`), SPI (4 weeks) | no baseline: per task both updates hold, asked = budgeted hours × (1 − Performance %) of the opening update × the share, in working time, of its remaining start (`restart_date`, else `start`; not before the status date) to its `finish` elapsed at the closing status date (all of it when the finish has gone by); earned = budgeted hours × the rise of Performance %. SPI (4 weeks) = Σ earned / Σ asked over the weeks since the last update dated at least 28 days before (`weeks_in_window`, `spi_by_window`, `spi_4w`). P6 has no such figure: it is xerscope's sum of P6 fields. Pinned by `tests/test_week_by_week.py` |
-| `confidence_pct`, `spi_range` (`analysis/confidence.py`) | how far an SPI is to be trusted when tasks changed between the two schedules; the SPI itself stays P6's (budget of the plan compared against, a task added earns nothing, one deleted is left out). Each task weighs the largest of its hours planned and earned, at either budget; confidence = weight of the tasks held by both with the same budget / total weight: a share of hours, not a probability. The range is the lowest and highest SPI over the ways of counting: a changed budget at the old hours, at the new ones or left out; a task added left out or its hours earned; a task deleted left out or planned and not done. xerscope's, no standard gives it. Pinned by `tests/test_confidence.py` |
+| `weeks_on_their_schedule` (`analysis/against_baseline/week_by_week.py`), SPI (4 weeks) | no baseline: per task both updates hold, asked = budgeted hours × (1 − Performance %) of the opening update × the share, in working time, of its remaining start (`restart_date`, else `start`; not before the status date) to its `finish` elapsed at the closing status date (all of it when the finish has gone by); earned = budgeted hours × the rise of Performance %. SPI (4 weeks) = Σ earned / Σ asked over the weeks since the last update dated at least 28 days before (`weeks_in_window`, `spi_by_window`, `spi_4w`). P6 has no such figure: it is xerscope's sum of P6 fields. Pinned by `tests/test_week_by_week.py` |
+| `confidence_pct`, `spi_range` (`analysis/against_baseline/confidence.py`) | how far an SPI is to be trusted when tasks changed between the two schedules; the SPI itself stays P6's (budget of the plan compared against, a task added earns nothing, one deleted is left out). Each task weighs the largest of its hours planned and earned, at either budget; confidence = weight of the tasks held by both with the same budget / total weight: a share of hours, not a probability. The range is the lowest and highest SPI over the ways of counting: a changed budget at the old hours, at the new ones or left out; a task added left out or its hours earned; a task deleted left out or planned and not done. xerscope's, no standard gives it. Pinned by `tests/test_confidence.py` |
 | `baseline_changes` | per update whose baseline is another plan than the last one read (other tasks, dates, hours or costs, `is_same_plan`; updates without a baseline or on planned dates are passed over; under a task code, a change of its tasks): `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
-| `gains_since_baseline` (`analysis/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
+| `gains_since_baseline` (`analysis/against_baseline/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
 | `schedule_gap_by_status` | EV − PV of the measured activities by status: count, BL hours, PV, EV, hours ahead and behind |
-| `variance_by_group` (`analysis/variance_by_group.py`) | EV − PV of the baseline tasks the update holds, summed by WBS level 1 or by value of a P6 activity code (several values: "CIV + ELEC"; none: "(no value)"; on the project node: "(project level)"), with BAC, PV, EV, SPI = EV / PV, the tasks behind, their lowest total float and the one with the most hours missing; the groups add up to the SV of `ev_point`. Pinned by `tests/test_variance_by_group.py` |
+| `variance_by_group` (`analysis/against_baseline/variance_by_group.py`) | EV − PV of the baseline tasks the update holds, summed by WBS level 1 or by value of a P6 activity code (several values: "CIV + ELEC"; none: "(no value)"; on the project node: "(project level)"), with BAC, PV, EV, SPI = EV / PV, the tasks behind, their lowest total float and the one with the most hours missing; the groups add up to the SV of `ev_point`. Pinned by `tests/test_variance_by_group.py` |
 
 The Earned value page shows SPI (4 weeks); plan reached, time gap and SPI(t); pace (4 weeks) and pace (all
 updates); planned finish, P6's forecast finish, the forecast finishes (pace so far, 4 weeks, all updates, and the
@@ -422,13 +422,13 @@ so far (`pace_held`) is SPI(t), or SPI(t) since the baseline when there is one: 
 `baseline_changes` is marked on the index chart and told under it. Pinned by `tests/test_earned_schedule.py`,
 `tests/test_ev_since_baseline.py` and `tests/test_baseline_moves.py`.
 
-**Anomalies** (`analysis/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
+**Anomalies** (`analysis/against_baseline/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
 between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
 earned hours without actual hours; actual hours without earned hours; earned hours without planned hours (told at the
 update it begins at). A move under 0.01 h is rounding. GAO's "unusually large performance swings" are not flagged: it
 gives no threshold. Pinned by `tests/test_ev_anomalies.py`.
 
-### 3.1 Earned Schedule min and max (analysis/earned_schedule_min_max.py)
+### 3.1 Earned Schedule min and max (analysis/against_baseline/earned_schedule_min_max.py)
 
 One source, applied alone: Ballesteros-Pérez, Sanz-Ablanedo, Mora-Melià, González-Cruz, Fuentes-Bargues and
 Pellicer, "Earned Schedule min-max: Two new EVM metrics for monitoring and controlling projects",
@@ -511,7 +511,7 @@ Limits:
 
 Pinned by `tests/test_earned_schedule_min_max_blind.py` and `tests/test_earned_schedule_min_max.py`.
 
-## 4. Progress (analysis/progress.py, store.py)
+## 4. Progress (analysis/updates/progress.py, store.py)
 
 **PPC** (`committed`, `ppc_series`), for each consecutive pair W-1 → W of the series
 (sorted by data date, then source name): two kinds of commitment, read on the activities of W-1
@@ -562,7 +562,7 @@ beyond Week1") and two (Hamzeh et al. 2012); beyond, the reading is xerscope's. 
 the 2016 benchmark (TA = FG/ACEFG) contradicts its own definition of TA; the 2012 figure is
 followed. Pinned by tests/test_lookahead.py.
 
-**What the baseline asks for** (`dates_asked_funnel(update, baseline)`, `analysis/baseline_lookahead.py`, a `Funnel`: the page shows its steps): the starts
+**What the baseline asks for** (`dates_asked_funnel(update, baseline)`, `analysis/against_baseline/baseline_lookahead.py`, a `Funnel`: the page shows its steps): the starts
 and finishes the baseline dates in the 28 calendar days after the status date (that instant left out, the last one
 included), and those it dates on or before it that the update holds and has not done (`overdue`). Milestones and LOE
 are left out, as in the PPC. `forecast_now` is the update's Start / Finish; `baseline_wd` = −(working days from the
@@ -571,7 +571,7 @@ before the baseline's date), late within the four weeks, after them, without a d
 done, on time or late within the four weeks. The task named first is the late finish with the lowest total float, then
 the longest delay. The list is xerscope's: neither P6 nor the PAM defines it. Pinned by tests/test_baseline_lookahead.py.
 
-**Finishes to come** (`pace_of_project(update, baseline)`, `analysis/against_baseline/pace.py`; [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)): the
+**Finishes to come** (`pace_of_project(update, baseline)`, `analysis/against_baseline/completion_rate/pace.py`; [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)): the
 finishes the update asks for in the next n = 4, 8 and 13 weeks, beside those the site made in as much working time.
 Population, in the update and in the baseline: `discrete_tasks`, milestones and LOE left out (PASEG v6.1, 10.4.8). Clock
 (`analysis/schedule/finish_windows.py`): the working minutes of the project calendar from the status date D, negative before it.
@@ -623,7 +623,7 @@ Never held, nor planned; Never held; Planned, never held; Too few to compare; To
 working day; Nothing asked; under one word, `asked − best` from the largest, then the name. Gabai et al. (2026) read the
 capability of "each phase"; the parts and their order are xerscope's. Pinned by tests/test_pace_by_part.py.
 
-*The tasks asked for* (`finishes_asked_funnel(update, weeks, part)`, `analysis/against_baseline/asked_finishes.py`): the
+*The tasks asked for* (`finishes_asked_funnel(update, weeks, part)`, `analysis/against_baseline/completion_rate/asked_finishes.py`): the
 tasks `asked` counts, over one window, for the project or one part (`WorkPart`: a grouping and one of its values).
 Steps: in the part, when one is picked; not milestone; not level of effort; not complete; with a finish date; due by
 `until`, that instant in. Each step names the tasks it removed; those left are as many as `asked` of the same row.
@@ -631,7 +631,7 @@ Steps: in the part, when one is picked; not milestone; not level of effort; not 
 come first. The steps and the order are xerscope's. Pinned by tests/test_asked_finishes.py.
 
 *What past updates promised* (`past_promises(store, update, weeks, part)`,
-`analysis/against_baseline/past_promises.py`): one row per update j dated before the one shown, Dj its status date; one
+`analysis/against_baseline/completion_rate/past_promises.py`): one row per update j dated before the one shown, Dj its status date; one
 without a status date is left out. Milestones and LOE are out of every count.
 
 | Column | Formula |
@@ -719,7 +719,7 @@ and the latest update. Other
 complete), not started, critical, relationships; `pct_complete_count = round(100 ×
 complete / activities, 1)`. Pinned by test_store.py::test_summary_tracks_slip.
 
-**WBS roll-up** (analysis/wbs.py `rollup`), per WBS node (project node left out) over every
+**WBS roll-up** (analysis/schedule/wbs.py `rollup`), per WBS node (project node left out) over every
 activity below it, plus a project row (`wbs_id = "__project__"`, depth 0):
 `pct_complete = Σ labor_budget_hr × pct_complete / Σ labor_budget_hr` when the node's
 budget hours > 0 (`weight = hours`), else `Σ original_d × pct_complete / Σ original_d`
@@ -731,7 +731,7 @@ since the baseline does not count, `outside_bl` counts them); `budget_hr`, `actu
 `remaining_hr` sums. Pinned by
 test_wbs_rollup_hours_weighting_and_tree.
 
-## 5. Changelog (analysis/changelog.py)
+## 5. Changelog (analysis/updates/changelog.py)
 
 Two updates of one project, activities matched by `task_code` (first row per code).
 `before` / `after` are display strings; `delta` is numeric with `unit`. Sign of `delta`: a start, a
@@ -771,7 +771,7 @@ test_changelog_project_rows_and_summary, test_identical_files_have_no_changes,
 test_changelog_lists_assignment_changes, test_changelog_lists_a_scheduling_option_and_a_must_finish_by_that_changed,
 test_changelog_lists_a_calendar_whose_working_time_changed.
 
-### 5.1 Half-step reading of a week (analysis/forensics.py)
+### 5.1 Half-step reading of a week (analysis/updates/forensics.py)
 
 AACE RP 29R-03, Forensic Schedule Analysis (rev. April 25, 2011), MIP 3.4 "Observational / Dynamic /
 Contemporaneous Split", the bifurcated or half-stepped update analysis (3.4.K.4): the earlier update is
@@ -853,7 +853,7 @@ are not read because links carried one kind at a time close a loop neither sched
 (`half_step_series` keeps the row, with the reason). No P6 output exists for a half-step schedule:
 the progress step has no oracle beyond the hand cases and the sum rule of 3.4.K.4.f.
 
-### 5.2 Longest path of each update (analysis/longest_path.py)
+### 5.2 Longest path of each update (analysis/updates/longest_path.py)
 
 AACE RP 29R-03 (rev. April 25, 2011) 3.4.E.9 ("use both the longest path and the least float criteria
 to identify the controlling chain of activities") and SVP 2.3.B.6 ("for each update, identify all
@@ -869,7 +869,7 @@ contemporaneous critical path of each time slice.
 | `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ |
 | `path_commitments(old, new)` | the rows of `progress.committed(old, new)` (section 4, PPC) whose activity is on the longest path of `old`, the update that made the commitment, and still in `new` |
 | `ppc_week`, `path_committed`, `path_kept`, `ppc_path` (in `path_churn`) | `ppc_week = 100 × kept / committed` over every commitment still in the later update, as the PPC page; the same over `path_commitments`; blank when nothing was committed. PPC counts every commitment alike; Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC) note it does not account for the criticality of a task. Restricting it to the longest path is xerscope's reading, not a published metric |
-| population (`longest_path_funnel`) | a funnel of `analysis/populations.py`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
+| population (`longest_path_funnel`) | a funnel of `analysis/schedule/populations.py`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
 
 Pinned by tests/test_longest_path.py: the flagged path, open work only (P6); the recalculated path
 when nothing is flagged; one change per activity, in reading order, with its floats; the churn of
@@ -879,7 +879,7 @@ commitments of which four on the path, two kept (PPC 66.7 %, on the path 50 %).
 ### 5.3 Where the recalculation departs from the file (app/recalculation_departures.py, Debug block 3)
 
 For the reading of 5.1, whose shifts are the recalculation's when `engine_gap_wd` is not 0.
-The population is a funnel of `analysis/populations.py` (`departure_funnel`: not complete, not level
+The population is a funnel of `analysis/schedule/populations.py` (`departure_funnel`: not complete, not level
 of effort, with a stored early date, one not the recalculated one, no predecessor in the same case),
 and Debug shows its steps and what each removed.
 `departures`: the unfinished activities with a stored early start or early finish the recalculation
@@ -891,7 +891,7 @@ counted by form, with no Activity ID and no date, for a diagnostic that can be s
 tests/test_diagnostic.py: test_departures_keep_the_activities_where_the_recalculation_first_differs,
 test_departure_forms_are_in_the_anonymous_diagnostic_without_codes_or_dates.
 
-### 5.4 Slip due to progress by activity code (analysis/delay_by_code.py)
+### 5.4 Slip due to progress by activity code (analysis/updates/delay_by_code.py)
 
 Reads the `slip_wd` of 5.1 by value of a P6 activity code (a discipline, a contractor). xerscope's own
 reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its section 4.2
@@ -1017,7 +1017,7 @@ Limits:
 
 Pinned by tests/test_duration_cuts.py, on schedules counted by hand.
 
-## 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`)
+## 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`)
 
 The engine recalculates early/late dates and floats as described in the module
 docstring of `cpm.py` (forward and backward pass to the minute on each activity's

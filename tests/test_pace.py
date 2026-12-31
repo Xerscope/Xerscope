@@ -31,10 +31,10 @@ from test_app import APP
 from xerkit import FM, SM, clndr_data, done, snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.against_baseline import pace
+from xerscope.analysis.against_baseline.completion_rate import pace
 from xerscope.analysis.readings import PACE_LIMITS
 from xerscope.analysis.schedule import finish_windows
-from xerscope.app.session import BL_NONE
+from xerscope.app.base.session import BL_NONE
 
 STATUS_DATE = "2026-06-29 08:00"
 FOUR_WEEKS_MIN = 20 * 8 * 60  # 20 working days of 8 hours

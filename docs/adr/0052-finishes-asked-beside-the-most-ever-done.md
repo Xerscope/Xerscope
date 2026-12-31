@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-12-25 |
-| Scope | `src/xerscope/analysis/against_baseline/pace.py`, `src/xerscope/analysis/schedule/finish_windows.py`, `src/xerscope/app/views/progress/pace.py` |
+| Scope | `src/xerscope/analysis/against_baseline/completion_rate/pace.py`, `src/xerscope/analysis/schedule/finish_windows.py`, `src/xerscope/app/views/progress/pace.py` |
 | Sources | GAO-16-89G, Schedule Assessment Guide (2015), p. 144; NDIA, Planning & Scheduling Excellence Guide (PASEG) v6.1 (2026), 10.4.8; Gabai, Haronian, Sacks, Miera and Cloyd, IGLC 34 (2026), doi:10.24928/2026/0149; the maintainer's decision of 2026-12-26 (a measure of xerscope's own may enter as a description of the file's past) |
 
 ## Context

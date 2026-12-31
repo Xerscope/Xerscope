@@ -7,8 +7,8 @@ import functools
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import DEFAULT_EV_BASIS
-from xerscope.analysis.baseline_resolution import (
+from xerscope.analysis.schedule.baseline import DEFAULT_EV_BASIS
+from xerscope.analysis.schedule.baseline_resolution import (
     UNDECIDED,
     Export,
     Resolution,
@@ -16,8 +16,8 @@ from xerscope.analysis.baseline_resolution import (
     suggested_candidate,
     undecided_candidates,
 )
+from xerscope.app.base.session import cached_pmxml_index, content_sha256, parsed_snapshot
 from xerscope.app.baseline_file import separate_items
-from xerscope.app.session import cached_pmxml_index, content_sha256, parsed_snapshot
 from xerscope.app.xml_baselines import export_of, same_date_versions
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile, PmxmlIndex
@@ -95,7 +95,7 @@ def is_named_in_export(source: tuple[str, bytes | DiskFile] | None, pointer: str
 
 
 def resolution_of(snapshot: Snapshot) -> Resolution | None:
-    """Return what ``analysis.baseline_resolution`` finds for an update of the series read; None outside it.
+    """Return what ``analysis.schedule.baseline_resolution`` finds for an update of the series read; None outside it.
 
     Found once for the series, its projects and the export in use.
     """

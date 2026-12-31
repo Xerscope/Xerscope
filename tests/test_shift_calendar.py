@@ -12,14 +12,14 @@ from rulekit import STANDARDS, codes, run
 from xerkit import FM, MON_FRI_8H, MON_FRI_10H, active, clndr_data, hours, snap, todo
 
 from xerscope.analysis import AnalysisContext, Baseline, run_metric
-from xerscope.analysis.changelog import changelog
-from xerscope.analysis.progress import (
+from xerscope.analysis.schedule.wbs import ROOT, rollup
+from xerscope.analysis.updates.changelog import changelog
+from xerscope.analysis.updates.progress import (
     activity_finish_shift,
     finish_shift_since_first,
     milestone_slips,
     milestone_trend,
 )
-from xerscope.analysis.wbs import ROOT, rollup
 from xerscope.store import SnapshotStore
 from xerscope.viz import categorise, gantt_rows
 

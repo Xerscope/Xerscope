@@ -3,10 +3,12 @@
 import streamlit as st
 
 from xerscope.analysis import standard_score
-from xerscope.analysis.explain import critical_definition
-from xerscope.analysis.progress import finish_shift_since_first
+from xerscope.analysis.quality.explain import critical_definition
 from xerscope.analysis.readings import KPI_FORMULAS, OVERVIEW_KPI_HELP
-from xerscope.app import sign_in, ui
+from xerscope.analysis.updates.progress import finish_shift_since_first
+from xerscope.app.access import sign_in
+from xerscope.app.base import ui
+from xerscope.app.base.session import counted
 from xerscope.app.cache import (
     ppc_by_week,
     project_point,
@@ -16,7 +18,6 @@ from xerscope.app.cache import (
     standard_results_held,
 )
 from xerscope.app.loading import background_jobs
-from xerscope.app.session import counted
 from xerscope.app.state import page_header, require_store, standards
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.report.sections import in_words, performance_alerts

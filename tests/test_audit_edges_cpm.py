@@ -1,4 +1,4 @@
-"""Software audit of the CPM engine (analysis/cpm.py): robustness, termination, determinism,
+"""Software audit of the CPM engine (analysis/schedule/cpm.py): robustness, termination, determinism,
 complexity, caching. Not P6 semantics.
 
 Every case is a schedule built with xerkit. A test that documents a defect is marked
@@ -20,8 +20,8 @@ from deadline import deadline
 from rulekit import STANDARDS, codes, run
 from xerkit import FM, SM, active, done, hours, labour_assignment, snap, todo, with_second_project, xer_text
 
-from xerscope.analysis import cpm
-from xerscope.analysis.cpm import (
+from xerscope.analysis.schedule import cpm
+from xerscope.analysis.schedule.cpm import (
     RESULT_COLS,
     CycleError,
     Schedule,

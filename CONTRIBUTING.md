@@ -22,7 +22,7 @@ instead (`missing` in `tests/conftest.py`). A fourth name, `witness`, is set by 
 P6 witness reports (Verification), which CI never has.
 
 Read [docs/architecture.md](docs/architecture.md) first. Read [docs/cpm.md](docs/cpm.md)
-before touching `analysis/cpm.py` or `xer/calendar.py`, and
+before touching `analysis/schedule/cpm.py` or `xer/calendar.py`, and
 [docs/standards.md](docs/standards.md) before touching a check or a standard.
 
 ## Rules
@@ -49,7 +49,7 @@ before touching `analysis/cpm.py` or `xer/calendar.py`, and
    dependency without a reason stated in the pull request.
 5. **Read what exists before writing.** Before the first line of a change, read the modules
    it will sit beside and search the code base for what it needs: a population is built
-   with `analysis/populations.py` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
+   with `analysis/schedule/populations.py` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
    and formatted once in `app/base/columns.py` (`COLUMNS`), never renamed in a page; a funnel is shown
@@ -120,9 +120,9 @@ deep became four, each one case to read (`table`, `_code_column`, `_label_column
 | What a P6 column means (units, identity, best dates, % complete type) | `xer/model.py` | analyses, pages |
 | Working time, calendars | `xer/calendar.py` (`WorkCalendar`, `TimeAxis`) | ad hoc date arithmetic |
 | A check on a file's values (unique keys, finite and bounded numbers, known codes) | one function in `xer/validate.py`, one warning line | the parser, an analysis |
-| A built-in check | one function in `analysis/p6/`, `dcma/`, `decm/` or `integrity.py` + its metric in `standards/*.toml` (+ its sheet in `sheets/P6/` for a P6 metric) | a page |
-| A rule for your own standard | a parameterised `@rule` in `analysis/rules.py` | an `if standard == ...` branch |
-| A metric's explanation | `analysis/explain.py` | page text |
+| A built-in check | one function in `analysis/quality/p6/`, `dcma/`, `decm/` or `integrity.py` + its metric in `standards/*.toml` (+ its sheet in `sheets/P6/` for a P6 metric) | a page |
+| A rule for your own standard | a parameterised `@rule` in `analysis/quality/rules.py` | an `if standard == ...` branch |
+| A metric's explanation | `analysis/quality/explain.py` | page text |
 | The fixed text next to a figure, a section, a chart or a table (card help and formulas, section caption, "How to read") | `analysis/readings.py` | `app/` (a text built from the data stays with the page) |
 | A chart | `viz/` | `app/views/` |
 | A page | `app/views/<menu section>/<page>.py`, composing analyses and figures | a calculation |

@@ -226,7 +226,7 @@ KPI_HELP: dict[str, str] = {
     ),
     "SPI(t)": (
         "Earned schedule / actual time; 1.00 = on plan. Unlike SPI it does not come back to 1 at the end "
-        "of a late project."
+        "of a late project. Once every planned hour is earned, it stays at its value on the last actual finish."
     ),
     "Pace (4 weeks)": "Plan time gained / time elapsed over the same weeks: 1.00 = the plan's pace.",
     "Pace (all updates)": (
@@ -685,7 +685,7 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "the earlier update is rescheduled with this update's changes one kind at a time "
-            "(analysis/forensics.py); each bar is what that kind did to the finish."
+            "(analysis/updates/forensics.py); each bar is what that kind did to the finish."
         ),
         conclude=(
             "a progress bar deeper than the period (warning `HalfStep.is_slip_beyond_period`) points to a revision "
@@ -800,7 +800,7 @@ READINGS: dict[str, Reading] = {
     ),
     "sheet_settings": Reading(
         how="setting, now, default, accepts: the `[[metric]]` values to paste into a standard file.",
-        source="`analysis/audit.settings_table`",
+        source="`analysis/quality/audit.settings_table`",
     ),
     "check_sets": Reading(
         how=f"The three sets behind a count; nothing is recomputed (`audit.split`). {CHECKS_BASELINE}",
@@ -1286,7 +1286,7 @@ READINGS: dict[str, Reading] = {
             "Per task, wd of its calendar between its date in W−1 / W−2 and now (reference − current): negative = "
             "later."
         ),
-        source="xerscope (`analysis/progress.py`)",
+        source="xerscope (`analysis/updates/progress.py`)",
     ),
     "gantt_tasks": Reading(
         how=(

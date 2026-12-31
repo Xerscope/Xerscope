@@ -1,12 +1,12 @@
 {
-  "src/xerscope/analysis/progress.py": {
+  "src/xerscope/analysis/updates/progress.py": {
     "mutants": 1382,
     "killed": 1200,
     "survived": 182,
     "no_tests": 0,
     "unchecked": 0
   },
-  "src/xerscope/analysis/standards.py": {
+  "src/xerscope/analysis/quality/standards.py": {
     "mutants": 406,
     "killed": 262,
     "survived": 144,

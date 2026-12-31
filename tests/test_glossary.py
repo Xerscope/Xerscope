@@ -3,9 +3,9 @@
 import pytest
 from test_app import _ok, app  # noqa: F401 (app is a fixture)
 
-from xerscope.analysis.standards import builtin_standards
-from xerscope.app.glossary import GLOSSARY, acronyms, spelled_out, unknown_acronyms
-from xerscope.app.ui import COLUMNS
+from xerscope.analysis.quality.standards import builtin_standards
+from xerscope.app.base.glossary import GLOSSARY, acronyms, spelled_out, unknown_acronyms
+from xerscope.app.base.ui import COLUMNS
 
 PAGES = [
     "views/overview.py",

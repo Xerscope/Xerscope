@@ -235,7 +235,7 @@ les éléments suivants :
   du successeur par défaut) ;
 - le Lag SS d'un prédécesseur commencé, selon l'option du projet : à partir de son début au plus
   tôt, moins le Lag déjà écoulé depuis son début réel, ou à partir de son début réel avec le Lag
-  entier ;
+  entier ; le temps pendant lequel le prédécesseur est resté suspendu ne compte pas comme écoulé ;
 - les neuf types de contrainte, primaires et secondaires ;
 - Retained Logic (logique conservée), Progress Override (priorité à l'avancement) ou Actual Dates
   (dates réelles), et les dates Expected Finish ;
@@ -681,7 +681,7 @@ Utilisez ce guide pour voir ce qui a déplacé la fin du projet entre une mise �
 précédente. La page a besoin d'au moins deux mises à jour et ne lit pas la Baseline. La page nomme
 sa méthode : AACE RP 29R-03 MIP 3.4, contemporaneous split (half-stepped update analysis). Pour la
 méthode, consultez
-[docs/formulas.md](formulas.md#51-half-step-reading-of-a-week-analysisforensicspy) (en anglais).
+[docs/formulas.md](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) (en anglais).
 Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
 
 1. Dans **Update**, choisissez une mise à jour postérieure à la première.
@@ -860,6 +860,25 @@ l'application suivie de `/report`. La commande `xerscope report` est inchangée.
 
 Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
 de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
+
+La ligne sous le titre dit contre quoi le SPI est mesuré. La Baseline est le plan auquel le travail est comparé.
+La ligne donne son nom, puis son lien avec la mise à jour (le fichier P6 d'une date de situation) :
+
+- **the baseline of its file** : la Baseline enregistrée dans le fichier P6 de la mise à jour ;
+- **the baseline it names, from the export** : celle que la mise à jour désigne dans P6, lue dans un export P6 à part ;
+- **the baseline picked for it** : choisie à la main par l'auteur du rapport ;
+- **an uncertain baseline** : déduite par xerscope ; ce n'est peut-être pas celle que la mise à jour désigne ;
+- **a baseline chosen in the window** : l'auteur l'a choisie parmi plusieurs possibles ;
+- **the fallback** : une Baseline de remplacement, fixée par l'auteur pour un fichier qui n'en a pas d'utilisable ;
+- **its planned dates** : pas de Baseline, seulement les dates planifiées de la mise à jour, où un début en retard
+  ne se voit pas (**the fallback, its planned dates** quand elles servent de remplacement) ;
+- **no baseline** : rien à quoi comparer, donc pas de SPI.
+
+Elle ajoute **SPI of earlier updates** (SPI des mises à jour antérieures) quand un SPI antérieur affiché est mesuré
+contre une Baseline incertaine ou choisie, la Baseline de remplacement ou des dates planifiées. Un rapport
+anonymisé garde ces mots et retire le nom de la Baseline. Un SPI affiché **–** avec **no labor units planned to
+date** (aucune heure de main-d'œuvre prévue à cette date) a bien une Baseline, qui ne demande encore aucune heure
+à cette date.
 
 ### Explorer le Gantt et interroger le planning
 
@@ -1696,7 +1715,7 @@ compte aucun travail, avec une note.
 
 Que le résultat soit égal à celui de P6, le code ne le prouve pas. Cette égalité est mesurée par
 rapport à des plannings calculés par P6 Professional 23.12.1, avec un plancher par jeu de référence
-que les tests imposent. Le plancher le plus bas est de 98,2 % des valeurs enregistrées reproduites.
+que les tests imposent. Le plancher le plus bas est de 99,0 % des valeurs enregistrées reproduites.
 Pour les conventions qu'aucun fichier de référence ne tranche, consultez
 [docs/cpm.md](cpm.md#conventions-no-reference-file-settles) (en anglais).
 
@@ -1827,7 +1846,8 @@ La liste suivante donne les termes de ce guide. Les termes de P6 conservent l'or
   une fois lue.
 - **SPI**, **SV** : *schedule performance index* (indice de performance des délais), EV sur PV ;
   *schedule variance* (écart de délais), EV moins PV. **SPI(t)** et **TSPI** sont les indices
-  d'Earned Schedule, en temps au lieu d'heures.
+  d'Earned Schedule, en temps au lieu d'heures. Une fois toutes les heures planifiées acquises,
+  SPI(t) garde sa valeur à la dernière fin réelle.
 - **Standard** (standard) : une liste de contrôles avec leurs cibles, intégrée ou écrite en TOML.
 - **TA**, **TMR** : Tasks Anticipated (tâches anticipées) et Tasks Made Ready (tâches rendues
   prêtes), les mesures de lookahead du PPC.

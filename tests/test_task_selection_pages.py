@@ -13,9 +13,10 @@ from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.analysis.audit import funnel_table, step_rows
-from xerscope.analysis.populations import Funnel
-from xerscope.app import sets, state, ui
+from xerscope.analysis.quality.audit import funnel_table, step_rows
+from xerscope.analysis.schedule.populations import Funnel
+from xerscope.app import sets, state
+from xerscope.app.base import ui
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 
@@ -114,7 +115,7 @@ def test_a_table_that_is_only_read_has_no_row_selected():
 TWELVE_TASKS_LEFT_ONE_BY_ONE = """
 import pandas as pd
 import streamlit as st
-from xerscope.analysis.populations import Funnel
+from xerscope.analysis.schedule.populations import Funnel
 from xerscope.app import sets
 
 codes = [f"T{number:02}" for number in range(1, 13)]
@@ -139,7 +140,7 @@ def test_a_step_picked_in_a_filtered_table_is_the_step_shown(monkeypatch):
 
 TWELVE_TASKS_TO_OPEN = """
 import pandas as pd
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 ui.table(pd.DataFrame({"task_code": [f"T{number:02}" for number in range(1, 13)]}), key="tasks", open_task=print)
 """
@@ -154,3 +155,24 @@ def test_a_row_selected_then_filtered_out_is_no_longer_selected(monkeypatch):
     page.text_input(key="filter:tasks:task_code").set_value("T03").run()
     assert not page.exception
     assert not page.button
+
+
+def _has_a_step_picked(app) -> bool:
+    return any((button.key or "").startswith("funnel:") for button in app.button)
+
+
+@pytest.mark.parametrize(("standard", "picked", "other"), [("P6", "P6-01", "P6-04"), ("DCMA", "DCMA-01", "DCMA-08")])
+def test_a_step_picked_on_one_check_is_not_picked_on_another(app, standard, picked, other):
+    """The population tables of DCMA-01 and DCMA-08 are equal on the demo series, those of P6-01 and P6-04 are not.
+    AppTest has no browser: the selection of the second row is written in the session, where Streamlit keeps the one
+    the browser sends."""
+    app.switch_page("views/audit.py").run()
+    app.segmented_control(key="audit_std").set_value(standard).run()
+    app.selectbox(key=f"audit_check:{standard}").set_value(picked).run()
+    grid = next(table for table in app.dataframe if (table.key or "").startswith("funnel:"))
+    app.session_state[grid.key] = {"selection": {"rows": [1], "columns": [], "cells": []}}
+    app.run()
+    assert _has_a_step_picked(app)
+    app.selectbox(key=f"audit_check:{standard}").set_value(other).run()
+    assert not app.exception
+    assert not _has_a_step_picked(app)

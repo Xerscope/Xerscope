@@ -1,7 +1,7 @@
 """The Debug tables of where the recalculation first departs from the dates P6 stored.
 
 The Delay analysis page reads the recalculated finish, so it is worth what the recalculation is
-worth on the file (``analysis.forensics.engine_gap_wd``). When the two finishes differ, most of
+worth on the file (``analysis.updates.forensics.engine_gap_wd``). When the two finishes differ, most of
 the activities whose dates differ only follow an activity upstream: these tables keep the
 activities where the difference starts, and count them by the form the scheduling rules key on.
 Its own module: ``app/diagnostic.py`` is at the edge of the maintainability rank A.
@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from xerscope.analysis.cpm import compare_with_stored, schedule
-from xerscope.analysis.populations import Funnel, activity_funnel
+from xerscope.analysis.schedule.cpm import compare_with_stored, schedule
+from xerscope.analysis.schedule.populations import Funnel, activity_funnel
 from xerscope.xer.model import Snapshot, constraints_label
 
 EARLY_FIELDS = ["early_start_date", "early_end_date"]
@@ -33,7 +33,7 @@ def _early_comparison(snapshot: Snapshot) -> pd.DataFrame:
 
 
 def departure_funnel(snapshot: Snapshot) -> Funnel:
-    """Funnel of ``departures``, step by step, as the checks build theirs (``analysis.populations``).
+    """Funnel of ``departures``, step by step, as the checks build theirs (``analysis.schedule.populations``).
 
     Every activity; not complete and not level of effort (the recalculation compares no other);
     with a stored early date; one of them not the recalculated one; no predecessor in that case.

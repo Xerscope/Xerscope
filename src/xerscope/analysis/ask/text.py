@@ -6,7 +6,7 @@ import difflib
 import re
 from collections.abc import Iterable
 
-from ..task_filters import fold
+from ..schedule.task_filters import fold
 
 # A typo is read only between a word of 5+ letters, no digit, and a name or grammar phrase of
 # 5+ letters starting with the same letter, at a difflib ratio of FUZZY or more ("mecanque" /

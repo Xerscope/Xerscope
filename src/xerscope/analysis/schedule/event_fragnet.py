@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 
 import pandas as pd
 
-from xerscope.analysis.cpm import MAX_HOURS
+from xerscope.analysis.schedule.cpm import MAX_HOURS
 from xerscope.xer import Snapshot
 from xerscope.xer.model import STATUS, TASK_TYPE
 

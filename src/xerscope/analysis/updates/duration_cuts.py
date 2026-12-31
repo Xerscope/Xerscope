@@ -18,9 +18,9 @@ import pandas as pd
 
 from ...xer import Snapshot
 from ...xer.calendar import hours_to_days
-from ..cpm import schedule
-from ..forensics import finish_move_wd
-from ..populations import as_flag, without
+from ..schedule.cpm import schedule
+from ..schedule.populations import as_flag, without
+from .forensics import finish_move_wd
 
 CUT_COLUMNS = ["task_code", "task_name", "first_d", "planned_d", "cut_d", "cut_hr", "outcome", "actual_d"]
 TO_COME, UNDER_WAY, KEPT, PARTLY_KEPT, LOST = "to come", "under way", "kept", "partly kept", "lost"

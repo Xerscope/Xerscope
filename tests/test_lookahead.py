@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 from xerkit import active, snap, todo
 
-from xerscope.analysis.progress import lookahead_of_week, lookahead_series, planned_for_week
+from xerscope.analysis.updates.progress import lookahead_of_week, lookahead_series, planned_for_week
 from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")

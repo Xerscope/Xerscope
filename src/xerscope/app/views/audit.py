@@ -9,7 +9,7 @@ from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.audit import (
+from xerscope.analysis.quality.audit import (
     TARGET_FORMS,
     choices,
     form_rows,
@@ -21,10 +21,10 @@ from xerscope.analysis.audit import (
     toml_block,
     with_settings,
 )
-from xerscope.analysis.checks import results_frame
-from xerscope.analysis.explain import explain, settings_lines
-from xerscope.analysis.rules import RULES, is_read
-from xerscope.app import ui
+from xerscope.analysis.quality.checks import results_frame
+from xerscope.analysis.quality.explain import explain, settings_lines
+from xerscope.analysis.quality.rules import RULES, is_read
+from xerscope.app.base import ui
 from xerscope.app.baselines import (
     baseline_for_checks,
 )

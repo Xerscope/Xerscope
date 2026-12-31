@@ -1,6 +1,6 @@
 """The table of columns: the label, the kind and the help of every column a page shows, written once.
 
-``COLUMNS`` maps a field name to ``(label, kind, help)``; ``app/ui.py`` draws every table from it, so that a column
+``COLUMNS`` maps a field name to ``(label, kind, help)``; ``app/base/ui.py`` draws every table from it, so that a column
 reads the same on every page. The kind sets the format (the comment above the table lists them); an empty kind is
 read from the values. The help is the sentence of the tooltip, "" for none; one that several columns share is a
 ``HELP_*`` constant. A new column goes here, never in a page.
@@ -117,7 +117,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Original duration in the baseline's file, days of the task's calendar.",
     ),
     "bl_total_float_d": ("BL total float (wd)", "d1", "Total float stored in the baseline's file."),
-    "ev_start": ("EV start", "datetime", ""),  # the EV basis dates (analysis/baseline.py EV_BASES)
+    "ev_start": ("EV start", "datetime", ""),  # the EV basis dates (analysis/schedule/baseline.py EV_BASES)
     "ev_finish": ("EV finish", "datetime", ""),
     "act_start_date": ("Actual start", "datetime", HELP_ACT_START_DATE),
     "act_end_date": ("Actual finish", "datetime", HELP_ACT_START_DATE),
@@ -398,7 +398,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "d0",
         "Tasks Made Ready: the share of what the earlier plan held for the week that was kept.",
     ),
-    # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
+    # Delay analysis (analysis/updates/forensics.py, analysis/updates/longest_path.py)
     # the Report page's own columns
     "alert_subject": ("Subject", "text", "What the alert is about."),
     "alert_message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
@@ -446,10 +446,10 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
-    # what the baseline asks for in the next four weeks (analysis/baseline_lookahead.py)
+    # what the baseline asks for in the next four weeks (analysis/against_baseline/baseline_lookahead.py)
     "outlook": ("What the schedule gives", "text", "Where the update's date falls: on the baseline's, or after it."),
     "overdue": ("Overdue", "bool", "The baseline dates it on or before the status date and it is still open."),
-    # who carries the variance (analysis/variance_by_group.py)
+    # who carries the variance (analysis/against_baseline/variance_by_group.py)
     "work_part": ("Part of the work", "text", "WBS level 1, or value of the task code picked above the table."),
     "furthest_behind": ("Furthest behind", "text", "The task with the most hours missing."),
     "lowest_float_d": (
@@ -458,7 +458,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Lowest total float among the tasks behind: at zero or below, the hours missing threaten the finish.",
     ),
     "tasks_behind": ("Tasks behind", "int", "Those that earned fewer hours than planned at the status date."),
-    # Delay analysis by activity code (analysis/delay_by_code.py)
+    # Delay analysis by activity code (analysis/updates/delay_by_code.py)
     "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),
     "delayed_tasks": ("Tasks off plan", "int", "Tasks of this value that lost or gained time by themselves."),
     "alone_wd": (
@@ -513,7 +513,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "within the lookahead": ("Within the lookahead", "int", ""),
     "beyond the lookahead": ("Beyond the lookahead", "int", ""),
     "beyond_pct": ("Share beyond", "pct", ""),
-    # the finishes the next weeks ask for (analysis/against_baseline/pace.py)
+    # the finishes the next weeks ask for (analysis/against_baseline/completion_rate/pace.py)
     "weeks": ("Weeks", "int", "Calendar weeks from the status date."),
     "until": (
         "Until",
@@ -555,7 +555,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "open_tasks": ("Open tasks", "int", "Tasks not complete, whatever their forecast finish."),
     "history_wd": ("History (wd)", "d1", "Working days of the project calendar since the first actual start."),
     "due_before": ("Already due", "bool", "The finish is dated on or before the status date, and the task is open."),
-    # what each past update asked for, and what came of it (analysis/against_baseline/past_promises.py)
+    # what each past update asked for, and what came of it (analysis/against_baseline/completion_rate/past_promises.py)
     "finished_then": ("Finished then", "int", "Tasks finished on or before that update's status date, as it said."),
     "done": (
         "Done since",

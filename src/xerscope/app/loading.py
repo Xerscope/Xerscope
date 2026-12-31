@@ -14,12 +14,10 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from xerscope.analysis import query
-from xerscope.app import sign_in, ui
-from xerscope.app.baseline_warnings import apply_baseline_choice
-from xerscope.app.files_window import draw_window, most_recent_first
-from xerscope.app.kept_baselines import keep_only_loaded
-from xerscope.app.reading import read_update, read_updates, store_of
-from xerscope.app.session import (
+from xerscope.app.access import sign_in
+from xerscope.app.base import ui
+from xerscope.app.base.reading import read_update, read_updates, store_of
+from xerscope.app.base.session import (
     BASELINE_ASKED,
     BASELINE_SET,
     WINDOW_BASELINE,
@@ -31,6 +29,9 @@ from xerscope.app.session import (
     parsed_snapshot,
     picked_project_by_file,
 )
+from xerscope.app.baseline_warnings import apply_baseline_choice
+from xerscope.app.files_window import draw_window, most_recent_first
+from xerscope.app.kept_baselines import keep_only_loaded
 from xerscope.app.window_draft import open_window
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files
@@ -196,9 +197,14 @@ def _start_load(items: list[tuple[str, bytes]]) -> LoadJob:
 
 
 def _collect(job: LoadJob) -> tuple[SnapshotStore | None, list[str]]:
-    """Return the store of the files read so far, in the order of the series, and the errors met."""
+    """Return the store of the files read, in the order of the series, and the errors met.
+
+    A file the thread never reached (it died before) is named among them: a series short of an update would
+    pass for the complete one. Done on the same files reads nothing, so the message says to untick the file first.
+    """
     st.session_state.setdefault("_parsed", {}).update(job.cache)
-    return store_of((name, job.results[name]) for name, _ in job.items if name in job.results)
+    unread = "not read; untick it and press Done, then tick it and press Done again"
+    return store_of((name, job.results.get(name, f"{name}: {unread}")) for name, _ in job.items)
 
 
 @st.fragment(run_every=1.0)

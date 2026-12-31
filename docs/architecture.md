@@ -143,23 +143,23 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 
 | Module | Input → output | Notes |
 |---|---|---|
-| `p6/check_schedule.py`, `dcma/fourteen_point.py`, `decm/schedule_metrics.py`, `integrity.py` | context → `RuleOutput(flagged, numerator, denominator, value)` | the built-in standards: one explicit function per check (`p6_01_logic`, `dcma_06_high_float`, `decm_06a211a_high_float`, `int_01_recalculated`…), its docstring quoting the source |
-| `populations.py` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
-| `rules.py` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
-| `standards.py` | TOML → `Standard(metrics)` (`load_standard`, `builtin_standards`, `discover_standards`, `template_text`) | validated on load (rule, parameter names, population keywords, target syntax) |
-| `checks.py` | standard + `AnalysisContext` (defined in `rules.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
-| `audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
-| `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
-| `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
-| `baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
-| `against_baseline/pace.py`, `schedule/finish_windows.py` | an update + its baseline → the finishes asked in the next 4, 8 and 13 weeks, beside the best past window of as much working time, the average and the baseline's busiest window (`pace_of_project`), with a word and a sentence; the same by WBS level 1 or task code over one window (`pace_by_part`) | Finishes to come; the second module counts finishes over windows of equal working time on one update alone ([formulas.md](formulas.md) 4, [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)) |
-| `against_baseline/asked_finishes.py` | an update, a window and a part of the work → the tasks the number asked counts, step by step (`finishes_asked_funnel`, `WorkPart`) | the list, its steps and its way to the Gantt on Finishes to come |
-| `against_baseline/past_promises.py` | the series, an update, a window and a part of the work → what each earlier update asked of its next weeks and what the update shown says was finished in them (`past_promises`), the cumulative curves (`promise_curves`) and a sentence | What past updates promised, on Finishes to come; it reads several updates and forecasts nothing |
-| `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
-| `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
-| `confidence.py` | two schedules + the hours planned and earned between them → per task, what changed; the share of hours no change touches, the range of the SPI | the confidence line of the two SPIs, the tasks that changed |
-| `ev_anomalies.py` | `evm_series` → one row per anomaly | the hours that do not add up (GAO-20-195G ch. 19) |
-| `baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
+| `quality/p6/check_schedule.py`, `quality/dcma/fourteen_point.py`, `quality/decm/schedule_metrics.py`, `quality/integrity.py` | context → `RuleOutput(flagged, numerator, denominator, value)` | the built-in standards: one explicit function per check (`p6_01_logic`, `dcma_06_high_float`, `decm_06a211a_high_float`, `int_01_recalculated`…), its docstring quoting the source |
+| `schedule/populations.py` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
+| `quality/rules.py` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
+| `quality/standards.py` | TOML → `Standard(metrics)` (`load_standard`, `builtin_standards`, `discover_standards`, `template_text`) | validated on load (rule, parameter names, population keywords, target syntax) |
+| `quality/checks.py` | standard + `AnalysisContext` (defined in `quality/rules.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
+| `quality/audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
+| `schedule/baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
+| `against_baseline/ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
+| `against_baseline/baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
+| `against_baseline/completion_rate/pace.py`, `schedule/finish_windows.py` | an update + its baseline → the finishes asked in the next 4, 8 and 13 weeks, beside the best past window of as much working time, the average and the baseline's busiest window (`pace_of_project`), with a word and a sentence; the same by WBS level 1 or task code over one window (`pace_by_part`) | Finishes to come; the second module counts finishes over windows of equal working time on one update alone ([formulas.md](formulas.md) 4, [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)) |
+| `against_baseline/completion_rate/asked_finishes.py` | an update, a window and a part of the work → the tasks the number asked counts, step by step (`finishes_asked_funnel`, `WorkPart`) | the list, its steps and its way to the Gantt on Finishes to come |
+| `against_baseline/completion_rate/past_promises.py` | the series, an update, a window and a part of the work → what each earlier update asked of its next weeks and what the update shown says was finished in them (`past_promises`), the cumulative curves (`promise_curves`) and a sentence | What past updates promised, on Finishes to come; it reads several updates and forecasts nothing |
+| `against_baseline/variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
+| `against_baseline/week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
+| `against_baseline/confidence.py` | two schedules + the hours planned and earned between them → per task, what changed; the share of hours no change touches, the range of the SPI | the confidence line of the two SPIs, the tasks that changed |
+| `against_baseline/ev_anomalies.py` | `evm_series` → one row per anomaly | the hours that do not add up (GAO-20-195G ch. 19) |
+| `schedule/baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
 
 **Baseline sources.** A baseline is one of: a separate XER, a loaded update, the planned dates of each update
 (`Baseline.planned`), or the project the file itself names as the P6 Project Baseline. For the last,
@@ -172,7 +172,7 @@ same file that owns activities and, when its `orig_proj_id` is filled, names the
 copied from) and `Baseline.from_snapshot` gives its dates (BL Project Start / Finish: its planned
 dates on the earned value basis "planned dates", else its current dates, actual > remaining > early). It is named as P6's Maintain Baselines names it: the baseline project's name (the
 `wbs_name` of its project node, P6's default "<project name> - B1"), then its Project ID; the Project ID
-alone when the file holds no project node (`analysis.baseline.baseline_name`; Oracle P6 help, Create a
+alone when the file holds no project node (`analysis.schedule.baseline.baseline_name`; Oracle P6 help, Create a
 baseline and Maintain Baselines dialog box). An update whose `use_project_baseline_flag` is N measures
 earned value against each user's primary baseline in P6 (Project Details > Settings), which the file does
 not carry: the sidebar says so in one line and xerscope reads the project baseline. The sidebar choice "Baseline in each file" is the default when a ticked file has one; a file
@@ -184,7 +184,7 @@ A separate baseline file may be a P6 XML export (`xer/pmxml.py`: its `BaselinePr
 to the XER tables `build_snapshot` reads; durations and units in hours, percentages x 100, calendar periods
 ending a minute later than the XML's last working minute). `load_snapshot(..., project_id=)` names the
 baseline. In the per-file mode the export is read for every update whose file holds none
-(`analysis/baseline_resolution.py`, applied by `app/baselines.py` `_resolved_baseline`): the baseline the update names when
+(`analysis/schedule/baseline_resolution.py`, applied by `app/baselines.py` `_resolved_baseline`): the baseline the update names when
 the export holds it (exact), else the loaded update whose project the update names, else the baseline the
 versions of the export created just before and after the update's project both hold (`content_digest`); the
 last two are "probable", their `source` says so and every page, warning and download repeats it. An undecided
@@ -194,7 +194,7 @@ window's Baseline section gets a choice for it (`bl_undecided`: one of the candi
 baseline. The candidates are those of the versions around the project and of the versions of the update's own status
 date added after it (`undecided_candidates`); the one all of these last hold is suggested, never applied without the
 user (`suggested_candidate`), and the window gives on demand the SPI of the update on each (`measures_by_baseline`). `Baseline.kind` says how the baseline relates to
-its update (`analysis.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, series) and
+its update (`analysis.schedule.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, series) and
 `found_by` what found it; every path that builds a Baseline in the app sets both, and `baselines.kind_of` is the
 one classifier the banner, the sidebar and the Debug page read. A baseline of the export that cannot be read leaves its
 update without one and is named in the sidebar (`_export_read_errors`). The Baseline section of the window
@@ -228,31 +228,31 @@ carry no pointer logic of their own.
 
 | Module | Input → output | Notes |
 |---|---|---|
-| `cpm.py` | snapshot → `Schedule` (`schedule`): early/late dates, floats, longest path, `rem_override_hr` (remaining set by an expected finish), assignment dates; `compare_with_stored`, `compare_assignments`; `critical_path_test` | see [cpm.md](cpm.md) |
-| `resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are given where `cpm.py` calls them |
-| `changelog.py` | two snapshots → one row per change (`changelog`); the changes made to the plan over a series (`plan_changes`: dates and floats the calculation moves left out); `summary`, `category_totals`, `weekly_change_matrix` over the series | dates and durations in working days |
-| `forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
-| `delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
+| `schedule/cpm.py` | snapshot → `Schedule` (`schedule`): early/late dates, floats, longest path, `rem_override_hr` (remaining set by an expected finish), assignment dates; `compare_with_stored`, `compare_assignments`; `critical_path_test` | see [cpm.md](cpm.md) |
+| `schedule/resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are given where `schedule/cpm.py` calls them |
+| `updates/changelog.py` | two snapshots → one row per change (`changelog`); the changes made to the plan over a series (`plan_changes`: dates and floats the calculation moves left out); `summary`, `category_totals`, `weekly_change_matrix` over the series | dates and durations in working days |
+| `updates/forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
+| `updates/delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
 | `updates/duration_cuts.py` | the updates, the last one read → one row per task planned shorter before its start than at first, with its outcome (`duration_cuts`); the finish with the cuts to come put back (`finish_without_cuts`); the finished tasks not cut, and those no longer than planned (`uncut_durations_kept`) | xerscope's own reading, counts only; on no page ([formulas.md](formulas.md) 5.11) |
-| `longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated; `driving_tasks`: the same, or P6's flag alone) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series; `open_path`, `next_lowest_float` | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
+| `updates/longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated; `driving_tasks`: the same, or P6's flag alone) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series; `open_path`, `next_lowest_float` | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
 | `schedule/ev_techniques.py` | snapshot → the earned value technique of each WBS node (`ev_technique`) and the Performance % Complete of each activity (`performance_pct`) | one update alone: `evm.py` earns with it, `progress.py` reads the week's earned hours from it; 0/100, 50/50 and custom are modelled, the other techniques earn on the activity % complete and are listed (`NOT_MODELLED_TECHNIQUES`) |
 | `schedule/event_fragnet.py` | snapshot + an `Event` typed by the planner → the plan with the event inserted as new activities (`with_event`), or `EventError` with the reason | FS links without lag, the first step on or after the event's first day; the plan given and the engine are unchanged; nothing is kept ([ADR-0057](adr/0057-an-event-is-typed-and-not-kept.md)) |
 | `schedule/recovery/replay.py` | snapshot → the forward pass, as the update stands or with no work left on a task (`plain_run`, `without_work`, `finish_of`, `days_won`) | one update alone; `cpm.Recalculation` without the backward pass, which does not move the project finish |
 | `schedule/recovery/driving_network.py` | a forward pass → `DrivingNetwork` (`driving_network`: the ends of the tasks that lead to the finish, and what gives each its date); `is_only_way` | read on the bounds of the forward pass, not on `is_driving_link`: work done out of sequence passes a date on ([ADR-0053](adr/0053-critical-path-drag-by-recalculation-recovery-by-minimum-cut.md)) |
 | `schedule/recovery/finish_levers.py` | snapshot → `FinishLevers` (`finish_levers`: the working days each driving task, lag or constraint holds the finish) | critical path drag by recalculation ([formulas.md](formulas.md) 5.7); printed by `xerscope recovery` |
-| `evm.py` | baseline + series → PV curve (`pv_curve`), EV/AC/SPI per update (`evm_series`), Earned Schedule (`earned_schedule`), four weeks' window (`moving_window`, `spi_by_window`), BEI series (`bei_series`), forecast curve | labour units as P6: PV = BL × Schedule % Complete (exact working time), EV = BL × Performance % Complete (WBS EV technique); cost: BAC from `target_cost`, PV per assignment, EV = BAC × Performance %, SPI = EV cost / PV cost; `pv_p6_comparison` holds PV against a P6 Activities export |
-| `earned_schedule_min_max.py` | an update and its baseline → `EarnedScheduleMinMax` (`earned_schedule_min_max`: ESmin, ESmax, the activity that sets each, the two forecast finishes, the activities behind them) | Ballesteros-Pérez et al. 2019, equations (1) to (5); each activity on its own baseline calendar, the project figures on the update's project calendar (`evm.date_after`); ADR-0041 |
-| `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
-| `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
-| `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
-| `task_selection.py` | rows → `TaskSelection(label, tasks, linked)`, the one form in which tasks go from a page to another (`selection_of`, `left_after` a funnel's step, `with_sequence`) | ADR-0047 |
-| `logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
-| `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before, counted and listed by pair of activities with `changelog.pairs_compared`) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
-| `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
-| `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
+| `against_baseline/evm.py` | baseline + series → PV curve (`pv_curve`), EV/AC/SPI per update (`evm_series`), Earned Schedule (`earned_schedule`), four weeks' window (`moving_window`, `spi_by_window`), BEI series (`bei_series`), forecast curve | labour units as P6: PV = BL × Schedule % Complete (exact working time), EV = BL × Performance % Complete (WBS EV technique); cost: BAC from `target_cost`, PV per assignment, EV = BAC × Performance %, SPI = EV cost / PV cost; `pv_p6_comparison` holds PV against a P6 Activities export |
+| `against_baseline/earned_schedule_min_max.py` | an update and its baseline → `EarnedScheduleMinMax` (`earned_schedule_min_max`: ESmin, ESmax, the activity that sets each, the two forecast finishes, the activities behind them) | Ballesteros-Pérez et al. 2019, equations (1) to (5); each activity on its own baseline calendar, the project figures on the update's project calendar (`evm.date_after`); ADR-0041 |
+| `updates/progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
+| `schedule/wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
+| `updates/activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
+| `quality/task_selection.py` | rows → `TaskSelection(label, tasks, linked)`, the one form in which tasks go from a page to another (`selection_of`, `left_after` a funnel's step, `with_sequence`) | ADR-0047 |
+| `updates/logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `updates/changelog.py` and its `links_compared`; nothing measured here |
+| `updates/logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before, counted and listed by pair of activities with `changelog.pairs_compared`) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
+| `updates/relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
+| `schedule/task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `site/site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
 | `site/site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
-| `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
+| `quality/explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
 | `readings.py` | `KPI_FORMULAS`: how the figure of each card is computed, by standard; `KPI_HELP`: what a card says, by its label; `SECTION_CAPTIONS`: the line under a section heading, by its title; `READINGS`: the "How to read" text of each chart and table; the figures of a section put into one paragraph: `schedule_reading` and `p6_finish_reading` (Earned Schedule), `es_min_max_reading` (Earned Schedule min-max), `baseline_change_text` (a new baseline) | texts only, nothing computed, no import from the package; the formulas and the help of `ui.kpis`, the captions of `ui.section`, the popover of `ui.chart` and `ui.table`, the Earned value page |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Asked`: for each word, the filters it may mean in this schedule (`propose`), the likeliest ones (`likeliest`), and the funnel of those the reader picks (`funnel_of`) | proposes filters and lets the reader pick, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
 
@@ -282,7 +282,7 @@ sets units, exclusions and targets as data.
 Layer rules (imports, as the code has them; `tests/test_architecture.py` holds the same list in `LAYERS`
 and checks the code against it, both ways, so a change here must be made there too):
 
-- `analysis/` is to be foldered by what a calculation compares (ADR-0049): `schedule`, `updates`, `quality`,
+- `analysis/` is foldered by what a calculation compares (ADR-0049): `schedule`, `updates`, `quality`,
   `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder: `updates/`
   takes what compares an update with another, called with `(old, new)` or the `store`.
 - `app/` is to be foldered too (ADR-0049): `access`, `base`, `baseline`, `files`, `page`, `debug`, each importing
@@ -294,13 +294,13 @@ and checks the code against it, both ways, so a change here must be made there t
   `csv_safe.py`; `own_words.py` imports `xer/`; `anonymize.py` imports `xer/`, `export.py` and `own_words.py`.
   `csv_safe.py` imports nothing of xerscope.
 - `analysis/` imports `xer/`, `store.py` and, from `dalux/`, `P6Names` and `matching_text` only; never `viz/`, `app/` or `verify/`.
-- `viz/` imports `config.py` and, from `analysis/wbs.py`, the constant `ROOT` only: it draws
+- `viz/` imports `config.py` and, from `analysis/schedule/wbs.py`, the constant `ROOT` only: it draws
   frames, it does not compute schedule results.
 - `report/` imports `store.py`, `xer/`, `analysis/` and `viz/`: it gathers their results into one file and calculates
   no schedule result ([report.md](report.md)).
-- `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
+- `verify/` imports `xer/`, `analysis/schedule/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
-- `sample.py` imports `xer/`, `analysis/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
+- `sample.py` imports `xer/`, `analysis/schedule/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
@@ -316,7 +316,7 @@ Outside `analysis/`:
   `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar.py` and `xer/model.py`),
   `critical_float_days` (0, the critical threshold when the file sets none; `xer/model.py`),
   `near_critical_float_days` (10, Gantt colours only; `viz/gantt.py`), `table_filter_min_rows` (10, app
-  tables with more rows get column filters; `app/ui.py`) and `lookahead_weeks` (6, the Delay analysis
+  tables with more rows get column filters; `app/base/ui.py`) and `lookahead_weeks` (6, the Delay analysis
   page). Also `DATE_FMT` and `DATETIME_FMT`. The analyses read the derived columns.
 - `export.py`: the Power BI star schema (`export_tables`: `dim_snapshot`, `fact_activity`,
   `fact_relationship`, `fact_assignment`; written as Parquet or CSV by `write_tables`, also zipped by
@@ -375,7 +375,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`categorise`: critical, near critical within `Settings.near_critical_float_days`, normal, complete),
   comparison dates and finish shifts; `gantt_data` hands them, with the options and, when asked, the
   relationships between the activities drawn, to a
-  Streamlit component (`app/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
+  Streamlit component (`app/base/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
   joins `gantt.js` and `gantt.css` with the parts both components share (`component_assets`, below). Three options serve the Tasks page with the same
   component: `columns` (the grid's columns after the name, `GRID_COLUMNS` by default,
   `ACTIVITIES_COLUMNS` there), `timeline=False` (the grid alone, the page's width) and
@@ -418,8 +418,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   updates (faint on purpose: a table under the chart holds their figures) (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on
   the light and the dark background: the Gantt bars and the check-status labels in
-  `app/ui.py` derive from them. `ACCENT` (decoration in `style.css`) is the one colour set
-  per theme, the theme's link colour, applied through CSS `light-dark()` (`app/theme.py`). Text, grid and axes
+  `app/base/ui.py` derive from them. `ACCENT` (decoration in `style.css`) is the one colour set
+  per theme, the theme's link colour, applied through CSS `light-dark()` (`app/base/theme.py`). Text, grid and axes
   are left to Streamlit's Plotly theme (`style.css` only fades the grid), so the charts
   follow a theme switch without a rerun. The series palette is a fixed
   categorical order, validated for colour-blind separation; status hues never decorate.
@@ -431,7 +431,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 - **`streamlit_app.py`:** declares the pages in six sections (`st.navigation`, ADR-0040): Overview, Schedule,
   Changes, Progress, Quality, Reports. `ui.page_menu` draws them in the sidebar and `ui.section_tabs` the pages
-  of the section shown, above the page. On a phone the menu covers the page: `page_menu.js`, a component of its
+  of the section shown, above the page. On a phone the menu covers the page: `base/page_menu.js`, a component of its
   own (the CSP refuses an inline script), shuts it once an entry is picked. The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
@@ -459,7 +459,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`xml_baselines_table`, `resolution_table`, `baseline_per_file`), for the window and the Debug page.
 - **`cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
   at most `MEMO_SIZE` entries), `metric_result` and the standard results, `ScoreJob` (`score_job`).
-- **`session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
+- **`base/session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
   `fmt_date`, in the sidebar's data-date period `data_date_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`parsed_snapshot`, `cached_pmxml_index`),
   the digests, `session_cache`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
@@ -479,8 +479,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`).
   Two threads (`background_jobs`, off
   with `XERSCOPE_SYNC_LOAD=1`, which the tests set): on Done `LoadJob` hands every file to
-  `app/reading.py`, which reads them on worker processes, two unless set (`DEFAULT_WORKERS`; `spawn`, no Streamlit imported;
-  `XERSCOPE_LOAD_WORKERS`, 1 reads in the thread; a pool that fails falls back to that). The pages
+  `app/base/reading.py`, which reads them on worker processes, two unless set (`DEFAULT_WORKERS`; `spawn`, no Streamlit imported;
+  `XERSCOPE_LOAD_WORKERS`, 1 reads in the thread; a pool that fails, or a file a worker cannot hand back,
+  falls back to that; a file never read is named among the errors). The pages
   wait and draw once on the complete series: `_poll_load`, a fragment, redraws only the progress bar
   each second and reruns the app once when the reading is done. A new choice of files then waits for
   its baseline: the Baseline window opens once (`_ask_for_the_baseline`; with a
@@ -491,7 +492,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   collects what they produced. A new choice of files cancels both jobs (files not started are not
   read, checks not started are not computed), drops the memo and the baselines read from the
   files, and keeps in the parse cache only the files of the new series.
-- **`reading.py`:** reading the chosen files on worker processes (`read_updates`, `read_update`,
+- **`base/reading.py`:** reading the chosen files on worker processes (`read_updates`, `read_update`,
   `worker_count`, `store_of`); imports no Streamlit.
 - **`state.py`:** the page-level pieces only: the context banner and page header (`context_banner`,
   `page_header`, `checks_rule` and the `BASELINE_RULES` it names), `baseline_warnings`, the pickers
@@ -514,21 +515,21 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`downloads.py`:** the anonymised downloads: the anonymisers of the session (`anonymizer`), the
   held bytes (`hold`, `held`, `build_and_hold`), the download buttons (`download`, `csv_download`,
   `show_download`) and the sidebar switches they read (`anonymous_exports`, `costs_shown`).
-- **`ui.py`:** the shared look (the page header and its context banner are in `state.py`): the KPI
+- **`base/ui.py`:** the shared look (the page header and its context banner are in `state.py`): the KPI
   readout (`kpis`; one line per figure, a change of zero drawn neutral), `table` with column filters on long tables
-  (`Settings.table_filter_min_rows`, read by `table`; `table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, status colours (red / amber / green reserved for status), the Gantt
+  (`Settings.table_filter_min_rows`, read by `table`; `base/table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, status colours (red / amber / green reserved for status), the Gantt
   component (`GANTT`).
 - **`base/columns.py`:** `COLUMNS`, the one table of the columns the pages show: field name → label, kind (the format:
-  dates and units read the same everywhere) and help (`task_code` → "Task ID"). `ui.py` draws every table from it; a
+  dates and units read the same everywhere) and help (`task_code` → "Task ID"). `base/ui.py` draws every table from it; a
   new column goes there.
-- **`theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
+- **`base/theme.py`:** `apply_style`, which sends `base/style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
 - **`gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
-- **`glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
+- **`base/glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
   column or card whose label holds one, and the Glossary expander under each page.
-- **`table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
+- **`base/table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
   column (`keep_mask`); no Streamlit.
-- **`code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
+- **`base/code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
 - **`explanation_panel.py`:** the explanation of a check as Health and Audit show it
   (`metric_panel`, `show_calculation`, `show_method`).
 - **`sets.py`:** the sets behind a check and the population step by step (`show_sets`, `show_steps`),
@@ -536,59 +537,60 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`diagnostic.py`:** the tables of the Debug page (below), built from the existing results; with
   **`expected_finish_forms.py`** and **`recalculation_departures.py`** (the expected finishes by form,
   and where the recalculation first departs from the dates P6 stored, [formulas.md](formulas.md) 5.3),
-  split out to keep it readable; **`xer_columns.py`** lists the columns the file carries (block 9) and,
+  split out to keep it readable; **`base/xer_columns.py`** lists the columns the file carries (block 9) and,
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`,
-  `recalculation_departures`, `id_token`, `table_filters` and `theme` read no app module;
-  `sign_in` reads `id_token`;
-  `remote_server` reads `sign_in`;
+  `__init__`, `base.code_picker`, `expected_finish_forms`, `gantt_drawing`, `base.glossary`, `base.reading`,
+  `recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no app module;
+  `access.sign_in` reads `access.id_token`;
+  `remote_server` reads `access.sign_in`;
   `base.columns` reads no app module;
-  `ui` reads `base.columns`, `glossary`, `table_filters` and `theme`;
-  `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
-  `kept_baselines` reads `session`;
-  `baseline_file` reads `file_headers`, `kept_baselines` and `session`;
-  `baseline_export` reads `baseline_file`, `session` and `xml_baselines`;
-  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `session` and `ui`;
+  `base.ui` reads `base.columns`, `base.glossary`, `base.table_filters` and `base.theme`;
+  `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `base.session` and `base.file_headers` read `base.ui`;
+  `kept_baselines` reads `base.session`;
+  `baseline_file` reads `base.file_headers`, `kept_baselines` and `base.session`;
+  `baseline_export` reads `baseline_file`, `base.session` and `xml_baselines`;
+  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `base.session` and `base.ui`;
   `cache` reads `baselines`;
-  `ask_field` reads `cache`, `loading` and `ui`;
-  `window_draft` reads `baseline_file`, `kept_baselines`, `session` and `ui`;
-  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
-  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
-  `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`, `session`,
-  `ui` and `window_draft`;
-  `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
+  `ask_field` reads `cache`, `loading` and `base.ui`;
+  `window_draft` reads `baseline_file`, `kept_baselines`, `base.session` and `base.ui`;
+  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `base.session`, `base.ui` and
   `window_draft`;
-  `downloads` reads `baseline_file` and `session`;
-  `sets` reads `downloads`, `session` and `ui`;
-  `xer_columns` reads `table_filters`;
-  `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `table_filters` and `xer_columns`;
+  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `base.session`,
+  `access.sign_in`, `base.ui`, `window_draft` and `xml_baselines`;
+  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`,
+  `base.session`, `base.ui` and `window_draft`;
+  `files_window` reads `baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`, `base.ui` and
+  `window_draft`;
+  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `base.reading`, `base.session`,
+  `access.sign_in`, `base.ui` and `window_draft`;
+  `downloads` reads `baseline_file` and `base.session`;
+  `sets` reads `downloads`, `base.session` and `base.ui`;
+  `base.xer_columns` reads `base.table_filters`;
+  `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `base.table_filters` and `base.xer_columns`;
   `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,
-  `session`, `ui` and `window_draft`;
-  `streamlit_app` reads `loading`, `session`, `sign_in`, `theme` and `ui`.
-  `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look
+  `base.session`, `base.ui` and `window_draft`;
+  `streamlit_app` reads `loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
+  `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `base.ui` is the shared look
   any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
-  `baseline_window`,
-  `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or `cache`. What it
-  keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the baselines
-  are. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
-  no Streamlit. `state` is read by the pages only. No module reads
-  a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
-  same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is
-  named with its package, `baseline.baselines`; the test reads every form of import, relative included.
+  `baseline_window`, `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or
+  `cache`. What it keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the
+  baselines are. `base.xer_columns` reads `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit.
+  `state` is read by the pages only. No module reads a page and no page reads another. A new module or a new edge is
+  written here and in `APP_EDGES` in the same change. A module of a sub-package of `app/` (a folder with an
+  `__init__.py`; `views/` has none) is named with its package, `baseline.baselines`; the test reads every form of
+  import, relative included.
 - **`.streamlit/config.toml`:** the light and dark themes (warm neutrals, petrol accent) and server settings
   (localhost only). `xerscope app` runs Streamlit from the app folder, so it applies
   wherever the command is started.
 - **`static/`:** the fonts the theme loads (Hanken Grotesk for titles and figures, IBM Plex Sans
   for text, IBM Plex Mono for codes and labels; woff2, latin subset, SIL OFL 1.1 with their licences), served by the app itself
   (`enableStaticServing`).
-- **`style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
+- **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
   their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
 - **Schedule health:** a summary row per check, then one panel per check: what it measures,
-  the calculation with its numbers (`analysis/explain.py`), the population (exclusions),
+  the calculation with its numbers (`analysis/quality/explain.py`), the population (exclusions),
   the effective parameters (standard or default), the source, and the flagged items.
   All flagged items of all checks export as one CSV, the audit trail behind the scores; the
   summary export adds each check's note. Under the results, "Show the sets of" (a fragment,
@@ -599,7 +601,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   CSV per check in a zip. Both read the sets `audit.split` cuts; `app/sets.py` is the display
   shared with the Audit page.
 - **Audit:** one check at a time: the standard's result beside the same check re-run with
-  the target and parameters set on the page (`analysis/audit.py` `with_settings`, validated
+  the target and parameters set on the page (`analysis/quality/audit.py` `with_settings`, validated
   as a standard file is), the three sets behind the count (counted, checked but not counted,
   excluded from the file; `audit.split` cuts them from `CheckResult.checked` / `counted`,
   nothing is recomputed), and the population step by step for every check with a row population (`populations.Funnel`: each
@@ -626,7 +628,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the Earned Value settings of the WBS (block 8), the XER tables and the planned value labour units (block 9;
   with every column of every table and the rows holding a value in it, `Snapshot.xer_columns`, and the TASK
   date columns and those named `base_*` / `bl_*` with their XER data map v26 label and date range,
-  `app/xer_columns.py`),
+  `app/base/xer_columns.py`),
   the planned value against a P6 Activities export (block 10, as `xerscope pv-compare`),
   and block 11, the project settings of every project of the file (`PROJECT_SETTING_COLUMNS`, carried by
   the same `Snapshot.file_projects` rows, `absent` for a column the file lacks; of
@@ -671,8 +673,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   draws), or from a row of the panel. Trace Logic takes the page over
   the chart: the task between the levels of its predecessors and successors (all of them; a crowded level is
   folded into columns by `viz/logic_graph.py: _layout`), what changed on each task and link since the
-  earlier update picked (`analysis/logic_graph.py`), a strip of the updates that changed each task and the
-  task from update to update (`analysis/logic_history.py`), drawn by `viz/logic_graph.py`; a click on a card
+  earlier update picked (`analysis/updates/logic_graph.py`), a strip of the updates that changed each task and the
+  task from update to update (`analysis/updates/logic_history.py`), drawn by `viz/logic_graph.py`; a click on a card
   traces that task, and the Gantt follows. Under the chart, in tabs,
   their floats and constraints by update. Below, one chart of its forecast dates and total
   float on a shared status date axis (one hover per status date for both plots), the chain

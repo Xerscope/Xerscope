@@ -23,10 +23,8 @@ from typing import Any
 
 import streamlit as st
 
-from xerscope.app import ui
-from xerscope.app.baseline_file import separate_file_tag
-from xerscope.app.kept_baselines import choose_again, forget_chosen
-from xerscope.app.session import (
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
     BASELINE_ASKED,
     BASELINE_SET,
     BL_FILE,
@@ -43,6 +41,8 @@ from xerscope.app.session import (
     project_list_key,
     undecided_baseline_key,
 )
+from xerscope.app.baseline_file import separate_file_tag
+from xerscope.app.kept_baselines import choose_again, forget_chosen
 from xerscope.store import SnapshotStore
 
 TO_CHOOSE = "Choose the baseline of the latest update, or None to measure without one"

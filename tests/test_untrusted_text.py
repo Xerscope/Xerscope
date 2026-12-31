@@ -19,8 +19,15 @@ from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.analysis.standards import MAX_CHECKS, MAX_LONG_TEXT, MAX_SHORT_TEXT, builtin_standards, loads_standard
-from xerscope.app import ask_field, loading, sign_in
+from xerscope.analysis.quality.standards import (
+    MAX_CHECKS,
+    MAX_LONG_TEXT,
+    MAX_SHORT_TEXT,
+    builtin_standards,
+    loads_standard,
+)
+from xerscope.app import ask_field, loading
+from xerscope.app.access import sign_in
 from xerscope.viz.charts import build_activity_float, build_finish_trend
 
 SOURCE = Path(xerscope.__file__).parent
@@ -138,7 +145,7 @@ def test_raw_html_reaches_a_page_from_the_known_calls_only():
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "html":
                 calls.add(path.relative_to(SOURCE).as_posix())
             assert not (isinstance(node, ast.keyword) and node.arg == "unsafe_allow_html"), path
-    assert calls == {"app/theme.py", "app/activity_details.py"}
+    assert calls == {"app/base/theme.py", "app/activity_details.py"}
 
 
 @pytest.mark.oracle("property")
@@ -203,7 +210,7 @@ def test_a_load_cancelled_while_it_waits_reads_nothing(monkeypatch):
 @pytest.mark.parametrize("cell", ["-1", "1.5", "many", "99999999999999999999"])
 def test_a_report_count_that_is_not_a_count_is_named_and_refused(cell):
     """ASVS 5.0.0 2.2.1: a count is a whole number of zero or more; the message names the check."""
-    from xerscope.analysis.checks import checked_counts
+    from xerscope.analysis.quality.checks import checked_counts
 
     typed = pd.DataFrame({"id": ["P6-01", "P6-02"], "found": ["3", cell], "total": ["10", ""]})
     with pytest.raises(ValueError, match=re.escape("P6-02, found")):

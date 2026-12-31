@@ -9,11 +9,11 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import AnalysisContext, Baseline, Standard
-from xerscope.analysis.checks import CheckResult, run_metric, run_standard
-from xerscope.analysis.evm import EvPoint, ev_point
-from xerscope.analysis.progress import ppc_series
-from xerscope.analysis.standards import Metric
-from xerscope.analysis.task_filters import CodeFilter
+from xerscope.analysis.against_baseline.evm import EvPoint, ev_point
+from xerscope.analysis.quality.checks import CheckResult, run_metric, run_standard
+from xerscope.analysis.quality.standards import Metric
+from xerscope.analysis.schedule.task_filters import CodeFilter
+from xerscope.analysis.updates.progress import ppc_series
 from xerscope.app.baselines import baseline_for, baseline_for_checks, data_identity, snapshot_identity
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot

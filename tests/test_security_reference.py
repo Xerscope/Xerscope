@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from xerscope.analysis.standards import MAX_CHECKS, MAX_LONG_TEXT, MAX_SHORT_TEXT
+from xerscope.analysis.quality.standards import MAX_CHECKS, MAX_LONG_TEXT, MAX_SHORT_TEXT
 from xerscope.config import DEFAULT_SETTINGS
 
 ROOT = Path(__file__).resolve().parents[1]

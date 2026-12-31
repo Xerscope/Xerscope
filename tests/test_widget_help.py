@@ -64,7 +64,7 @@ def widgets_without_help(app: AppTest) -> list[str]:
 REVIEWED_COMPUTED_HELP = {
     ("downloads.py", "Name"),
     ("files_window.py", "Name"),
-    ("ui.py", "Name"),
+    ("base/ui.py", "Name"),
     ("loading.py", "IfExp"),
     ("state.py", "Call"),
     ("views/site_items.py", "Name"),

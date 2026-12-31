@@ -17,7 +17,7 @@ from pathlib import Path
 import idtoken
 import pytest
 
-from xerscope.app import id_token, sign_in
+from xerscope.app.access import id_token, sign_in
 
 DEPLOY = Path(__file__).parents[1] / "deploy"
 NOW = 1_800_000_000

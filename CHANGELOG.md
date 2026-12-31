@@ -131,6 +131,24 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Weekly and monthly reports: the line under the title says how the baseline of the SPI relates to the update
+  (uncertain, chosen, fallback, planned dates, none...), for the latest update and for an earlier one whose SPI is
+  shown on a doubtful plan. It gave a probable baseline the words of an exact one, and an anonymised report named
+  none.
+  An SPI card without a value says "no baseline" only when there is none.
+- Earned value: SPI(t) and SV(t) of finished work stay at their value on the last actual finish (planned duration /
+  actual duration, Lipke) instead of falling with every later update, and the weeks after completion no longer lower
+  the pace. Work finished before its plan starts shows no SPI(t).
+- DECM 06A504a and 06A504b (actual starts and finishes changed) divide by the tasks that had the date in the earlier
+  update, those deleted since included, as the v8.0 sheets ask (block 10 step 1). They divided by those of both
+  updates, so the percentage rises when tasks started or finished in between. The tasks listed as checked are those of
+  the earlier update, as they were there: the population says so, and the note names that update and says how many of
+  its tasks were deleted since. The checks read n/a when nothing was dated in the earlier update.
+- Ask the schedule: a branch, a code or a resource whose name begins with a small word such as "Phase", "Lot",
+  "Partie" or "A" is found ("critical phase 2"), and an Activity ID such as A-1000, written as in the file, keeps
+  that task alone. "à 5 jours" is not the branch or code "A-5".
+- Ask the schedule: a word gives the same tasks each time the app starts. A word found in the names in the singular
+  and in the plural could give the tasks of one form only.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.
@@ -174,6 +192,20 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Anonymised downloads: a text that another program than P6 wrote in place of an activity type, a status or a
   constraint type no longer leaves in the tables.
 - CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
+- Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
+  durations step; the slip by task code follows.
+- Recalculated dates and floats: an SS or SF lag out of work that was suspended no longer counts the suspension as
+  elapsed. The successors start when P6 Professional 23.12.1 starts them, later than before, and their floats follow
+  (P6 probes and held-out corpus; P6 26.8 not measured).
+- Resource-dependent work under a Mandatory Start, a Start On or a Start On or Before has P6 Professional 23.12.1's
+  late dates and total float again when its resources work other hours than the activity.
+- Filtering or searching a table while one of its rows is selected no longer offers to open another task in the Gantt:
+  the selection is dropped when the rows change. So is a step picked in a population table when the table changes
+  (another check on Audit).
+- An update whose reading process runs out of memory is read again by the app itself, or named among the files not
+  read; it used to leave the series without a message. A file the app never reached is named with what brings it back:
+  untick it and press Done, then tick it and press Done again.
+- A file that cannot be read for lack of memory says so; its line among the files not read was the file name alone.
 
 ### Security
 
@@ -216,8 +248,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `xerscope app` on this computer and the container of `compose.yaml` open no session (the WebSocket a page runs on)
   under any other host name than localhost, 127.0.0.1 or ::1, so that a web page cannot drive the app by DNS rebinding.
   **To do** if you put a proxy in front or publish the port on the network: add the host name or the address your
-  readers type to `STREAMLIT_SERVER_ALLOWED_HOSTS`, or their pages no longer connect. A `server.allowedHosts` list in
-  `~/.streamlit/config.toml` no longer counts there: move its names to that variable (docs/it-deployment-guide.md).
+  readers type to `STREAMLIT_SERVER_ALLOWED_HOSTS`, or their pages no longer connect. Your value replaces the three
+  names: keep in it those still used. A `server.allowedHosts` list in `~/.streamlit/config.toml` no longer counts there:
+  move its names to that variable (docs/it-deployment-guide.md).
 - Reader: an `.xer` made of one very long %F line, or of thousands of repeated ones, is read in time linear in its
   length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
 - Ask the schedule: a file holding a very long name no longer holds the page of the Ask field, every reader's with it:

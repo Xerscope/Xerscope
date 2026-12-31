@@ -1,4 +1,4 @@
-// WBS Gantt, a Streamlit component (app/ui.py: GANTT) drawn from the data of viz/gantt.py:
+// WBS Gantt, a Streamlit component (app/base/ui.py: GANTT) drawn from the data of viz/gantt.py:
 // gantt_data. Schedule text (activity and WBS names) comes from the XER file: it is only ever
 // written with textContent or as a DOM property, never parsed as HTML.
 export default function (component) {

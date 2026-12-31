@@ -16,9 +16,9 @@ from test_pmxml import TWO
 from xerkit import xer_text
 
 import xerscope
-from xerscope.analysis.baseline_resolution import Export
+from xerscope.analysis.schedule.baseline_resolution import Export
+from xerscope.app.base.session import BL_FILE, BL_NONE, BL_PLANNED
 from xerscope.app.baseline_window import named_baseline_text
-from xerscope.app.session import BL_FILE, BL_NONE, BL_PLANNED
 from xerscope.app.window_draft import TO_CHOOSE
 from xerscope.store import SnapshotStore
 from xerscope.xer import load_snapshot

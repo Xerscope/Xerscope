@@ -9,10 +9,39 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import EV_BASES, KIND_FALLBACK, KIND_IN_FILE, KIND_NONE, KIND_PICKED, KIND_PLANNED
-from xerscope.analysis.baseline_resolution import NOT_FOUND, Export
-from xerscope.analysis.ev_since_baseline import measures_by_baseline
-from xerscope.app import sign_in, ui
+from xerscope.analysis.against_baseline.ev_since_baseline import measures_by_baseline
+from xerscope.analysis.schedule.baseline import (
+    EV_BASES,
+    KIND_FALLBACK,
+    KIND_IN_FILE,
+    KIND_NONE,
+    KIND_PICKED,
+    KIND_PLANNED,
+)
+from xerscope.analysis.schedule.baseline_resolution import NOT_FOUND, Export
+from xerscope.app.access import sign_in
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
+    BASELINE_SCOPE,
+    BASELINE_SET,
+    BL_EACH,
+    BL_FILE,
+    BL_NONE,
+    BL_PLANNED,
+    DRAFT_KEY,
+    EV_BASIS_LABEL,
+    NBSP,
+    UPLOAD_TYPES,
+    WINDOW_FILES,
+    baseline_choice_key,
+    baseline_upload_key,
+    cached_pmxml_index,
+    close_window,
+    counted,
+    data_locked,
+    parsed_snapshot,
+    undecided_baseline_key,
+)
 from xerscope.app.baseline_comparison import comparison_fields
 from xerscope.app.baseline_export import (
     baseline_export,
@@ -35,27 +64,6 @@ from xerscope.app.baseline_file import (
     separate_file_tag,
 )
 from xerscope.app.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
-from xerscope.app.session import (
-    BASELINE_SCOPE,
-    BASELINE_SET,
-    BL_EACH,
-    BL_FILE,
-    BL_NONE,
-    BL_PLANNED,
-    DRAFT_KEY,
-    EV_BASIS_LABEL,
-    NBSP,
-    UPLOAD_TYPES,
-    WINDOW_FILES,
-    baseline_choice_key,
-    baseline_upload_key,
-    cached_pmxml_index,
-    close_window,
-    counted,
-    data_locked,
-    parsed_snapshot,
-    undecided_baseline_key,
-)
 from xerscope.app.window_draft import LAST_CHOICE, LastChoice, WindowDraft, collect_widgets, draw_foot
 from xerscope.app.xml_baselines import baseline_per_file, candidates_table
 from xerscope.store import SnapshotStore
