@@ -23,9 +23,9 @@ COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 CEILINGS = {
     # Reading 2 (CONTRIBUTING.md line 80): "One level of nesting, two at most."
-    "functions nested deeper than two levels": 33,
+    "functions nested deeper than two levels": 32,
     # Names 1 (line 96): "Whole words, not letters"; `i` and `_` are let through.
-    "bindings of a one-letter name": 101,
+    "bindings of a one-letter name": 99,
     # Names 6 (line 103): "A table is named after its rows, never `df`."
     "bindings of the name df": 5,
     # pyproject.toml, ruff rule A (line 109): "a name never hides a Python built-in".

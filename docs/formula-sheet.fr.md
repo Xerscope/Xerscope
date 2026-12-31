@@ -156,7 +156,7 @@ contrôle se termine par le résultat de démonstration : la valeur telle que `
 l'affiche dans sa colonne `actual`, et le statut.
 
 Les 56 contrôles des quatre standards intégrés portent un objet `Funnel`
-(`analysis/schedule/populations.py`), sauf DCMA-12, DCMA-13, 06A401a et INT-03. Le Longest Path (chemin le
+(`analysis/schedule/populations/`), sauf DCMA-12, DCMA-13, 06A401a et INT-03. Le Longest Path (chemin le
 plus long) d'une mise à jour, les divergences du recalcul et le champ Ask en portent un aussi. Pour
 tout autre chiffre, la ligne d'entonnoir de son entrée décrit la population telle que le code la
 découpe. Dans les lignes d'entonnoir et les schémas, une étape d'un objet `Funnel` garde le libellé
@@ -291,7 +291,7 @@ décompte tel quel, `pass` ou `fail` pour un contrôle `pass/fail`, et `–` pou
 Une Baseline est un fichier XER désigné (`Baseline.from_snapshot`) ou les dates planifiées de la
 mise à jour elle-même (`Baseline.planned`). Ses activités sont rapprochées de celles de la mise à
 jour par Activity ID. Le tableau 8 donne les colonnes de Baseline que lisent les formules
-(`analysis/schedule/baseline.py`).
+(`analysis/schedule/baseline/`).
 
 Tableau 8. Colonnes de Baseline
 
@@ -358,7 +358,7 @@ Tableau 9. Documents associés
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
-| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
+| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevmpy) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) |
@@ -1765,7 +1765,7 @@ flowchart TD
 - **Source** : P6 totalise ses champs de valeur acquise sur les activités du projet courant (P6
   Professional 25, How data is summarized) ; la base de valeur acquise suit l'onglet Earned Value
   des préférences d'administration de P6.
-- **Code** : `analysis/against_baseline/evm.py`, `earned`, `ev_point` ; `analysis/schedule/baseline.py`, `Baseline`.
+- **Code** : `analysis/against_baseline/evm.py`, `earned`, `ev_point` ; `analysis/schedule/baseline/`, `Baseline`.
 - **Pour approfondir** : Formules 3.
 
 ### Schedule % Complete et valeur planifiée
@@ -1941,7 +1941,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Source** : aide de P6 Professional 26, glossaire : Budget At Completion, Planned Value Cost,
   Earned Value Cost, Schedule Performance Index.
 - **Code** : `analysis/against_baseline/evm.py`, `planned_value_cost`, `earned`, `EvPoint.spi_cost` ;
-  `analysis/schedule/baseline.py`, `_with_costs`.
+  `analysis/schedule/baseline/costs.py`, `budgeted_cost`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la différence de dates du coût de la valeur planifiée est prise en temps de
   travail, ce qui est supposé et non vérifié (`evm.PV_COST_WORKING_TIME`) ; les courbes de

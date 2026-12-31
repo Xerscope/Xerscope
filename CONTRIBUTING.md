@@ -51,7 +51,7 @@ before touching `analysis/schedule/cpm/` or `xer/calendar/`, and
    dependency without a reason stated in the pull request.
 5. **Read what exists before writing.** Before the first line of a change, read the modules
    it will sit beside and search the code base for what it needs: a population is built
-   with `analysis/schedule/populations.py` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
+   with `analysis/schedule/populations/` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
    and formatted once in `app/base/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown

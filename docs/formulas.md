@@ -354,7 +354,7 @@ date absorbed (the delay less the move of that finish, `_absorbed_note`); on fai
 without FS or FF successor, the open activities with a mandatory constraint, and the expected
 finishes that absorbed the delay (`_what_stops_the_delay`).
 
-## 3. Earned value (analysis/schedule/baseline.py, analysis/against_baseline/evm.py)
+## 3. Earned value (analysis/schedule/baseline/, analysis/against_baseline/evm.py)
 
 Units: labour hours, and cost for the rows marked cost. Baseline = a designated XER (`Baseline.from_snapshot`), the project the file names
 as its P6 Project Baseline (`PROJECT.sum_base_proj_id` of the analysed project, built as a snapshot and
@@ -366,6 +366,16 @@ EPPM XER Import/Export Data Map, table PROJECT, v23; v26 unverified) or the snap
 (`Baseline.planned`), matched by `task_code` (first row per code kept). The app records how each update's
 baseline was found (`Baseline.kind`: in file, exact, probable, chosen, fallback, planned, series) and
 shows it with every result (`measured_against`).
+
+Where the rules of `analysis/schedule/baseline/` come from. The setting "When calculating earned value from a
+baseline use" (`EV_BASES`): P6 Professional 24 help, "Earned Value tab - Admin Preferences dialog box", the same
+text in the version 26 help (G57535-07); "Budgeted values with planned dates" is P6's out-of-the-box setting.
+`bl_cost` is P6's "Budget At Completion" cost fields (Pro 26 glossary). `last_updated` reads
+`PROJECT.last_baseline_update_date` of the baseline's own project ("Last Update Date", XER data map v23), which the
+XML reader writes from `BaselineProject.LastBaselineUpdateDate`; Oracle's P6 help, Update a baseline: "the module
+stores the date on which the baseline was last updated". `renumbered`: when "Renumber Selected Activities in
+Baselines" is not ticked, the renumbered activities are "disconnected from the baselines and are treated as new
+activities" (P6 Professional 24/25, Renumber Activity IDs).
 
 | Symbol | Definition |
 |---|---|
@@ -854,7 +864,7 @@ time slice.
 | `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ; when either path is unknown (`none`) the move columns and `stability` are blank, `on_path` too when the later one is, and the path's commitments when the earlier one is |
 | `path_commitments(old, new)` | the rows of `progress.committed(old, new)` (section 4, PPC) whose activity is on the longest path of `old`, the update that made the commitment, and still in `new` |
 | `ppc_week`, `path_committed`, `path_kept`, `ppc_path` (in `path_churn`) | `ppc_week = 100 × kept / committed` over every commitment still in the later update, as the PPC page; the same over `path_commitments`; blank when nothing was committed. PPC counts every commitment alike; El Samad, Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC 25, 2017, doi 10.24928/2017/0218) note it assumes all activities are of equal importance. Restricting it to the longest path is xerscope's reading, close to PRCO (Emdanat and Azambuja 2016, as reviewed there: required, that is critical, activities completed or on track over the required activities of the work plan), here on the longest path, on starts and finishes, without credit for work on track |
-| population (`longest_path_funnel`) | a funnel of `analysis/schedule/populations.py`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
+| population (`longest_path_funnel`) | a funnel of `analysis/schedule/populations/`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
 
 Pinned by tests/test_longest_path.py: the flagged path, open work only (P6); the recalculated path
 when nothing is flagged; one change per activity, in reading order, with its floats; the churn of
@@ -864,7 +874,7 @@ commitments of which four on the path, two kept (PPC 66.7 %, on the path 50 %).
 ### 5.3 Where the recalculation departs from the file (app/debug/recalculation_departures.py, Debug block 3)
 
 For the reading of 5.1, whose shifts are the recalculation's when `engine_gap_wd` is not 0.
-The population is a funnel of `analysis/schedule/populations.py` (`departure_funnel`: not complete, not level
+The population is a funnel of `analysis/schedule/populations/` (`departure_funnel`: not complete, not level
 of effort, with a stored early date, one not the recalculated one, no predecessor in the same case),
 and Debug shows its steps and what each removed.
 `departures`: the unfinished activities with a stored early start or early finish the recalculation

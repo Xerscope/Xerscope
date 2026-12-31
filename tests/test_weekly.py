@@ -1460,8 +1460,8 @@ def test_planned_dates_baseline_spreads_on_the_current_dates_with_a_current_date
 
 @pytest.mark.oracle("characterization")
 def test_current_dates_basis_takes_actual_start_before_remaining_start_and_remaining_finish_without_actual():
-    """The assignment dates on a current-dates basis are "actual, then remaining, then target" (baseline.py
-    docstring of _with_costs). A started assignment: actual start 02-02, remaining start 02-09, no actual
+    """The assignment dates on a current-dates basis are "actual, then remaining, then target" (docstring of
+    _assignment_dates, baseline/costs.py). A started assignment: actual start 02-02, remaining start 02-09, no actual
     finish, remaining finish 02-20, target 03-09 -> 03-20. By hand: start 02-02 (not 02-09), finish 02-20."""
     s = snap(
         [active("A", target_work_qty="80")],
@@ -1488,8 +1488,9 @@ def test_current_dates_basis_takes_actual_start_before_remaining_start_and_remai
 
 @pytest.mark.oracle("characterization")
 def test_a_blank_resource_type_counts_as_labour_and_a_material_does_not():
-    """baseline.py _with_costs: "labour resource or role, as xer.model._labor_hours"; a blank rsrc_type is a
-    role assignment (xer.model RSRC_TYPE: "role" and "" are "Role"). By hand: blank -> labour, RT_Mat -> not."""
+    """baseline/costs.py assignment_cost_rows: "labour resource or role, as xer.model._labor_hours";
+    a blank rsrc_type is a role assignment (xer.model RSRC_TYPE: "role" and "" are "Role").
+    By hand: blank -> labour, RT_Mat -> not."""
     s = snap(
         [todo("A", target_work_qty="80")],
         assign=[

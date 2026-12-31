@@ -153,7 +153,7 @@ src/xerscope/
 ├── dalux/          a Dalux list export (XLSX) → one row per item; columns.toml, the titles it reads
 ├── report/         the report of an update: layout file, sections, one HTML file
 ├── store.py        snapshots → weekly history frames
-├── analysis/       schedule/ (one update alone: populations.py, baseline.py, baseline_resolution.py,
+├── analysis/       schedule/ (one update alone: populations/, baseline/, baseline_resolution.py,
 │                   cpm/ + resource_placement.py, wbs.py, task_filters.py), updates/ (an update
 │                   with another: changelog.py, forensics/, longest_path.py, progress/…),
 │                   quality/ (an update with a standard: p6/ dcma/ decm/ integrity.py, one function

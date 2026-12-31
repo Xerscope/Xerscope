@@ -883,7 +883,12 @@ def builds(monkeypatch):
 
     counting(Baseline, "from_snapshot", "Baseline.from_snapshot")
     counting(Baseline, "planned", "Baseline.planned")
-    for module in (analysis_baseline, baseline_warnings, diagnostic):  # the sidebar notice reads renumbered
+    for module in (
+        analysis_baseline.renumbering,
+        analysis_baseline,
+        baseline_warnings,
+        diagnostic,
+    ):  # the notice reads it
         counting(module, "renumbered", "renumbered")
     counting(baseline_file, "pmxml_files", "folder listings")
     return counts

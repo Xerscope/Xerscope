@@ -1324,8 +1324,8 @@ def test_cpli_reads_the_least_float_among_the_tasks_ending_last_together():
 
 @pytest.mark.oracle("standard")
 def test_cpli_ignores_a_level_of_effort_task_ending_last():
-    """finish_driver (populations.py): 'the open, non-LOE task with the latest forecast finish'. L is a level of
-    effort ending at the same instant as Z with a smaller float: CPL 20 wd, Z's float -16 h = -2 d gives
+    """finish_driver (populations/activities.py): 'the open, non-LOE task with the latest forecast finish'. L is a
+    level of effort ending at the same instant as Z with a smaller float: CPL 20 wd, Z's float -16 h = -2 d gives
     (20 - 2) / 20 = 0.9; reading L's -80 h = -10 d would give 0.5."""
     links = [("A", "B", "FS", 0), ("B", "Z", "FS", 0), ("A", "L", "SS", 0)]
     behind = dict(CHAIN[2], total_float_hr_cnt="-16")

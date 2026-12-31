@@ -1,7 +1,7 @@
 """The rules ``invalid_dates``, ``late_vs_baseline`` and ``bei`` show their population step by step.
 
 ``RuleOutput.funnel`` of each rule: one step per key of ``exclude`` in the order given, labelled as ``EXCLUSIONS``
-(analysis/schedule/populations.py) labels it, so no label is written here; ``funnel.rows`` is the population
+(analysis/schedule/populations/) labels it, so no label is written here; ``funnel.rows`` is the population
 ``checked``. ``bei`` adds a last step, "due by the status date", whose rows left are the denominator.
 
 The counts (flagged / checked) are written by hand in each test and are the ones the rules gave before they
