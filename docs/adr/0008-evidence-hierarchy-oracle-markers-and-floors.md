@@ -60,10 +60,12 @@ The marker is not yet on every test; the report shows how many remain unmarked.
 
 **Missing evidence fails in CI.** A test whose evidence is absent calls `missing(what, hint)`
 (`tests/conftest.py`): it skips locally and says which command fetches the evidence, and fails
-when `XERSCOPE_REQUIRE` names `what` (`reference`, `p6-corpus`, `mpxj`, `witness`; no CI job
+when `XERSCOPE_REQUIRE` names `what` (`reference`, `p6-corpus`, `mpxj`, `witness`, `root`; no CI job
 requires `witness`, the local P6 report of `tests/test_p6_witness.py`, so that test skips in CI).
 `.github/workflows/tests.yml` sets `XERSCOPE_REQUIRE: reference,p6-corpus` in job `test` and
-`reference,p6-corpus,mpxj` in job `crosscheck`.
+`reference,p6-corpus,mpxj` in job `crosscheck`; one step of job `test` runs the two tests of
+`tests/test_docker.py` that need root (`deploy/pki.sh`, `deploy/sessions.sh`) with `sudo` and
+`XERSCOPE_REQUIRE=root`.
 
 **Moved values and floors.** A pull request that moves a value of `tests/golden/standards.json`,
 of `FLOORS` (`tests/test_p6_heldout.py`) or of a standard TOML (prose fields `name`,

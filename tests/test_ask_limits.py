@@ -13,7 +13,7 @@ from askkit import read
 from xerscope.analysis.query import MAX_CHARS, Vocabulary
 
 NODES = 2000
-BOUND = 1.0  # seconds for one parse; measured well under it, the margin absorbs a slow CI runner
+BOUND = 1.0  # seconds of CPU for one parse; measured well under it, the margin absorbs a slow CI runner
 
 
 @pytest.fixture(scope="module")
@@ -40,9 +40,9 @@ def test_a_long_sentence_on_a_large_file_is_read_under_a_second(large, sentence)
     rng = random.Random(2)
     unknown = " ".join("".join(rng.choice(string.ascii_lowercase) for _ in range(9)) for _ in range(60))
     text = " ".join(f"z{i:04d}" for i in range(NODES)) if sentence == "nodes" else unknown
-    start = time.perf_counter()
+    start = time.thread_time()  # the parse's own CPU time: what else the machine runs is not counted
     got = read(text, large)
-    assert time.perf_counter() - start < BOUND
+    assert time.thread_time() - start < BOUND
     if sentence == "nodes":
         assert got.labels[0].startswith("WBS: ") and len(got.clauses) == 50 and not got.unread
     else:
