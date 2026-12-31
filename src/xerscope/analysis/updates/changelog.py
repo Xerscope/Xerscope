@@ -435,7 +435,7 @@ def _calendar_definition_changes(old: Snapshot, new: Snapshot) -> list:
 
 
 def _option_value(options: dict, keys: tuple[str, ...]):
-    """Value at ``keys`` in ``Snapshot.options`` (``options["sched"][...]`` for the raw row); None when absent
+    """Value at ``keys`` in ``Snapshot.options`` (``options["sched"][...]`` for the SCHEDOPTIONS row); None when absent
     or blank, so a blank and an absent option read equal."""
     value: object = options
     for key in keys:

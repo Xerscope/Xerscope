@@ -584,3 +584,78 @@ def test_an_export_cut_or_gone_from_the_disk_since_its_index_is_a_xer_error(tmp_
         with pytest.raises(XerError, match="export.xml: cannot be read") as refused:
             read()
         assert str(tmp_path) not in str(refused.value)  # the reason, never the path of the file
+
+
+# --- characters XML does not allow, which P6 can write (ADR-0019) -----------------------------------
+
+REPLACED = "character(s) XML does not allow, replaced or removed; a name may be garbled"
+NAME_A = b"<Name>A</Name>"  # the name of activity A, in baseline 500
+
+
+def _with(data: bytes, written: bytes, instead: bytes) -> bytes:
+    """``data`` with the first ``written`` of baseline 500, or of what every baseline shares, replaced:
+    the project's own activity A, before it, is read by no baseline."""
+    first = data.index(written, data.index(b"<BaselineProject>")) if written == NAME_A else data.index(written)
+    return data[:first] + instead + data[first + len(written) :]
+
+
+def _read_500(data):
+    """The activities and the replacement notes of baseline 500."""
+    raw = read_pmxml_baseline(data, "export.xml", "500")
+    return raw.tables["TASK"]["task_code"].tolist(), [note for note in raw.warnings if REPLACED in note]
+
+
+@pytest.mark.oracle("mpxj")
+@pytest.mark.parametrize(
+    ("written", "instead"),
+    [
+        (NAME_A, b"<Name>A</Name><Note>&lt;HTML&gt;&lt;/HTML&gt;&#0;</Note>"),
+        (NAME_A, b"<Name>A\x0b</Name>"),
+        (NAME_A, b"<Name>A\xe9</Name>"),  # no UTF-8 byte sequence
+        (NAME_A, b"<Name>A\xef\xbf\xbe</Name>"),  # U+FFFE
+        (b"<Name>Mon-Fri 8h</Name>", b"<Name>Mon\x01Fri 8h</Name>"),  # a calendar
+        (b"<Name>Crew</Name>", b"<Name>Cr\x0bew</Name>"),  # a resource, outside the baseline
+    ],
+)
+def test_a_character_p6_can_write_and_xml_forbids_is_replaced_and_counted(written, instead):
+    """MPXJ 16.10 PrimaveraPMFileReader: "P6 doesn't seem to filter out characters which are invalid
+    for XML or not encoded correctly"; it replaces them, and removes "&#0;" after "</HTML>"."""
+    data = _with(_export_of_two_projects(), written, instead)
+    assert _read_500(data) == (["A"], [f"1 {REPLACED}"])
+
+
+@pytest.mark.oracle("property")
+def test_every_replaced_character_is_counted_and_blanks_are_not():
+    data = _with(_export_of_two_projects(), NAME_A, b"<Name>\tA\x0b\x0c\r\n\xef\xbf\xbd</Name>")
+    assert _read_500(data) == (["A"], [f"2 {REPLACED}"])  # a U+FFFD the file holds is not one
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "instead",
+    [b"<Name>A&#11;</Name>", b"<Name>A&#0;</Name>", b"<Name>A</Nom>", b"<Name>A\x0b</Nom>"],
+)
+def test_a_baseline_that_stays_unreadable_is_not_said_to_have_changed(tmp_path, instead):
+    path = tmp_path / "export.xml"
+    path.write_bytes(_with(_export_of_two_projects(), NAME_A, instead))
+    for data in (path.read_bytes(), DiskFile(path)):
+        with pytest.raises(XerError, match="export.xml: not a readable P6 XML file"):
+            read_pmxml_baseline(data, "export.xml", "500")
+
+
+@pytest.mark.oracle("property")
+def test_a_utf_16_export_is_not_cleaned():
+    text = _with(_export_of_two_projects(), NAME_A, b"<Name>A\x0b</Name>").decode()
+    data = text.replace('encoding="UTF-8"', 'encoding="UTF-16"').encode("utf-16")
+    with pytest.raises(XerError, match="not a readable P6 XML file"):
+        read_pmxml_baseline(data, "export.xml", "500")
+
+
+@pytest.mark.oracle("property")
+def test_a_valid_export_is_parsed_once(monkeypatch):
+    data = _export_of_two_projects()
+    index = index_pmxml(data, "export.xml")
+    parsers, xml_parser = [], pmxml.ET.XMLParser
+    monkeypatch.setattr(pmxml.ET, "XMLParser", lambda: parsers.append(1) or xml_parser())
+    raw = read_pmxml_baseline(data, "export.xml", "500", index)
+    assert len(parsers) == 1 and not [note for note in raw.warnings if REPLACED in note]

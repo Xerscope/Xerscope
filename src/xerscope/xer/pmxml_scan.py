@@ -15,7 +15,7 @@ expects a child or the end of the parent, and it gives up there. What the search
 what it does not read: the elements it skips, the XML declaration, the attributes of the root element
 other than its namespace. A file damaged there is indexed all the same. Every element a table is read
 from is parsed in full, after the head of the file, when it is read (``pmxml._document_of``), and
-refused there.
+refused there, or cleaned of the characters XML does not allow.
 """
 
 from __future__ import annotations

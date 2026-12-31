@@ -70,6 +70,14 @@ the file, that baseline's span and the shared calendars and resources (`_documen
 functions take the bytes or a `DiskFile`, which reads only the slices asked from the disk; a file
 cut or gone since its index is a `XerError`.
 
+**Characters XML does not allow.** P6 can write them (MPXJ 16.10, `PrimaveraPMFileReader`). When the
+parser refuses a baseline of a UTF-8 file, `_document_of` replaces the control characters XML 1.0
+forbids, U+FFFE, U+FFFF and the bytes that do not decode by U+FFFD, removes the `&#0;` that follows
+`</HTML>`, and parses once more; the baseline carries a warning with the count. A valid file is parsed
+once, as written. Any other forbidden reference stays refused, as MPXJ refuses it, and so does a file
+in another encoding, which is left as written. "The file changed since it was listed" is said only when
+its length on the disk did. Source: MPXJ; no P6 export with such a character has been seen.
+
 **Which baseline each update is measured against.** `analysis/baseline_resolution.py:resolution`
 looks, in this order: in the update's own file (`IN_FILE`); in the export, under the id the update
 names (`IN_EXPORT`, exact); among the loaded updates, when the id names the project another file
@@ -113,7 +121,7 @@ Negative:
   ([docs/backlog.md](../backlog.md), "App").
 - The scan does not check what it skips (the elements between, the XML declaration, the root's
   other attributes); every element a table is read from is parsed in full when it is read, and
-  refused there.
+  refused there, or cleaned of the characters XML does not allow.
 
 ## Verification
 
@@ -126,7 +134,9 @@ Negative:
   `::test_a_baseline_read_with_its_index_reads_no_byte_of_another_baseline`,
   `::test_an_export_read_from_the_disk_gives_what_its_bytes_give`,
   `::test_an_export_cut_or_gone_from_the_disk_since_its_index_is_a_xer_error`,
-  `::test_a_name_found_only_in_the_xml_baseline_never_reaches_an_anonymized_download`.
+  `::test_a_name_found_only_in_the_xml_baseline_never_reaches_an_anonymized_download`,
+  `::test_a_character_p6_can_write_and_xml_forbids_is_replaced_and_counted`,
+  `::test_a_baseline_that_stays_unreadable_is_not_said_to_have_changed`.
 - `tests/test_pmxml_scan.py::test_a_file_written_as_p6_writes_one_is_indexed_by_the_search_as_by_the_full_pass`,
   `::test_the_search_gives_up_on_what_it_does_not_read_and_the_file_is_parsed_whole`,
   `::test_a_cdata_section_is_read_as_the_text_it_holds`,

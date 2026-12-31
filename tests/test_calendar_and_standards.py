@@ -7,7 +7,8 @@ from xerkit import CALENDAR_IDS, MON_FRI_8H, clndr_data, snap, todo, xer_text
 from xerkit import hours as duration
 
 from xerscope.analysis import builtin_standards, loads_standard, template_text
-from xerscope.xer import build_snapshot, parse_text
+from xerscope.analysis.schedule.cpm import schedule
+from xerscope.xer import XerError, build_snapshot, parse_text
 from xerscope.xer.calendar import LIMIT_MARK, WorkCalendar, parse_clndr_data
 
 # --- calendars ------------------------------------------------------------------------------
@@ -321,3 +322,94 @@ def test_a_night_shift_split_at_midnight_as_p6_writes_it_runs_through_midnight()
     assert cal.axis().add(sunday_22, 8 * 60) == monday_06  # an 8 h task ends at 06:00
     assert cal.work_hours(monday_06, pd.Timestamp("2026-03-02 22:00")) == 0  # the day off-shift
     assert cal.notes == ()
+
+
+NO_WEEK_NOTE = "no work periods in clndr_data; workweek inferred from the hour counts"
+EMPTY_WEEK_NOTE = "no working weekday in clndr_data; workweek inferred from the hour counts"
+
+
+def _from_row(**row):
+    return WorkCalendar.from_row(pd.Series({"clndr_id": "K", "day_hr_cnt": "8", "week_hr_cnt": "40", **row}))
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("row", "note"),
+    [
+        ({}, NO_WEEK_NOTE),
+        ({"clndr_data": ""}, NO_WEEK_NOTE),
+        ({"clndr_data": float("nan")}, NO_WEEK_NOTE),
+        ({"clndr_data": "hello"}, NO_WEEK_NOTE),
+        ({"clndr_data": "(0||CalendarData()())"}, NO_WEEK_NOTE),
+        ({"clndr_data": "(0||CalendarData()((0||DaysOfWeek()())))"}, EMPTY_WEEK_NOTE),
+    ],
+)
+def test_an_inferred_work_week_is_said(row, note):
+    cal = _from_row(**row)
+    assert cal.notes == (note,) and not cal.from_data
+    assert [len(day) for day in cal.week] == [1, 1, 1, 1, 1, 0, 0]  # 40 h a week / 8 h a day = 5 days
+
+
+@pytest.mark.oracle("property")
+def test_an_inferred_work_week_is_a_calendar_warning_naming_the_calendar():
+    calendar = {"clndr_id": "5", "clndr_name": "No week", "day_hr_cnt": "8", "week_hr_cnt": "40", "clndr_data": ""}
+    snapshot = snap([todo("A")], calendars=[calendar])
+    said = [warning for warning in snapshot.load_warnings if NO_WEEK_NOTE in warning.message]
+    assert [(warning.category, warning.message) for warning in said] == [
+        ("calendars", f"calendar 5 (No week): {NO_WEEK_NOTE}")
+    ]
+
+
+def _blob(*nodes: str) -> str:
+    return f"(0||CalendarData()({''.join(nodes)}))"
+
+
+EMPTY_WEEK = "(0||DaysOfWeek()())"
+GOOD_FRIDAY = "(0||Exceptions()((0||0(d|46115)())))"  # 46115 = Friday 2026-04-03, no periods
+# 46117 = Sunday 2026-04-05, worked 08:00-12:00
+WORKED_SUNDAY = "(0||Exceptions()((0||0(d|46117)((0||0(s|08:00|f|12:00)())))))"
+
+
+@pytest.mark.oracle("mpxj")
+def test_the_exceptions_of_a_blob_without_a_work_week_are_kept():
+    """MPXJ 16.12 TableContextReader.processCalendar reads the exceptions whether or not a week was
+    read; the week is inferred: 40 h a week / 8 h a day."""
+    cal = _from_row(clndr_data=_blob(GOOD_FRIDAY))
+    days = [cal.periods(date(2026, 4, day)) for day in (2, 3, 6)]  # Thursday, Friday, Monday
+    assert days == [((480, 960),), (), ((480, 960),)]
+    assert cal.notes == (EMPTY_WEEK_NOTE,) and not cal.from_data
+
+
+@pytest.mark.oracle("mpxj")
+def test_a_holiday_of_a_blob_without_a_work_week_is_not_worked_by_the_recalculation():
+    """16 h from Thursday 2026-04-02 08:00, days of 08:00-16:00: Thursday 8 h, Friday off, Monday 8 h."""
+    calendar = {"clndr_id": "5", "day_hr_cnt": "8", "week_hr_cnt": "40", "clndr_data": _blob(GOOD_FRIDAY)}
+    task = todo("A", clndr_id="5", **duration(16))
+    snapshot = snap([task], calendars=[calendar], data_date="2026-04-02 08:00")
+    assert schedule(snapshot).frame.loc["A", "ef"] == pd.Timestamp("2026-04-06 16:00")
+
+
+@pytest.mark.oracle("mpxj")
+def test_a_worked_day_of_a_blob_without_a_work_week_is_kept():
+    assert _from_row(clndr_data=_blob(WORKED_SUNDAY)).periods(date(2026, 4, 5)) == ((480, 720),)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("exceptions", [GOOD_FRIDAY, WORKED_SUNDAY])
+def test_an_empty_work_week_and_an_absent_one_give_the_same_calendar(exceptions):
+    empty = _from_row(clndr_data=_blob(EMPTY_WEEK, exceptions))
+    absent = _from_row(clndr_data=_blob(exceptions))
+    assert (absent.week, absent.exceptions, absent.notes) == (empty.week, empty.exceptions, empty.notes)
+
+
+@pytest.mark.oracle("property")
+def test_a_blob_holds_nothing_without_a_week_or_exceptions():
+    assert parse_clndr_data(_blob()) is None
+    assert parse_clndr_data(_blob(EMPTY_WEEK)) == (((),) * 7, {})
+    assert parse_clndr_data(_blob(GOOD_FRIDAY)) == (((),) * 7, {date(2026, 4, 3): ()})
+
+
+@pytest.mark.oracle("property")
+def test_a_malformed_blob_of_exceptions_alone_is_refused_as_beside_a_week():
+    with pytest.raises(XerError, match="CALENDAR K .*malformed exception date"):
+        _from_row(clndr_data=_blob("(0||Exceptions()((0||0(d|abc)())))"))

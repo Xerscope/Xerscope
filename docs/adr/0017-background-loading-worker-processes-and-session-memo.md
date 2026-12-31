@@ -143,6 +143,9 @@ Negative:
   ([docs/backlog.md](../backlog.md), "App": memory per loaded file).
 - Every memo call site must declare what it does not read; a forgotten input is a stale result.
 - Two load paths (background and `XERSCOPE_SYNC_LOAD`) must give the same results and errors.
+- The page and the score thread hold the same Snapshot, so the same calendars. A `TimeAxis` grows
+  by putting a whole new window in place (`xer/calendar.py`, `_Window`), with no lock on the path
+  the recalculation takes: two threads may do the same growth twice, never read half of one.
 
 ## Verification
 

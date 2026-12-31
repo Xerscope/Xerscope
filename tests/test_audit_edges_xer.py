@@ -8,6 +8,7 @@ today. The others pass and document behaviour that held up. Nothing here judges 
 from __future__ import annotations
 
 import gc
+import sys
 import tracemalloc
 from datetime import date
 
@@ -527,7 +528,7 @@ def test_unusable_lag_reads_as_zero_and_an_unknown_link_type_is_kept_and_named()
         "test.xer: TASKPRED.pred_type 'PR_XX' is not a P6 code: "
         "kept with its code, ignored by the recalculation (1 row)"
     ]
-    # the infinite lag reads as blank before the bound is tested, so A->B is not in the list
+    # the infinite lag reads as blank before the bound is tested: A->B is warned of as unreadable, not here
     assert (
         "test.xer: 3 relationship lag(s) not finite or above 1e+06 h ['A->C', 'A->D', 'C->D']; read as 0" in s.warnings
     )
@@ -903,3 +904,58 @@ def test_hours_to_days_by_zero_differs_between_scalar_and_series():
         hours_to_days(80, 0)
     assert hours_to_days(pd.Series([80.0]), pd.Series([0.0])).tolist() == [np.inf]
     assert np.isnan(hours_to_days(float("nan"), 8))
+
+
+# --- a calendar's axis is shared by the page and the score thread (ADR-0017) --------------------
+
+WEEK_OF_2_MARCH = (T("2026-03-02 08:00"), T("2026-03-06 17:00"))  # 5 days x 8 h = 40 h
+
+
+def _at_each_line_of(grow, look) -> list:
+    """What ``look`` returns at every line of xer/calendar.py that ``grow`` runs, as another thread
+    could see it there. Python does not trace what the trace function itself calls."""
+    seen = []
+
+    def trace(frame, event, argument):
+        if frame.f_code.co_filename != calendar_module.__file__:
+            return None
+        if event == "line":
+            seen.append(look())
+        return trace
+
+    previous = sys.gettrace()
+    sys.settrace(trace)
+    try:
+        grow()
+    finally:
+        sys.settrace(previous)
+    return seen
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("look", "expected"),
+    [
+        (lambda c: c.work_hours(*WEEK_OF_2_MARCH), 40.0),
+        (lambda c: c.axis().work_many(list(WEEK_OF_2_MARCH)).tolist()[1] - c.axis().work(WEEK_OF_2_MARCH[0]), 2400),
+        (lambda c: c.axis().at(c.axis().work(WEEK_OF_2_MARCH[1]), finish=True), WEEK_OF_2_MARCH[1]),
+        (lambda c: c.axis().is_working(T("2026-03-02 09:00")), True),
+    ],
+    ids=["work_hours", "work_many", "at", "is_working"],
+)
+@pytest.mark.parametrize("grown_to", ["2015-03-02 08:00", "2040-03-05 08:00"])
+def test_a_growing_axis_is_read_as_one_window(look, expected, grown_to):
+    cal = calendar(MON_FRI_8H)
+    axis = cal.axis()
+    seen = _at_each_line_of(lambda: axis.work(T(grown_to)), lambda: look(cal))
+    assert seen and all(value == expected for value in seen)
+
+
+@pytest.mark.oracle("property")
+def test_a_growth_started_inside_another_loses_no_value():
+    cal = calendar(MON_FRI_8H)
+    axis = cal.axis()
+    later = (T("2040-03-05 08:00"), T("2040-03-09 17:00"))
+    earlier = (T("2015-03-02 08:00"), T("2015-03-06 17:00"))
+    _at_each_line_of(lambda: axis.work(earlier[0]), lambda: cal.work_hours(*later))
+    assert [cal.work_hours(*week) for week in (WEEK_OF_2_MARCH, earlier, later)] == [40.0, 40.0, 40.0]

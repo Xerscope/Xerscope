@@ -268,7 +268,7 @@ unités apparaissent dans les sorties :
 
 - Les heures. Les contrôles de P6 Check Schedule comparent des heures.
 - Les jours ouvrés (`wd`) : les heures divisées par le nombre d'heures par jour d'un calendrier
-  (`CALENDAR.day_hr_cnt` ; 8 heures quand ce champ est vide, égal à 0 ou inférieur à une minute).
+  (`CALENDAR.day_hr_cnt` ; 8 heures quand ce champ est vide, égal à 0, inférieur à une minute, ou illisible, ce qu'un avertissement de chargement signale).
   Pour une activité, c'est le calendrier de l'activité. Pour un total de projet, comme le
   déplacement de la fin prévisionnelle, c'est le calendrier du projet.
 - Les jours calendaires (`cal. d`). Un seul chiffre les utilise : **Time gap** (Écart en temps) sur

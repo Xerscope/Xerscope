@@ -18,7 +18,7 @@ Working periods are kept per day, so working hours between two timestamps are ex
 from __future__ import annotations
 
 from bisect import bisect_left
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 import numpy as np
@@ -195,11 +195,12 @@ def parse_clndr_data(
     text: str, notes: list[str] | None = None
 ) -> tuple[tuple[Intervals, ...], dict[date, Intervals]] | None:
     """Return (working periods Monday..Sunday, {date: periods} exceptions), or None when the
-    blob holds no week. P6 never writes a malformed blob: one raises ValueError naming the fault
-    (a malformed node, a period time that is not ``HH:MM``, a tree nested past ``MAX_TREE_DEPTH``,
-    an exception dated outside ``EXCEPTION_FIRST_DATE`` .. ``EXCEPTION_LAST_DATE``).
+    blob holds neither a week nor exceptions; exceptions alone come with seven empty days.
+    P6 never writes a malformed blob: one raises ValueError naming the fault (a malformed node,
+    a period time that is not ``HH:MM``, a tree nested past ``MAX_TREE_DEPTH``, an exception
+    dated outside ``EXCEPTION_FIRST_DATE`` .. ``EXCEPTION_LAST_DATE``).
     A period read with a limit (see ``_interval``) adds one line to ``notes`` when given."""
-    if not isinstance(text, str) or "DaysOfWeek" not in text:
+    if not isinstance(text, str) or ("DaysOfWeek" not in text and "Exceptions" not in text):
         return None
     try:
         return _read_blob(text, notes)
@@ -210,14 +211,11 @@ def parse_clndr_data(
 def _read_blob(text: str, notes: list[str] | None) -> tuple[tuple[Intervals, ...], dict[date, Intervals]] | None:
     roots = _parse_tree(text)
     dow = next((r.find("DaysOfWeek") for r in roots if r.find("DaysOfWeek")), None)
-    if dow is None:
-        return None
-    week: list[Intervals] = [()] * 7
-    for d in dow.children:
-        if d.name.isdigit() and 1 <= int(d.name) <= 7:
-            week[(int(d.name) + 5) % 7] = _day(d, notes)  # P6 1=Sunday -> Python weekday 6
-    exceptions: dict[date, Intervals] = {}
     exc = next((r.find("Exceptions") for r in roots if r.find("Exceptions")), None)
+    if dow is None and exc is None:
+        return None
+    week = _read_week(dow.children if dow is not None else [], notes)
+    exceptions: dict[date, Intervals] = {}
     first, last = (EXCEPTION_FIRST_DATE - EXCEL_EPOCH).days, (EXCEPTION_LAST_DATE - EXCEL_EPOCH).days
     for e in exc.children if exc is not None else []:
         serial = _attrs(e.attrs).get("d", "")
@@ -228,7 +226,16 @@ def _read_blob(text: str, notes: list[str] | None) -> tuple[tuple[Intervals, ...
                 f"exception date out of range {serial!r} (outside {EXCEPTION_FIRST_DATE}..{EXCEPTION_LAST_DATE})"
             )
         exceptions[EXCEL_EPOCH + timedelta(days=int(serial))] = _day(e, notes)
-    return tuple(week), exceptions
+    return week, exceptions
+
+
+def _read_week(day_nodes: list[_Node], notes: list[str] | None) -> tuple[Intervals, ...]:
+    """The working periods Monday..Sunday of the nodes of DaysOfWeek; a day without a node has none."""
+    week: list[Intervals] = [()] * 7
+    for d in day_nodes:
+        if d.name.isdigit() and 1 <= int(d.name) <= 7:
+            week[(int(d.name) + 5) % 7] = _day(d, notes)  # P6 1=Sunday -> Python weekday 6
+    return tuple(week)
 
 
 def _default_day(hpd: float) -> Intervals:
@@ -270,8 +277,8 @@ class WorkCalendar:
         # No usable blob, or one without a working weekday: infer the number of working days
         # from the week's hour count. The blob's exceptions still hold (MPXJ, ProjectCalendarHelper
         # .ensureWorkingTime, also fills in a default week and keeps them).
-        if parsed is not None:
-            notes.append("no working weekday in clndr_data; workweek inferred from the hour counts")
+        missing = "no work periods" if parsed is None else "no working weekday"
+        notes.append(f"{missing} in clndr_data; workweek inferred from the hour counts")
         whc = pd.to_numeric(row.get("week_hr_cnt"), errors="coerce")
         n = int(round(whc / hpd)) if pd.notna(whc) and whc > 0 else DEFAULT_WORKING_DAYS
         n = min(max(n, 1), 7)
@@ -307,7 +314,8 @@ class WorkCalendar:
         The window starts around the first exception date, else around a fixed origin, and
         grows to whatever dates are asked of it: results never depend on the day the axis
         was built (``work_hours`` returns differences). The frozen dataclass keeps the cache
-        in a declared field, set once through ``object.__setattr__``.
+        in a declared field, set through ``object.__setattr__``; two threads may each build
+        the first axis, both are right and the last one stays.
         """
         time_axis = self._axis
         if time_axis is None:
@@ -377,6 +385,43 @@ def _exception_blocks(dated: dict[int, Intervals]) -> list[_Block]:
     ]
 
 
+@dataclass(frozen=True, slots=True)
+class _Window:
+    """One build of a TimeAxis over [first, last]; it never changes, so a thread that holds it reads
+    one set of values while another puts a wider one in place."""
+
+    first: date
+    last: date
+    t0_ns: int  # midnight of ``first``
+    span_min: int
+    starts: np.ndarray  # minute offsets from ``t0_ns``
+    ends: np.ndarray
+    cum: np.ndarray  # work before period i
+    # the same three columns as Python lists, for one timestamp: a numpy call per value costs more
+    # than the search itself, and ``work`` is called a few hundred thousand times per schedule
+    starts_list: list[int]
+    ends_list: list[int]
+    cum_list: list[int]
+    base: int = 0  # ``raw`` of the axis anchor
+
+    def raw(self, minutes: np.ndarray) -> np.ndarray:
+        """Working minutes from the window's first day to minute offsets ``minutes``."""
+        i = np.searchsorted(self.ends, minutes, side="left")  # first period ending at/after each
+        ic = np.minimum(i, len(self.starts) - 1)
+        worked = np.where(minutes <= self.starts[ic], self.cum[ic], self.cum[ic] + (minutes - self.starts[ic]))
+        return np.where(i >= len(self.starts), self.cum[-1], worked)
+
+    def raw_one(self, minute: int) -> int:
+        """``raw`` for one minute offset, on the lists: the same search (searchsorted on the left is
+        bisect_left), the same three cases."""
+        i = bisect_left(self.ends_list, minute)  # first period ending at/after it
+        if i >= len(self.starts_list):
+            return self.cum_list[-1]
+        if minute <= self.starts_list[i]:
+            return self.cum_list[i]
+        return self.cum_list[i] + (minute - self.starts_list[i])
+
+
 class TimeAxis:
     """One calendar's working periods on an absolute minute axis, for exact date arithmetic.
 
@@ -396,6 +441,9 @@ class TimeAxis:
 
     ``held`` is shared by the axes of one recalculation: together, or alone without it, they hold
     ``MAX_AXIS_PERIODS`` periods at most, and a ``ValueError`` says so before they are laid out.
+
+    The page and the score thread share an axis (ADR-0017): a growth puts a new ``_Window``
+    in place in one assignment, and each call reads one window for its whole answer.
     """
 
     def __init__(self, cal: WorkCalendar, first: date, last: date, held: dict[TimeAxis, int] | None = None):
@@ -406,7 +454,15 @@ class TimeAxis:
         # the most working minutes any day of this calendar holds: bounds how far ``at`` may reach
         days = [*cal.week, *cal.exceptions.values()]
         self.max_day_minutes = max(1, *(sum(b - a for a, b in periods if b > a) for periods in days))
-        self._build(first, last)
+        self._window = self._built(first, last)
+
+    @property
+    def first(self) -> date:
+        return self._window.first
+
+    @property
+    def last(self) -> date:
+        return self._window.last
 
     def _periods(self, first: date, last: date) -> tuple[np.ndarray, np.ndarray]:
         """Working periods of [first, last] as minute offsets from ``first``, in day order then
@@ -458,7 +514,8 @@ class TimeAxis:
                 f"to {total:,} working periods, more than {MAX_AXIS_PERIODS:,}"
             )
 
-    def _build(self, first: date, last: date) -> None:
+    def _built(self, first: date, last: date) -> _Window:
+        """The window over [first, last], wider ahead when it holds no working time."""
         self._check_range(first, last)
         self._claim(first, last)
         starts, ends = self._periods(first, last)
@@ -468,68 +525,55 @@ class TimeAxis:
             last += timedelta(days=400)
             self._claim(first, last)
             starts, ends = self._periods(first, last)
-        self.first, self.last = first, last
-        self.t0 = pd.Timestamp(first)
-        self.t0_ns = self.t0.value
-        self.span_min = ((last - first).days + 1) * 1440
-        self.starts = starts
-        self.ends = ends
-        lengths = self.ends - self.starts
-        self.cum = np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64)  # work before period i
-        # the same three columns as Python lists, for ``work`` on one timestamp: a numpy call per value costs
-        # more than the search itself, and ``work`` is called a few hundred thousand times per schedule
-        self.starts_list, self.ends_list, self.cum_list = starts.tolist(), ends.tolist(), self.cum.tolist()
-        self.base = int(self._raw(np.array([(self.anchor_ns - self.t0_ns) // 60_000_000_000]))[0])
+        t0_ns = pd.Timestamp(first).value
+        cum = np.concatenate([[0], np.cumsum(ends - starts)]).astype(np.int64)
+        span_min = ((last - first).days + 1) * 1440
+        lists = (starts.tolist(), ends.tolist(), cum.tolist())
+        window = _Window(first, last, t0_ns, span_min, starts, ends, cum, *lists)
+        return replace(window, base=window.raw_one((self.anchor_ns - t0_ns) // 60_000_000_000))
 
-    def _raw(self, m: np.ndarray) -> np.ndarray:
-        """Working minutes from this build's first day to minute offsets ``m``."""
-        i = np.searchsorted(self.ends, m, side="left")  # first period ending at/after m
-        ic = np.minimum(i, len(self.starts) - 1)
-        w = np.where(m <= self.starts[ic], self.cum[ic], self.cum[ic] + (m - self.starts[ic]))
-        return np.where(i >= len(self.starts), self.cum[-1], w)
-
-    def _raw_one(self, m: int) -> int:
-        """``_raw`` for one minute offset, on the lists: the same search (searchsorted on the left is
-        bisect_left), the same three cases."""
-        i = bisect_left(self.ends_list, m)  # first period ending at/after m
-        if i >= len(self.starts_list):
-            return self.cum_list[-1]
-        if m <= self.starts_list[i]:
-            return self.cum_list[i]
-        return self.cum_list[i] + (m - self.starts_list[i])
-
-    def _grow(self, earlier: bool) -> None:
-        """Double the window towards the past or the future, up to the dates the axis can hold."""
-        span = timedelta(days=max(400, (self.last - self.first).days))
-        first = max(AXIS_FIRST_DATE, self.first - span) if earlier else self.first
-        last = self.last if earlier else min(AXIS_LAST_DATE, self.last + span)
-        if (first, last) == (self.first, self.last):
+    def _grown(self, window: _Window, earlier: bool) -> _Window:
+        """``window`` doubled towards the past or the future, up to the dates the axis can hold, and
+        put in place."""
+        span = timedelta(days=max(400, (window.last - window.first).days))
+        first = max(AXIS_FIRST_DATE, window.first - span) if earlier else window.first
+        last = window.last if earlier else min(AXIS_LAST_DATE, window.last + span)
+        if (first, last) == (window.first, window.last):
             raise ValueError(f"date out of range: calendar {self.cal.name!r} ends at {first}..{last}")
-        self._build(first, last)
+        wider = self._built(first, last)
+        self._window = wider
+        return wider
 
-    def _ensure(self, ts: pd.Timestamp, margin_days: int = 400) -> None:
+    def _holding(self, window: _Window, ts: pd.Timestamp, margin_days: int = 400) -> _Window:
+        """``window`` if it holds the day of ``ts``, else a wider one, put in place."""
         d = ts.date()
-        if d < self.first or d > self.last:
-            margin = timedelta(days=margin_days)
-            first = min(self.first, max(AXIS_FIRST_DATE, d - margin))
-            last = max(self.last, min(AXIS_LAST_DATE, d + margin))
-            self._build(first, last)  # raises "date out of range" when ``d`` itself is outside
+        if window.first <= d <= window.last:
+            return window
+        margin = timedelta(days=margin_days)
+        first = min(window.first, max(AXIS_FIRST_DATE, d - margin))
+        last = max(window.last, min(AXIS_LAST_DATE, d + margin))
+        wider = self._built(first, last)  # raises "date out of range" when ``d`` itself is outside
+        self._window = wider
+        return wider
 
-    def minute(self, ts) -> int:
+    def _offset(self, ts) -> tuple[_Window, int]:
+        """A window holding ``ts``, and the minutes from its first day to ``ts``."""
         ts = ts if isinstance(ts, pd.Timestamp) else pd.Timestamp(ts)
         try:
             ns = ts.value
         except OverflowError as exc:  # a Timestamp with a coarser unit, outside the nanosecond range
             raise ValueError(f"date out of range: {ts} is outside {AXIS_FIRST_DATE}..{AXIS_LAST_DATE}") from exc
-        m = (ns - self.t0_ns) // 60_000_000_000
-        if m < 0 or m >= self.span_min:
-            self._ensure(ts)
-            m = (ts.value - self.t0_ns) // 60_000_000_000
-        return int(m)
+        window = self._window
+        m = (ns - window.t0_ns) // 60_000_000_000
+        if m < 0 or m >= window.span_min:
+            window = self._holding(window, ts)
+            m = (ts.value - window.t0_ns) // 60_000_000_000
+        return window, int(m)
 
     def work(self, ts) -> int:
         """Working minutes from the anchor (the first origin) to ``ts``."""
-        return self._raw_one(self.minute(ts)) - self.base
+        window, m = self._offset(ts)
+        return window.raw_one(m) - window.base
 
     def work_many(self, stamps) -> np.ndarray:
         """``work`` for an array of timestamps at once (NaT -> 0, check for NaT yourself)."""
@@ -537,40 +581,41 @@ class TimeAxis:
         ok = ~ts.isna()
         if not ok.any():
             return np.zeros(len(ts), dtype=np.int64)
-        self._ensure(ts[ok].min())
-        self._ensure(ts[ok].max())
-        m = (ts.asi8 - self.t0_ns) // 60_000_000_000
-        return np.where(ok, self._raw(m) - self.base, 0).astype(np.int64)
+        window = self._holding(self._window, ts[ok].min())
+        window = self._holding(window, ts[ok].max())  # holds both: a window only widens
+        m = (ts.asi8 - window.t0_ns) // 60_000_000_000
+        return np.where(ok, window.raw(m) - window.base, 0).astype(np.int64)
 
     def at(self, w: float, finish: bool) -> pd.Timestamp:
         """Timestamp after ``w`` working minutes; on a boundary, a period end if ``finish``."""
         w = int(round(w))
+        window = self._window
         # No day holds more than ``max_day_minutes`` of work: a value that needs more calendar days
         # than the Timestamp range has left fails here, before the axis grows towards it.
-        r = w + self.base
+        r = w + window.base
         days_needed = abs(r) // self.max_day_minutes - 1
-        room = (AXIS_LAST_DATE - self.first).days if r >= 0 else (self.first - AXIS_FIRST_DATE).days
+        room = (AXIS_LAST_DATE - window.first).days if r >= 0 else (window.first - AXIS_FIRST_DATE).days
         if days_needed > room:
             raise ValueError(f"date out of range: {w} working minutes on calendar {self.cal.name!r}")
-        while w + self.base < 0 or (finish and w + self.base == 0):
-            self._grow(earlier=True)
-        while w + self.base > self.cum[-1] or (not finish and w + self.base == self.cum[-1]):
-            self._grow(earlier=False)
-        r = w + self.base
+        while w + window.base < 0 or (finish and w + window.base == 0):
+            window = self._grown(window, earlier=True)
+        while w + window.base > window.cum[-1] or (not finish and w + window.base == window.cum[-1]):
+            window = self._grown(window, earlier=False)
+        r = w + window.base
         if finish:
-            i = int(np.searchsorted(self.cum[1:], r, side="left"))  # first period whose end >= r
-            m = self.ends[i] - (self.cum[i + 1] - r)
+            i = int(np.searchsorted(window.cum[1:], r, side="left"))  # first period whose end >= r
+            m = window.ends[i] - (window.cum[i + 1] - r)
         else:
-            i = int(np.searchsorted(self.cum[1:], r, side="right"))  # first period whose end > r
-            m = self.starts[i] + (r - self.cum[i])
-        return pd.Timestamp(self.t0_ns + int(m) * 60_000_000_000)
+            i = int(np.searchsorted(window.cum[1:], r, side="right"))  # first period whose end > r
+            m = window.starts[i] + (r - window.cum[i])
+        return pd.Timestamp(window.t0_ns + int(m) * 60_000_000_000)
 
     # convenience ------------------------------------------------------------------------
     def is_working(self, ts) -> bool:
         """``ts`` lies inside a working period or on one of its bounds."""
-        m = self.minute(ts)
-        i = int(np.searchsorted(self.ends, m, side="left"))
-        return i < len(self.starts) and self.starts[i] <= m
+        window, m = self._offset(ts)
+        i = int(np.searchsorted(window.ends, m, side="left"))
+        return i < len(window.starts) and window.starts[i] <= m
 
     def keep_or_next(self, ts) -> pd.Timestamp:
         """``ts`` if working (bounds included), else the next period's start."""

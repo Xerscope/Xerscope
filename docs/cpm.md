@@ -144,7 +144,8 @@ the stored dates as the answer.
 A calendar is turned into a sorted array of working periods in absolute minutes, with the
 cumulative working minutes at each period start. The axes of one recalculation hold 6,000,000
 periods at most together (`MAX_AXIS_PERIODS`): a file of calendars of hundreds of periods a day over
-decades would fill the memory, and is refused. Two functions do all the arithmetic:
+decades would fill the memory, and is refused. The axis can be read by several threads: a growth
+puts a new window in place at once, and each call reads one window. Two functions do all the arithmetic:
 
 - `work(ts)`: working minutes from the axis anchor to `ts`. Non-working time maps to the
   next period's start, so the function is monotone and continuous.
@@ -169,12 +170,15 @@ Calendars come from `CALENDAR.clndr_data`: the work week (P6 numbers days 1 = Su
 7 = Saturday) and the exceptions (Excel serial dates; an empty exception is a holiday, one
 with periods is a working day with its own hours). If the blob is missing or has no
 working weekday, the work week is inferred from `day_hr_cnt` and `week_hr_cnt` (days from
-08:00; the blob's exceptions are kept).
+08:00; the blob's exceptions are kept), and a warning says so, by calendar.
 
 ## Options read from the file (P6 Professional 24, Schedule Options › General)
 
 `Options.from_snapshot` reads them from `SCHEDOPTIONS` and `PROJECT`; a file without a
-SCHEDOPTIONS row for the project is scheduled with P6's defaults, with a warning.
+SCHEDOPTIONS row for the project is scheduled with P6's defaults, with a warning. A code in
+another case reads as P6's, an unknown one falls back to the reading the warning names; both are said.
+One unknown code is not: any `sched_outer_depend_type` but `SD_Both` ignores the external relationships, without
+a warning.
 
 | Option | XER | Default when blank (Oracle) |
 |---|---|---|

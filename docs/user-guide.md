@@ -228,7 +228,7 @@ appear in the outputs:
 
 - Hours. The P6 Check Schedule checks compare hours.
 - Working days (`wd`): the hours divided by the hours per day of a calendar
-  (`CALENDAR.day_hr_cnt`; 8 hours when that field is blank, 0 or under a minute). For an
+  (`CALENDAR.day_hr_cnt`; 8 hours when that field is blank, 0, under a minute, or unreadable, which a load warning says). For an
   activity it is the activity's own calendar; for a project total, such as the shift of the
   forecast finish, it is the project calendar.
 - Calendar days (`cal. d`). One figure uses them: **Time gap** on the **Earned value** page.

@@ -72,6 +72,11 @@ def blank_timezones(
     return frame
 
 
+def _filled_but_not_typed(written: pd.Series, typed: pd.Series) -> pd.Series:
+    """True for the cells the file fills (not blank, not spaces) that typing read as blank."""
+    return written.notna() & (written.astype(str).str.strip() != "") & typed.isna()
+
+
 def unreadable_cells(
     written: pd.Series,
     typed: pd.Series,
@@ -80,25 +85,44 @@ def unreadable_cells(
     source: str,
     warnings: list[LoadWarning],
     category: str = VALUES,
+    used_instead: str = "blank",
 ) -> None:
     """Warn of the cells of ``where`` ("TABLE.column") the file fills but typing read as blank.
 
     ``written``: the column as the file holds it; ``typed``: the same once typed (a number or a date).
     A text that is no number or date, an infinite number, or a date outside the range the model reads
-    (``model.EARLIEST_DATE`` to ``LATEST_DATE``) is read as blank, as a cell left empty: the warning says
-    which tasks, by ``codes``, so that the value is not mistaken for an absent one. ``category``: DATES for
-    a date column.
+    (``model.EARLIEST_DATE`` to ``LATEST_DATE``) does not type: the warning says which rows, by
+    ``codes``, and ``used_instead``, the value the reader takes, so that it is not mistaken for an
+    absent one. ``category``: DATES for a date column.
     """
-    filled = written.notna() & (written.astype(str).str.strip() != "")
-    lost = filled & typed.isna()
+    lost = _filled_but_not_typed(written, typed)
     if lost.any():
         warnings.append(
             LoadWarning(
                 category,
-                f"{where}: {int(lost.sum())} value(s) unreadable or out of range, read as blank {_listed(codes[lost])}",
+                f"{where}: {int(lost.sum())} value(s) unreadable or out of range, "
+                f"read as {used_instead} {_listed(codes[lost])}",
                 source,
             )
         )
+
+
+def unreadable_project_value(
+    project_row: pd.Series,
+    column: str,
+    typed: object,
+    instead: str,
+    source: str,
+    warnings: list[LoadWarning],
+    category: str = VALUES,
+) -> None:
+    """Warn when PROJECT.``column`` is filled but ``typed``, its value once read, is None or NaN;
+    ``instead`` says what applies without it."""
+    written = project_row[column]
+    if not _filled_but_not_typed(pd.Series([written]), pd.Series([typed])).iloc[0]:
+        return
+    message = f"PROJECT.{column} {str(written).strip()!r} unreadable or out of range: {instead}"
+    warnings.append(LoadWarning(category, message, source))
 
 
 def unreadable_status_date(project_row: pd.Series, taken_from: str, source: str, warnings: list[LoadWarning]) -> None:

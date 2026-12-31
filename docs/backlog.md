@@ -56,6 +56,8 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.9 %
 identical (79 differ).
 
+- [ ] **Inferred day of 17 to 23 h**: a calendar without a work week gets one period from 08:00 of `day_hr_cnt`
+      hours, cut at midnight, so 17 to 23 h/day give 16 h. No source says how P6 lays such a day out.
 - [ ] **Resource-dependent work**: 99.8 % of its 12,858 values (`cpm.py rsrc_early`,
       `place_late`, `analysis/schedule/resource_placement.py`). What differs lies mostly in H30 and H29,
       early dates and total float (H24-01 A1170, started, Retained Logic, FT_Min; H26-09 A1200).

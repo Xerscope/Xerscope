@@ -22,7 +22,9 @@ the file is then read from the disk piece by piece.
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET  # nosec B405 - parses an export the user chose, no entity expansion in 3.x defaults
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
@@ -372,22 +374,84 @@ def _index_by_parsing(data: bytes | DiskFile, source: str) -> PmxmlIndex:
     )
 
 
-def _document_of(data: bytes | DiskFile, source: str, index: PmxmlIndex, baseline_span: tuple[int, int]) -> ET.Element:
+# A UTF-8 export holds nowhere in XML 1.0 (production Char): control characters but tab, LF and CR,
+# U+FFFE and U+FFFF. P6 can write them (MPXJ 16.10, PrimaveraPMFileReader.configureInputSource).
+FORBIDDEN_CHARACTER = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+NUL_AFTER_HTML = "&lt;/HTML&gt;&#0;"  # the one forbidden reference MPXJ removes; it refuses the others
+REPLACEMENT = "\ufffd"
+
+
+def _parsed(pieces: Iterable[bytes]) -> ET.Element:
+    """The root element of ``pieces`` fed one after the other to one parser; ET.ParseError if damaged."""
+    parser = ET.XMLParser()  # nosec B314 - a file the user chose; Python's parser expands no external entity
+    for piece in pieces:
+        parser.feed(piece)
+    return parser.close()
+
+
+def _is_utf_8(head: bytes) -> bool:
+    """Whether the XML declaration of ``head`` names UTF-8, or no encoding in a file that is not UTF-16."""
+    declared = re.match(rb"(?:\xef\xbb\xbf)?<\?xml[^>]*?encoding=[\"']([A-Za-z0-9._-]+)", head)
+    if declared:
+        return declared.group(1).lower() == b"utf-8"
+    return b"\x00" not in head
+
+
+def _cleaned(piece: bytes) -> tuple[bytes, int]:
+    """A UTF-8 ``piece`` without what XML does not allow, and how many characters were replaced or
+    removed: forbidden characters and bytes that do not decode become U+FFFD."""
+    text = piece.decode("utf-8", errors="replace")
+    undecodable = text.count(REPLACEMENT) - piece.count(REPLACEMENT.encode())
+    text, forbidden = FORBIDDEN_CHARACTER.subn(REPLACEMENT, text)
+    removed = text.count(NUL_AFTER_HTML)
+    text = text.replace(NUL_AFTER_HTML, NUL_AFTER_HTML.removesuffix("&#0;"))
+    return text.encode(), undecodable + forbidden + removed
+
+
+def _has_changed(data: bytes | DiskFile) -> bool:
+    """Whether the file of the disk no longer has the length it had when it was opened."""
+    return isinstance(data, DiskFile) and data.path.stat().st_size != data.size
+
+
+def _document_of(
+    data: bytes | DiskFile, source: str, index: PmxmlIndex, baseline_span: tuple[int, int]
+) -> tuple[ET.Element, int]:
     """The root element of the file holding one baseline, the calendars and the resources, in the
-    order of the file: what the tables of that baseline are read from."""
+    order of the file (what the tables of that baseline are read from), and the number of characters
+    XML does not allow that were replaced or removed to read it."""
     first_byte, end_byte = baseline_span
     outside = [span for span in index.shared_spans if not first_byte <= span[0] < end_byte]
-    parser = ET.XMLParser()  # nosec B314 - a file the user chose; Python's parser expands no external entity
+    spans = [(0, index.head_end), *sorted([*outside, baseline_span]), (index.tail_start, len(data))]
     try:
-        parser.feed(data[: index.head_end])
-        for span_start, span_end in sorted([*outside, baseline_span]):
-            parser.feed(data[span_start:span_end])
-        parser.feed(data[index.tail_start :])
-        return parser.close()
-    except ET.ParseError as exc:  # the positions of the index are no longer those of the file
-        raise XerError(f"{source}: the file changed since it was listed ({exc})") from exc
+        return _parsed_spans(data, source, spans)
     except OSError as exc:
         raise _cannot_be_read(source, exc) from exc
+
+
+def _parsed_spans(data: bytes | DiskFile, source: str, spans: list[tuple[int, int]]) -> tuple[ET.Element, int]:
+    """As ``_document_of``, from the ``spans`` of the file; a disk that fails raises OSError."""
+    try:
+        return _parsed(data[first:end] for first, end in spans), 0
+    except ET.ParseError as damage:
+        return _parsed_once_cleaned(data, source, spans, damage)
+
+
+def _parsed_once_cleaned(
+    data: bytes | DiskFile, source: str, spans: list[tuple[int, int]], damage: ET.ParseError
+) -> tuple[ET.Element, int]:
+    """As ``_document_of``, for spans the parser refused as written (``damage``); XerError if
+    cleaning does not make them readable."""
+    if _has_changed(data):  # the positions of the index are no longer those of the file
+        raise XerError(f"{source}: the file changed since it was listed ({damage})") from damage
+    unreadable = f"{source}: not a readable P6 XML file"
+    if not _is_utf_8(data[:200]):
+        raise XerError(f"{unreadable} ({damage})") from damage
+    cleaned = [_cleaned(data[first:end]) for first, end in spans]
+    try:
+        root = _parsed(piece for piece, _count in cleaned)
+    except ET.ParseError as exc:
+        raise XerError(f"{unreadable} ({exc})") from exc
+    return root, sum(count for _piece, count in cleaned)
 
 
 def choose_baseline(baselines: list[XmlBaseline], current: str, wanted: str | None, source: str) -> XmlBaseline:
@@ -615,6 +679,20 @@ def _assignment_rows(project: ET.Element, namespace: str, proj_id: str) -> list[
     return rows
 
 
+def _baseline_notes(chosen: XmlBaseline, replaced: int, other_project: int) -> list[str]:
+    """What the reading of a baseline says: where it comes from (build_snapshot names the file), the
+    characters replaced to parse it, the links left out."""
+    notes = [f"baseline {chosen.object_id} ({chosen.code}) read from P6 XML"]
+    if replaced:
+        notes.append(f"{replaced} character(s) XML does not allow, replaced or removed; a name may be garbled")
+    if other_project:
+        notes.append(
+            f"{other_project} relationship(s) of baseline {chosen.object_id} name another project "
+            "as successor project; left out of its logic"
+        )
+    return notes
+
+
 def read_pmxml_baseline(
     data: bytes | DiskFile, source: str, baseline_id: str | None = None, index: PmxmlIndex | None = None
 ) -> RawXer:
@@ -625,7 +703,7 @@ def read_pmxml_baseline(
     index = index or index_pmxml(data, source)
     chosen = choose_baseline(index.baselines, index.current_baseline_id, baseline_id, source)
     namespace = index.namespace
-    root = _document_of(data, source, index, index.baseline_spans[chosen.object_id])
+    root, replaced = _document_of(data, source, index, index.baseline_spans[chosen.object_id])
     project = next(root.iter(namespace + "BaselineProject"))  # the only one of the document
     proj_id = chosen.object_id
     project_rows, wbs_rows = _project_rows(project, namespace, proj_id)
@@ -643,12 +721,7 @@ def read_pmxml_baseline(
     # in SuccessorProjectObjectId inside a BaselineProject is not documented, so a link naming
     # another project is counted, not silently lost.
     other_project = sum(link["proj_id"] != proj_id for link in links)
-    notes = [f"baseline {chosen.object_id} ({chosen.code}) read from P6 XML"]  # build_snapshot names the file
-    if other_project:
-        notes.append(
-            f"{other_project} relationship(s) of baseline {chosen.object_id} name another project "
-            "as successor project; left out of its logic"
-        )
+    notes = _baseline_notes(chosen, replaced, other_project)
     expenses = [
         {
             "cost_item_id": _text(expense, namespace, "ObjectId"),

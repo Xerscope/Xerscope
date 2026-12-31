@@ -85,7 +85,9 @@ whatever the file holds:
 | a repeated `TASK.task_id`, `PROJWBS.wbs_id` or `CALENDAR.clndr_id` | `XerError` "has duplicate ..." (`_unique`) |
 | an identity column missing (`TASK.task_id`, `task_code`, `CALENDAR.clndr_id`, ...) | `XerError` "has no column ..." (`_require`) |
 | a date outside 1900-2199, or an infinite number | read as blank, like an unparseable value |
-| a filled cell typing reads as blank (TASK and TASKRSRC dates and numbers) | blank, with a warning naming the table, column and Activity IDs (`unreadable_cells`) |
+| a filled cell typing reads as blank (TASK and TASKRSRC dates and numbers, PROJCOST costs) | blank, with a warning naming the table, column and Activity IDs (`unreadable_cells`) |
+| a TASKPRED lag or CALENDAR hours per day that is filled but does not type | 0 h and the default hours per day, with a warning naming the links or calendars (`unreadable_cells`) |
+| PROJECT critical float threshold or Must Finish By filled but not typed | the settings' threshold, no Must Finish By, with a warning (`unreadable_project_value`) |
 
 **Snapshot contract.** `model.py` declares the minimum columns of each frame: `TASK_COLS` plus
 `LABOR_COLS` for `tasks`, `REL_COLS_MODEL` for `relationships`, `ASSIGNMENT_COLS_MODEL` for

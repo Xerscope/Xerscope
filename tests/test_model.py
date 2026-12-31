@@ -3,9 +3,12 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from xerkit import active, done, snap, todo, xer_text
+from rulekit import STANDARDS, codes, run
+from xerkit import active, done, hours, snap, todo, xer_text
 
-from xerscope.xer import HEADER_TABLES, XerError, build_snapshot, parse_text, read_header, read_xer, xer_files
+from xerscope.analysis.schedule.cpm import FLOAT_TYPE, Options, schedule
+from xerscope.xer import HEADER_TABLES, Snapshot, XerError, build_snapshot, parse_text, read_header, read_xer, xer_files
+from xerscope.xer.model import CONSTRAINT, FLOAT_TYPES
 
 
 def test_snapshot_identity(store):
@@ -711,3 +714,230 @@ def test_a_completed_task_has_neither_total_nor_free_float():
     rows = snap(tasks).tasks.set_index("task_code")
     assert rows.loc["B", "total_float_d"] == 2.0 and rows.loc["B", "free_float_d"] == 2.0
     assert pd.isna(rows.loc["A", "total_float_d"]) and pd.isna(rows.loc["A", "free_float_d"])
+
+
+# one activity per constraint code, dated, the same code in the slot under test
+CONSTRAINED = {f"T{i}": code for i, code in enumerate(CONSTRAINT)}
+
+
+def _constrained(slot: str, spelled) -> Snapshot:
+    date_column = "cstr_date" if slot == "cstr_type" else "cstr_date2"
+    tasks = [
+        todo(code, **{slot: spelled(cstr_type), date_column: "2026-04-01 08:00"}, **hours(8))
+        for code, cstr_type in CONSTRAINED.items()
+    ]
+    return snap(tasks)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("slot", ["cstr_type", "cstr_type2"])
+def test_a_constraint_code_in_another_case_reads_as_p6s(slot):
+    as_p6, lower = _constrained(slot, str), _constrained(slot, str.lower)
+    pd.testing.assert_frame_equal(lower.activities, as_p6.activities)
+    pd.testing.assert_frame_equal(schedule(lower).frame, schedule(as_p6).frame)
+    for standard in STANDARDS.values():
+        for metric in standard.metrics:
+            given, expected = (run(standard, metric.id, s) for s in (lower, as_p6))
+            assert (given.value, given.numerator, given.status) == (expected.value, expected.numerator, expected.status)
+    assert sorted(w for w in lower.warnings if f"TASK.{slot} " in w) == sorted(
+        f"test.xer: TASK.{slot} {code.lower()!r} read as {code}: P6 writes {code!r} (1 row)" for code in CONSTRAINT
+    )
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("cstr_type", "cstr_date", "column", "expected"),
+    [
+        # 8 h activity, data date Mon 2026-03-02 08:00; a mandatory start on Wed 1 April 08:00
+        ("cs_mandstart", "2026-04-01 08:00", "es", "2026-04-01 08:00"),
+        # finish on Wed 1 April 17:00, 8 h after its 08:00 start
+        ("cs_meo", "2026-04-01 17:00", "ef", "2026-04-01 17:00"),
+    ],
+)
+def test_a_constraint_code_in_another_case_moves_the_dates(cstr_type, cstr_date, column, expected):
+    s = snap([todo("A", cstr_type=cstr_type, cstr_date=cstr_date, **hours(8))])
+    assert schedule(s).frame.loc["A", column] == pd.Timestamp(expected)
+
+
+@pytest.mark.oracle("standard")
+def test_hard_constraints_written_in_another_case_are_counted():
+    """Check Schedule help (P6 Professional 24): "Hard constraints are Mandatory Start, Start On,
+    Mandatory Finish, and Finish On." Start On or After is not."""
+    written = ["cs_mso", "cs_meo", "cs_mandstart", "cs_mandfin", "cs_msoa"]
+    s = snap([todo(f"T{i}", cstr_type=code, cstr_date="2026-04-01 08:00") for i, code in enumerate(written)])
+    assert codes(run(STANDARDS["P6"], "P6-02", s)) == ["T0", "T1", "T2", "T3"]
+
+
+def _assigned(own_type: str, resource_type: str = "") -> Snapshot:
+    """A has one 8 h assignment of R1 and blank TASK hours."""
+    return snap(
+        [todo("A", **hours(8))],
+        assign=[{"task_code": "A", "rsrc_id": "R1", "rsrc_type": own_type, "target_qty": "8"}],
+        resources=[{"rsrc_id": "901", "rsrc_type": resource_type}],
+    )
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("own_type", "resource_type"), [("rt_labor", ""), ("", "rt_labor")])
+def test_a_resource_type_in_another_case_counts_its_hours(own_type, resource_type):
+    s = _assigned(own_type, resource_type)
+    assert s.activities["labor_budget_hr"].tolist() == [8.0]
+    assert s.assignments["rsrc_type"].tolist() == ["RT_Labor"]
+    assert [w for w in s.warnings if "rsrc_type" in w] == [
+        "test.xer: TASKRSRC or RSRC rsrc_type 'rt_labor' read as RT_Labor: P6 writes 'RT_Labor' (1 row)"
+    ]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("own_type", ["RT_BOGUS", "Role"])
+def test_an_unknown_resource_type_is_said_and_counted_in_neither_column(own_type):
+    s = _assigned(own_type)
+    activity = s.activities.iloc[0]
+    assert (activity["labor_budget_hr"], activity["nonlabor_budget_qty"]) == (0.0, 0.0)
+    assert s.assignments["rsrc_type"].tolist() == [own_type]
+    assert [w for w in s.warnings if "rsrc_type" in w] == [
+        f"test.xer: TASKRSRC or RSRC rsrc_type {own_type!r} is not a P6 code: "
+        "kept with its code, its hours counted neither as labour nor as nonlabour (1 row)"
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_a_blank_resource_type_and_a_role_without_resource_are_silent():
+    role = {"task_code": "A", "rsrc_id": "", "role_id": "5", "rsrc_type": "RT_BOGUS", "target_qty": "8"}
+    s = snap([todo("A", **hours(8))], assign=[role])
+    assert s.assignments["rsrc_type"].tolist() == ["role"] and s.activities["labor_budget_hr"].tolist() == [8.0]
+    for snapshot in (s, _assigned("")):
+        assert not [w for w in snapshot.warnings if "rsrc_type" in w]
+
+
+@pytest.mark.oracle("property")
+def test_an_unknown_constraint_code_is_said_and_is_not_hard():
+    s = snap([todo("A", cstr_type="CS_BOGUS", cstr_date="2026-04-01 08:00", **hours(8))])
+    assert s.activities["cstr_type"].tolist() == ["CS_BOGUS"] and not s.activities["has_hard_constraint"].any()
+    assert schedule(s).frame.loc["A", "es"] == pd.Timestamp("2026-03-02 08:00")
+    assert [w for w in s.warnings if "cstr_type" in w] == [
+        "test.xer: TASK.cstr_type 'CS_BOGUS' is not a P6 code: "
+        "kept with its code, not a hard constraint, ignored by the recalculation (1 row)"
+    ]
+
+
+def _lag_case(sched=None, project=None, driving_path_flag="N") -> Snapshot:
+    """A in progress -> B, finish-to-start, 16 h lag; A carries ``driving_path_flag``."""
+    tasks = [active("A", driving_path_flag=driving_path_flag, **hours(8)), todo("B", **hours(8))]
+    return snap(tasks, [("A", "B", "FS", 16)], sched=sched, project=project)
+
+
+# (where the file writes the code, the column, each code of P6's but the default one)
+OPTION_CODES = [
+    ("project", "critical_path_type", "CT_DrivPath"),
+    *[("sched", "sched_calendar_on_relationship_lag", c) for c in ("rcal_Predecessor", "rcal_24Hour")],
+    ("sched", "sched_calendar_on_relationship_lag", "rcal_ProjDefault"),
+    *[("sched", "sched_float_type", c) for c in ("FT_SS", "FT_Min", "FT_Start", "FT_Total")],
+    ("sched", "sched_retained_logic", "Y"),
+    ("sched", "sched_progress_override", "Y"),
+    ("sched", "sched_open_critical_flag", "Y"),
+    ("sched", "sched_lag_early_start_flag", "Y"),
+    ("sched", "sched_use_expect_end_flag", "Y"),
+    ("sched", "enable_multiple_longest_path_calc", "Y"),
+    ("sched", "sched_outer_depend_type", "SD_None"),
+]
+
+
+def _with_option(where: str, column: str, code: str) -> Snapshot:
+    return _lag_case(**{where: {column: code}})
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("where", "column", "code"), OPTION_CODES)
+def test_a_scheduling_option_in_another_case_reads_as_p6s(where, column, code):
+    as_p6, lower = _with_option(where, column, code), _with_option(where, column, code.lower())
+    assert Options.from_snapshot(lower) == Options.from_snapshot(as_p6)
+    assert lower.options["sched"] == as_p6.options["sched"]
+    pd.testing.assert_frame_equal(schedule(lower).frame, schedule(as_p6).frame)
+    assert lower.activities["is_critical"].tolist() == as_p6.activities["is_critical"].tolist()
+    table = "PROJECT" if where == "project" else "SCHEDOPTIONS"
+    said = f"test.xer: {table}.{column} {code.lower()!r} read as {code}: P6 writes {code!r} (1 row)"
+    assert [w for w in lower.warnings if "P6 writes" in w] == [said]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("column", "reading"),
+    [
+        ("sched_calendar_on_relationship_lag", "successor activity calendar used"),
+        ("sched_float_type", "read as finish float"),
+        ("sched_retained_logic", "read as not set"),
+        ("sched_progress_override", "read as not set"),
+        ("sched_open_critical_flag", "read as no"),
+        ("sched_lag_early_start_flag", "read as no"),
+        ("sched_use_expect_end_flag", "read as no"),
+        ("enable_multiple_longest_path_calc", "read as no"),
+    ],
+)
+def test_an_unknown_scheduling_option_is_said(column, reading):
+    s = _lag_case(sched={column: "x"})
+    assert [w for w in s.warnings if "not a P6 code" in w] == [
+        f"test.xer: SCHEDOPTIONS.{column} 'x' is not a P6 code: {reading} (1 row)"
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_an_unknown_critical_path_type_is_said():
+    s = _lag_case(project={"critical_path_type": "CT_Bogus", "critical_drtn_hr_cnt": "0"})
+    assert [w for w in s.warnings if "not a P6 code" in w] == [
+        "test.xer: PROJECT.critical_path_type 'CT_Bogus' is not a P6 code: read as total float (1 row)"
+    ]
+    assert s.activities["is_critical"].all()  # total float 0, the threshold
+
+
+@pytest.mark.oracle("standard")
+def test_a_blank_lag_calendar_is_the_successors_and_silent():
+    """Schedule Options help: "If you do not select a calendar, Successor Activity Calendar is used
+    to calculate lag." """
+    blank = _lag_case(sched={"sched_calendar_on_relationship_lag": ""})
+    assert blank.options["lag_calendar"] == "rcal_Successor"
+    assert not [w for w in blank.warnings if "SCHEDOPTIONS" in w]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("retained", "override", "progressed"),
+    # the reading of P6's spelling; a code that is none reads as a blank
+    [
+        ("y", "n", "retained_logic"),
+        ("n", "y", "progress_override"),
+        ("n", "n", "actual_dates"),
+        ("y", "y", "retained_logic"),
+        ("", "y", "progress_override"),
+        ("x", "y", "progress_override"),
+        ("n", "x", "retained_logic"),
+        ("", "", "retained_logic"),
+    ],
+)
+def test_the_progressed_work_option_in_another_case(retained, override, progressed):
+    s = _lag_case(sched={"sched_retained_logic": retained, "sched_progress_override": override})
+    assert s.options["progressed"] == progressed
+
+
+@pytest.mark.oracle("property")
+def test_a_longest_path_flag_in_another_case_is_on_the_longest_path():
+    s = _lag_case(project={"critical_path_type": "ct_drivpath"}, driving_path_flag="y")
+    assert s.activities.set_index("task_code")["is_critical"].to_dict() == {"A": True, "B": False}
+    assert s.activities["on_longest_path"].tolist() == [True, False]
+    bogus = _lag_case(driving_path_flag="x")
+    assert [w for w in bogus.warnings if "driving_path_flag" in w] == [
+        "test.xer: TASK.driving_path_flag 'x' is not a P6 code: read as not on the longest path (1 row)"
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_the_external_relationships_option_is_said_only_for_its_case():
+    assert Options.from_snapshot(_lag_case(sched={"sched_outer_depend_type": "sd_both"})).honor_external
+    other = _lag_case(sched={"sched_outer_depend_type": "SD_Finish"})
+    assert not Options.from_snapshot(other).honor_external
+    assert not [w for w in other.warnings if "sched_outer_depend_type" in w]
+
+
+@pytest.mark.oracle("property")
+def test_the_float_codes_of_the_model_are_those_of_the_engine():
+    assert set(FLOAT_TYPES) == set(FLOAT_TYPE)

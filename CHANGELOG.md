@@ -125,6 +125,23 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   and activities left without an Activity ID are said. No value changes.
 - Reader: a date whose offset has no four digits (`08:00+05`, `08Z`) is read as blank with the time zone warning; it
   stopped the load with a Python error. P6 writes no offset.
+- Working time: while a calendar's axis grew for one computation, another one at the same moment could read wrong
+  hours. Each computation now reads one window.
+- P6 XML: a baseline holding a character XML does not allow, which P6 can write, is read with a warning; it was
+  refused, and the error said the file had changed.
+- Reader: a scheduling option written in another case (lag calendar, float type, progressed work, critical path type,
+  external relationships, open ends critical, lag from early start, expected finish, multiple longest paths) or a
+  longest path flag written so is applied; each fell back to another reading without a word. An unknown value is said,
+  except for external relationships, which it ignores as before.
+- Reader: a constraint type or a resource type that is P6's but for its case reads as that code (its constraint was
+  ignored, its hours lost), and an unknown one is said.
+- Calendars: the exceptions of a calendar whose data holds no work week are kept, as documented and as MPXJ reads
+  them; its holidays were worked by the recalculation. A malformed or out of range exception date in such a calendar
+  is now refused, as beside a work week; the file loaded.
+- Calendars: a work week inferred because the file holds no work periods is now said, by calendar.
+- Reader: a relationship lag, a calendar's hours per day, the critical float threshold, Must Finish By or an expense
+  cost that cannot be read (a decimal comma) was replaced without a word; it is now said, with the rows. No value
+  changes.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.
