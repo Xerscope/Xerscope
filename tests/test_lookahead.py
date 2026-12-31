@@ -101,6 +101,14 @@ def test_the_plan_of_an_earlier_update_for_the_week_is_its_commitments_due_by_w(
     assert sorted(planned_for_week(store, 3, 2, True)["task_code"]) == ["A", "B", "D", "G"]
 
 
+@pytest.mark.parametrize(("index", "horizon"), [(3, 3), (1, 1), (0, 0)])
+def test_the_plan_of_an_update_before_the_first_is_refused(index, horizon):
+    """The plan read is update index - 1 - horizon: -1 here. The series holds none, and a negative position
+    is not one counted from its end."""
+    with pytest.raises(ValueError, match="before the first update"):
+        planned_for_week(series(), index, horizon, False)
+
+
 def test_a_start_on_the_data_date_that_opens_the_week_is_in_it():
     """The week runs from W-1's data date 02-23 08:00 to W's 03-02 08:00: a start at 02-23 08:00 is in it (H), a
     start at 03-02 08:00 is the next week's (I). With or without the overdue dates."""

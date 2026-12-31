@@ -68,6 +68,8 @@ def planned_for_week(
     earlier that W-1 itself holds late: work not late at W-1, done before the week or since re-dated, is not of
     this week. At horizon 0 this is ``committed(W-1, W)``. ``commitments_of``: ``_commitments_reader(store)``.
     """
+    if index - 1 - horizon < 0:  # a negative position would read an update from the end of the series
+        raise ValueError(f"no plan {horizon} updates before the week of update {index}: before the first update")
     commitments_of = commitments_of or _commitments_reader(store)
     commitments = commitments_of(index - 1 - horizon, index)
     week_start = store[index - 1].data_date
