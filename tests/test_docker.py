@@ -122,6 +122,22 @@ def test_only_a_tested_commit_is_published():
     assert "labels: ${{ steps.meta.outputs.labels }}" in image and "org.opencontainers.image.revision" not in image
 
 
+@pytest.mark.oracle("property")
+def test_the_container_job_runs_the_pages_inside_the_image():
+    """The health address answers without running a page: the job that gates the publish runs them with the
+    image's own Python, on the volume the sample was written to, and a failure fails the job."""
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    container = workflow[workflow.index("\n  container:") : workflow.index("\n  deploy:")]
+    step = container[container.index("Every page of the app runs") :]
+    step = step[: step.index("\n      - ")]
+    command = (
+        "docker run --rm -i --network none -v exports:/data:ro -e XERSCOPE_DATA=/data/sample "
+        "--entrypoint /app/.venv/bin/python xerscope:ci - < scripts/image_pages.py"
+    )
+    assert command in " ".join(step.replace("\\\n", " ").split())
+    assert "continue-on-error" not in container and "if:" not in step
+
+
 def test_a_pull_request_changing_the_image_builds_and_scans_it():
     """The container job runs on a pull request whose diff touches what the image is built or
     scanned from; the filter is grep -E on `git diff --name-only`, applied here to sample paths
@@ -132,6 +148,7 @@ def test_a_pull_request_changing_the_image_builds_and_scans_it():
     assert "git diff --name-only HEAD^1 HEAD" in changes
     pattern = re.search(r"grep -qE '([^']+)' changed\.txt", changes).group(1)
     built = ["Dockerfile", "uv.lock", "pyproject.toml", "src/xerscope/cli.py", ".github/trivy/Dockerfile"]
+    built += ["scripts/image_pages.py"]
     other = ["README.md", "docs/deploy.md", "tests/test_docker.py", "deploy/caddy/Dockerfile", "src.txt"]
     assert [path for path in built + other if re.search(pattern, path)] == built
     container = wf[wf.index("\n  container:") : wf.index("\n  deploy:")]
@@ -2123,3 +2140,51 @@ def test_removing_the_stack_names_every_volume_and_folder_it_writes(guide, headi
     folders = ("secrets/", "pki/", "readers/", "pocket-id-data/", "caddy-data/", ".env")
     missing = [name for name in [*volumes, *folders] if f"`{name}`" not in steps]
     assert not missing, missing
+
+
+def _row(page: str, start: str) -> str:
+    """Return the line of the document ``page`` that begins with ``start``."""
+    lines = (ROOT / "docs" / page).read_text(encoding="utf-8").splitlines()
+    return next(line for line in lines if line.startswith(start))
+
+
+@pytest.mark.oracle("property")
+def test_a_replacement_node_starts_once_the_old_machine_is_gone():
+    """Tailscale names a new machine `<name>-1` while another holds the name, and keeps that name afterwards
+    (https://tailscale.com/docs/concepts/machine-names): the public URL, the certificate and the passkeys
+    are tied to the name, so every procedure that replaces a node removes the old machine before it starts
+    the new one, and says what to do with a `-1`."""
+    row = _row("deploy.md", "| new Tailscale key |")
+    steps = ["docker compose down", "remove the old machine", "docker volume rm", "docker compose up -d", "`-1`"]
+    assert [step for step in steps if step in row] == steps
+    assert sorted(steps, key=row.index) == steps
+    for volume, key in (("tailscale-state", "TS_AUTHKEY"), ("tailscale-auth-state", "TS_AUTHKEY_AUTH")):
+        assert f"xerscope_{volume}" in row and f"`{key}`" in row
+    assert "Edit machine name" in _row("deploy.md", "| old node still listed")
+    for page, lost, gone, start in (
+        ("it-deployment-guide.md", "If a Tailscale volume is", "remove the old node", "Then start the stack"),
+        ("it-deployment-guide.fr.md", "volume Tailscale est perdu", "retirez l'ancien nœud", "Démarrez ensuite"),
+    ):
+        text = " ".join((ROOT / "docs" / page).read_text(encoding="utf-8").split())
+        restore = text[text.index(lost) :]
+        assert 0 < restore.index(gone) < restore.index(start) < 600 and "`-1`" in restore[:600], page
+
+
+@pytest.mark.oracle("property")
+def test_the_flow_matrix_has_a_pull_for_each_registry_of_the_stack():
+    """ "A flow that no table lists is not needed by the shipped files": each registry a default image of
+    deploy/compose.yaml comes from has its pull row in table 12 of both IT guides, so that a firewall opened
+    from the matrix lets `docker compose pull` through. Valkey comes from Docker Hub whatever serves the rest."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+    images = re.findall(r"^\s+image: \$\{\w+:-([\w.-]+)/", compose, flags=re.MULTILINE)
+    assert set(images) == {"ghcr.io", "docker.io"}
+    for page, store in (
+        ("it-deployment-guide.md", "session store"),
+        ("it-deployment-guide.fr.md", "magasin de sessions"),
+    ):
+        lines = (ROOT / "docs" / page).read_text(encoding="utf-8").splitlines()
+        pulls = [line for line in lines if "`docker compose pull` |" in line]
+        assert any("`ghcr.io`" in line for line in pulls), page
+        own = [line for line in pulls if "`ghcr.io`" not in line]
+        assert len(own) == 1 and "Docker Hub" in own[0], page
+        assert store in own[0] and "`XERSCOPE_SESSIONS_IMAGE`" in own[0], page

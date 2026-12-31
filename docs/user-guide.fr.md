@@ -545,9 +545,13 @@ la dernière mise à jour seulement. **Baseline read from the P6 XML export** (B
 l'export P6 XML) démarre sur la Baseline que nomme la dernière mise à jour, ou sur la seule du
 fichier. Sinon, rien n'est choisi, et **Done** attend que vous en choisissiez une. Les mises à jour
 précédentes gardent la Baseline que vous aviez choisie quand elles étaient les dernières, sinon
-celle que nomme leur fichier quand ce fichier ou l'export la contient. Sur la ligne de commande,
-`--baseline` accepte aussi un export P6 XML : l'option lit la Project Baseline de l'export, sinon
-son unique Baseline, et ne regarde pas la Baseline que nomme chaque mise à jour.
+celle que nomme leur fichier quand ce fichier ou l'export la contient.
+
+Sur la ligne de commande, `--baseline` accepte aussi un export P6 XML. `check` lit pour chaque mise à jour la Baseline
+que cette mise à jour nomme ; `report` lit celle que nomme la dernière mise à jour du rapport et l'emploie pour toutes
+les mises à jour ; `pv-compare` ne lit qu'une mise à jour. Quand la mise à jour n'en nomme aucune, ou une que l'export
+ne contient pas, les trois commandes lisent la Project Baseline de l'export, sinon son unique Baseline ; avec plusieurs
+Baselines et sans Project Baseline, elles s'arrêtent et les listent.
 
 Pour proposer des fichiers de Baseline qui ne doivent jamais être lus comme des mises à jour,
 placez-les (fichiers `.xer` ou exports P6 XML) dans un sous-dossier nommé `baselines` du dossier des
@@ -1736,8 +1740,8 @@ pas :
   s'exécute sur cette version.
 - P6 Professional 24 : aucune sortie de cette version ne figure parmi les références de test.
 - Docker : la CI du projet construit l'image, démarre un conteneur, lit sa route de santé et un
-  dossier monté. Aucun test ne démarre le conteneur avec `docker compose up` et le fichier
-  `compose.yaml` de la racine.
+  dossier monté, et exécute chaque page dans l'image sur les fichiers de démonstration. Aucun test
+  ne démarre le conteneur avec `docker compose up` et le fichier `compose.yaml` de la racine.
 - Un navigateur : les tests automatisés pilotent les pages sans navigateur, et une exécution
   hebdomadaire ouvre chaque page dans un navigateur sans interface graphique pour vérifier son
   accessibilité. Aucun test n'appuie sur un raccourci clavier, et aucun test ne téléverse ni ne

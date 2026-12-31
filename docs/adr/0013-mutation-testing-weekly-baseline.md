@@ -44,7 +44,10 @@ files that exercise those modules (`test_rules.py`, `test_p6_check_schedule.py`,
 `test_p6_checksched.py`, `test_calendar_and_standards.py`, `test_boundaries_blind.py`,
 `test_standards_conformity.py`, `test_ppc_blind.py`, `test_weekly.py`,
 `test_shift_calendar.py`, `test_time_semantics.py`, `test_result_contracts.py`,
-`test_demo_counts_blind.py`, `test_characterization.py`, `test_scores.py`, `test_explain.py`).
+`test_demo_counts_blind.py`, `test_characterization.py`, `test_scores.py`, `test_explain.py`,
+`test_lookahead.py`, `test_renumbered.py`, `test_ppc_code_filter.py`,
+`test_calendar_blob_error_blind.py`, `test_audit_edges_xer.py`, `test_report_month.py`,
+`test_baseline_moves.py`, `test_ask_on_lists.py`).
 A mutant only a slow suite would kill (P6 corpus, MPXJ, app pages) counts as survived.
 
 **The check.** `scripts/mutation.py` reads the `*.py.meta` files mutmut leaves under
@@ -59,8 +62,9 @@ internal error of pytest), survived (0), no tests (5, 33) and unchecked (no exit
 - a mutant was left unchecked (an interrupted run).
 
 A higher score, and a module absent from the baseline, are listed, not failed, so the baseline
-can be raised and the gain kept. The baseline holds, per module, mutants / killed / survived /
-no tests: `analysis/progress.py` 1382 / 1200 / 182 / 0, `analysis/standards.py` 406 / 262 / 144
+can be raised and the gain kept. A pull request that lowers a share in the baseline, or removes a
+module from it, needs its line in the description (workflow `values`, ADR-0008). The baseline holds,
+per module, mutants / killed / survived / no tests: `analysis/progress.py` 1382 / 1200 / 182 / 0, `analysis/standards.py` 406 / 262 / 144
 / 0, `xer/calendar.py` 1055 / 856 / 171 / 27. mutmut is pinned to `==3.10.0` in the dev group
 because the baseline holds its counts and the exit-code mapping is its own.
 

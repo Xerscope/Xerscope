@@ -128,6 +128,8 @@ pytest_add_cli_args_test_selection = [
     "tests/test_calendar_blob_error_blind.py",
     "tests/test_audit_edges_xer.py",
     "tests/test_report_month.py",
+    "tests/test_baseline_moves.py",
+    "tests/test_ask_on_lists.py",
 ]
 
 [tool.ruff]

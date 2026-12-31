@@ -39,7 +39,7 @@ LONG = {
     "viz/charts.py:build_mta",
     "xer/calendar.py:TimeAxis",
 }
-MAX_DEBT = 267  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
+MAX_DEBT = 239  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
 
 
 def _docstrings(tree: ast.AST, prefix: str = ""):
@@ -84,6 +84,7 @@ def test_docstring_debt_only_shrinks():
     assert all(rule.startswith("D") for _, rule in debt), "src/ entries hold docstring rules only"
     assert all((ROOT / path).is_file() for path, _ in debt), "an entry names a file that is gone"
     assert len(debt) <= MAX_DEBT, f"{len(debt)} (file, rule) pairs, {MAX_DEBT} allowed: the debt only shrinks"
+    assert len(debt) == MAX_DEBT, f"{len(debt)} (file, rule) pairs: lower MAX_DEBT from {MAX_DEBT}"
 
 
 def _cited(text: str) -> tuple[set[str], set[str]]:

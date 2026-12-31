@@ -296,9 +296,6 @@ identical (79 differ).
 - [ ] The 8 h end of the session cookie is not run in CI (`signed-in.yml` cannot wait that long).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
       no signature: a keyless cosign step.
-- [ ] The container job in CI starts the app image and reads its health endpoint
-      (`/_stcore/health`) but runs no page: an AppTest-like request through the published port
-      would catch a broken runtime.
 
 ## Structure (only once the above is done, at constant output)
 

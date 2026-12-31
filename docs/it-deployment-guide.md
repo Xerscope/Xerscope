@@ -31,7 +31,7 @@ Table 1 lists the four ways to run the web app and what the project tests for ea
 | Option | What it is | Shipped | Tested by the project |
 |---|---|---|---|
 | A | A planner's workstation, `uv run xerscope app`, loopback only | Yes: the source tree and [`uv.lock`](../uv.lock) | The test suite runs in CI on Python 3.11 and 3.14 on each push to `main` and on each pull request. The packaged setting `address = "localhost"` keeps the app on the loopback interface |
-| B | The local image with [`compose.yaml`](../compose.yaml), published on the host's loopback, no authentication | Yes | [`tests/test_docker.py`](../tests/test_docker.py) pins the loopback publication, the non-root user, the build from the lockfile and the build context. The CI job `container` builds the image, starts it, reads `/_stcore/health` on port 8501 and reads a mounted folder |
+| B | The local image with [`compose.yaml`](../compose.yaml), published on the host's loopback, no authentication | Yes | [`tests/test_docker.py`](../tests/test_docker.py) pins the loopback publication, the non-root user, the build from the lockfile and the build context. The CI job `container` builds the image, starts it, reads `/_stcore/health` on port 8501, reads a mounted folder and runs every page inside the image on the demo files |
 | C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel and Caddy on two nodes, oauth2-proxy and its session store, Pocket ID, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` runs the stack without the app and without a tailnet login, behind a TCP relay, with certificates from Pebble, Let's Encrypt's test server, and checks its answers ([`tests.yml`](../.github/workflows/tests.yml)). The workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) signs a reader in with a passkey against the whole stack. It then starts the services of the two-machine layout alone and checks that they have no way out; no test of the project covers your firewall. No test exercises Funnel, the tailnet policy or the certificate of Let's Encrypt itself |
 | D | An internal server behind your own reverse proxy and authentication, without Tailscale | No | No |
 
@@ -461,6 +461,7 @@ Table 12 lists the flows of the remote stack.
 | Run, once a day, optional | The host | `api.certspotter.com` | 443, HTTPS | The certificate check | The certificates logged for the two public names |
 | On demand | `lexicon-init` | None | None | None | `network_mode: none` |
 | Install, update | Docker host | `ghcr.io`, or Docker Hub for its copy | 443, HTTPS | `docker compose pull` | The five images. A login is needed while the packages are private |
+| Install, update | Docker host | Docker Hub | 443, HTTPS | `docker compose pull` | The session store's image (Valkey), whatever registry serves the five others. With `XERSCOPE_SESSIONS_IMAGE` on a mirror, the flow goes to the mirror instead |
 | Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and two auth keys. Third-party service, not described by the files |
 
 Nothing listens on the host in option C: the file has no `ports:` key and no host network.
@@ -986,8 +987,9 @@ storage that protects secrets (encrypted):
    Encrypt gives 5 per name per 7 days.
 3. Copy the lexicon folder, and back up the exports folder with your own tools. The logs machine has its own backup.
 
-To restore, put the files and folders back, run `sh pki.sh <app-uid>`, then start the stack. If a Tailscale volume is
-lost, that node starts as another one: set its auth key to a fresh one first, and remove the old node in the console.
+To restore, put the files and folders back and run `sh pki.sh <app-uid>`. If a Tailscale volume is lost, that node
+starts as another one: in the console, remove the old node first, and set the node's auth key to a fresh one. While the
+old node is there, the new one is named with `-1` and keeps that name ([deploy.md](deploy.md) §11). Then start the stack.
 
 ### Remove the application
 

@@ -257,6 +257,17 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `pv-compare` refuses a `--column` header the export does not hold, instead of comparing another column, and reads one
   whatever its case; a `--tolerance` that is not a number of 0 or more and a `--p6-total` that is not a number are
   refused, instead of answering "0 activities in gap".
+- Values check of a pull request: a line whose source is still `<source>`, or holds no letter or digit, justifies
+  nothing.
+- Values check of a pull request: a lower share in the mutation baseline needs its justification line, and a raised
+  ceiling of the tests (readable code and its nesting limit, oracle marker, docstring debt and length, modules per
+  folder) fails it.
+- The image is published only once every page of its app has run inside it on the demo files; a build whose pages
+  raised answered on its health address and passed.
+- Deployment guides: the old Tailscale machine is removed from the admin console before the replacement node
+  starts, else the new one is named with `-1` and the public address is lost until it is renamed.
+- IT deployment guides: the flow matrix of option C lists the pull of the session store's image from Docker Hub.
+- User guides: which baseline of a P6 XML export `check`, `report` and `pv-compare` read with `--baseline`.
 
 ### Security
 

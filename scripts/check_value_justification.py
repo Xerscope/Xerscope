@@ -1,6 +1,7 @@
 """Every value a pull request moves in the golden file, FLOORS or a standard TOML is justified
-in its description, and so is every measure it lets get worse in the fitness baseline; no FLOORS
-value goes down.
+in its description, and so is every measure it lets get worse in the fitness baseline and every
+mutation share it lowers; no FLOORS value goes down and none of the test ceilings named below is
+loosened.
 
     PR_BODY="..." python scripts/check_value_justification.py BASE_SHA
 
@@ -12,8 +13,12 @@ description, copied from what this script prints and completed with its evidence
 ``old`` and ``new`` are written as JSON (``absent`` for a value added or removed). Prose fields
 of a standard (name, description, source) are not values. In tests/fitness_baseline.json only a
 measure that gets worse needs a line (a count or a maximum that goes up, a maintainability rank
-that drops, as scripts/fitness.py reads them): an improvement is free. Standard library only: the CI job
-runs it without installing the project.
+that drops, as scripts/fitness.py reads them): an improvement is free. In tests/mutation_baseline.json
+only a share of killed mutants that falls, or a module removed, needs a line, as scripts/mutation.py
+compares them. CEILINGS, MAX_NESTING, MAX_UNMARKED, MAX_DEBT, MAX_LINES, FOLDER_LIMIT and LONG of the
+tests take no line: a rise, a removed ceiling or an added docstring fails. The tables of allowances
+(MAX_BARE_DIVISIONS, CROWDED) are not read. Standard library only: the CI job runs it without
+installing the project.
 """
 
 from __future__ import annotations
@@ -31,7 +36,17 @@ FLOORS_FILE = "tests/test_p6_heldout.py"
 STANDARDS_DIR = "src/xerscope/standards/"
 PROSE = frozenset({"name", "description", "source"})
 ABSENT = "absent"
+PLACEHOLDER = "<source>"  # in each printed line, for the author to replace
 FITNESS = "tests/fitness_baseline.json"
+MUTATION = "tests/mutation_baseline.json"
+DOCSTRINGS = "tests/test_docstrings.py"
+# the numbers and tables of numbers each of these test files never raises
+CEILING_NAMES = {
+    "tests/test_readable_code.py": ("CEILINGS", "MAX_NESTING"),
+    "tests/test_oracle_marker_ceiling.py": ("MAX_UNMARKED",),
+    DOCSTRINGS: ("MAX_DEBT", "MAX_LINES"),
+    "tests/test_architecture.py": ("FOLDER_LIMIT",),
+}
 # as scripts/fitness.py: measures it reports without checking, and the order of the ranks
 FITNESS_UNCHECKED = frozenset({"mi", "near_clones", "import_contracts"})
 RANKS = "ABC"
@@ -73,14 +88,41 @@ def standard_values(stem: str, text: str | None) -> dict[str, str]:
     return out
 
 
+def literal(text: str | None, name: str):
+    """The literal ``name`` is assigned at the top level of the Python source ``text``; None without one."""
+    for node in ast.parse(text or "").body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return ast.literal_eval(node.value)
+    return None
+
+
 def floors(text: str | None) -> dict[str, float]:
     """The FLOORS dict literal of tests/test_p6_heldout.py."""
+    return literal(text, "FLOORS") or {}
+
+
+def ceilings(path: str, text: str | None) -> dict[str, int]:
+    """The ceilings the test file ``path`` holds, by ``CEILINGS/<counter>`` or by its name."""
+    out = {}
+    for name in CEILING_NAMES[path]:
+        value = literal(text, name)
+        if isinstance(value, dict):
+            out |= {f"{name}/{key}": count for key, count in value.items()}
+        elif value is not None:
+            out[name] = value
+    return out
+
+
+def long_docstrings(text: str | None) -> set[str]:
+    """The LONG set of tests/test_docstrings.py, ``path:name`` of each docstring over the limit."""
+    return literal(text, "LONG") or set()
+
+
+def mutation_values(text: str | None) -> dict[str, str]:
+    """``killed/mutants`` of each module of the mutation baseline, by ``mutation/<module>``."""
     if not text:
         return {}
-    for node in ast.parse(text).body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "FLOORS" for t in node.targets):
-            return ast.literal_eval(node.value)
-    return {}
+    return {f"mutation/{name}": _show(f"{row['killed']}/{row['mutants']}") for name, row in json.loads(text).items()}
 
 
 def floor_values(text: str | None) -> dict[str, str]:
@@ -110,6 +152,18 @@ def _worse(key: str, old: str, new: str) -> bool:
     return json.loads(new) > (0 if old == ABSENT else json.loads(old))
 
 
+def _lower_share(old: str, new: str) -> bool:
+    """A module left the mutation baseline, or its share of killed mutants fell; a new module is free."""
+    if old == ABSENT or new == ABSENT:
+        return new == ABSENT
+    killed_before, mutants_before = map(int, json.loads(old).split("/"))
+    killed_now, mutants_now = map(int, json.loads(new).split("/"))
+    if not mutants_now:
+        return mutants_before > 0
+    # compared without a division, as scripts/mutation.py does
+    return killed_now * mutants_before < killed_before * mutants_now
+
+
 def moved(old: dict[str, str], new: dict[str, str]) -> list[tuple[str, str, str]]:
     """(id, old, new) of each value that differs, ``absent`` on the side that lacks it."""
     return [
@@ -119,14 +173,19 @@ def moved(old: dict[str, str], new: dict[str, str]) -> list[tuple[str, str, str]
     ]
 
 
+def is_source(text: str) -> bool:
+    """A source names something: a letter or a digit, and the placeholder is gone."""
+    return PLACEHOLDER not in text and any(character.isalnum() for character in text)
+
+
 def justified(body: str) -> set[str]:
-    """The ``ID: old -> new`` part of each description line that ends with ``— source``; the
-    template's HTML comments (its examples) do not count."""
+    """The ``ID: old -> new`` part of each description line that ends with ``— source`` (``is_source``);
+    the template's HTML comments (its examples) do not count."""
     out = set()
     for raw in re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).splitlines():
         line = re.sub(r"^\s*(?:[-*]\s+)?", "", raw).strip()
-        match = re.fullmatch(r"(.+? -> .+?)\s+—\s+\S.*", line)
-        if match:
+        match = re.fullmatch(r"(.+? -> .+?)\s+—\s+(\S.*)", line)
+        if match and is_source(match.group(2)):
             out.add(match.group(1))
     return out
 
@@ -143,6 +202,29 @@ def lowered_floors(old_text: str | None, new_text: str | None) -> list[str]:
     return out
 
 
+def raised_ceilings(path: str, old_text: str | None, new_text: str | None) -> list[str]:
+    """Ceilings of the test file ``path`` higher at the head than at the base, or removed."""
+    old, new = ceilings(path, old_text), ceilings(path, new_text)
+    out = []
+    for key in sorted(old):
+        if key not in new:
+            out.append(f"{path}: {key}: {old[key]} removed")
+        elif new[key] > old[key]:
+            out.append(f"{path}: {key}: {old[key]} -> {new[key]} raised")
+    return out
+
+
+def added_long_docstrings(old_text: str | None, new_text: str | None) -> list[str]:
+    """Entries LONG gains. An entry whose function left under another path is the same one, its module moved."""
+    old, new = long_docstrings(old_text), long_docstrings(new_text)
+    moved_names = {entry.partition(":")[2] for entry in old - new}
+    return [
+        f"{DOCSTRINGS}: LONG: {entry} added"
+        for entry in sorted(new - old)
+        if entry.partition(":")[2] not in moved_names
+    ]
+
+
 def values(path: str, text: str | None) -> dict[str, str]:
     if path == GOLDEN:
         return golden_values(text)
@@ -150,22 +232,35 @@ def values(path: str, text: str | None) -> dict[str, str]:
         return floor_values(text)
     if path == FITNESS:
         return fitness_values(text)
+    if path == MUTATION:
+        return mutation_values(text)
     return standard_values(path.removeprefix(STANDARDS_DIR).removesuffix(".toml"), text)
 
 
+def is_free(path: str, key: str, old: str, new: str) -> bool:
+    """A baseline moved the right way needs no line; every other moved value needs one."""
+    if path == FITNESS:
+        return not _worse(key, old, new)
+    if path == MUTATION:
+        return not _lower_share(old, new)
+    return False
+
+
 def check(files: dict[str, tuple[str | None, str | None]], body: str) -> tuple[list[str], list[str]]:
-    """(lowered FLOORS, missing justification lines) for ``{path: (base text, head text)}``,
-    None standing for a file absent on that side."""
-    lowered = lowered_floors(*files.get(FLOORS_FILE, (None, None)))
+    """(loosened ratchets, missing justification lines) for ``{path: (base text, head text)}``,
+    None standing for a file absent on that side. No line lifts a loosened ratchet."""
+    loosened = lowered_floors(*files.get(FLOORS_FILE, (None, None)))
+    loosened += added_long_docstrings(*files.get(DOCSTRINGS, (None, None)))
     done = justified(body)
     missing = []
     for path, (old_text, new_text) in sorted(files.items()):
+        if path in CEILING_NAMES:
+            loosened += raised_ceilings(path, old_text, new_text)
+            continue
         for key, old, new in moved(values(path, old_text), values(path, new_text)):
-            if path == FITNESS and not _worse(key, old, new):
-                continue
-            if f"{key}: {old} -> {new}" not in done:
-                missing.append(f"{key}: {old} -> {new} — <source>")
-    return lowered, missing
+            if not is_free(path, key, old, new) and f"{key}: {old} -> {new}" not in done:
+                missing.append(f"{key}: {old} -> {new} — {PLACEHOLDER}")
+    return loosened, missing
 
 
 def _git(*args: str) -> str | None:
@@ -183,7 +278,7 @@ def _read(path: str) -> str | None:
 
 def watched(base: str) -> dict[str, tuple[str | None, str | None]]:
     """Base and head text of every watched file present on either side."""
-    paths = {GOLDEN, FLOORS_FILE, FITNESS}
+    paths = {GOLDEN, FLOORS_FILE, FITNESS, MUTATION, *CEILING_NAMES}
     paths |= set((_git("ls-tree", "--name-only", base, STANDARDS_DIR) or "").split())
     paths |= {STANDARDS_DIR + name for name in os.listdir(STANDARDS_DIR)}
     return {p: (_git("show", f"{base}:{p}"), _read(p)) for p in paths if p.endswith((".json", ".py", ".toml"))}
@@ -196,17 +291,18 @@ def main(argv: list[str]) -> int:
     if _git("cat-file", "-e", f"{argv[1]}^{{commit}}") is None:
         print(f"base commit {argv[1]} not found (fetch it first)")
         return 2
-    lowered, missing = check(watched(argv[1]), os.environ.get("PR_BODY") or "")
-    if lowered:
-        print("FLOORS only go up (tests/test_p6_heldout.py):\n" + "\n".join(lowered) + "\n")
+    loosened, missing = check(watched(argv[1]), os.environ.get("PR_BODY") or "")
+    if loosened:
+        print("Ratchets are never loosened (FLOORS only go up, the ceilings of the tests only down):")
+        print("\n".join(loosened) + "\n")
     if missing:
         print("Values moved without a justification line. Add each line below to the pull request")
         print("description, <source> replaced by its evidence (P6 export, held-out corpus, MPXJ, standard text;")
-        print("for a fitness measure, why it gets worse and the pull request that will bring it back):\n")
+        print("for a fitness measure or a mutation share, why it gets worse and what brings it back):\n")
         print("\n".join(missing))
-    if lowered or missing:
+    if loosened or missing:
         return 1
-    print("Every moved value is justified; no FLOORS value lowered; no fitness measure worse without its line.")
+    print("Every moved value is justified; no ratchet loosened; no baseline worse without its line.")
     return 0
 
 

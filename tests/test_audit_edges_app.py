@@ -580,7 +580,7 @@ def test_hundred_thousand_codes_get_distinct_pseudonyms():
     (p ~ 1e-2 at 10k); under five keys here, none clashes. A clash is still refused (CodeClash)."""
     from xerscope.anonymize import WIDTH
 
-    assert WIDTH == {"A": 12, "W": 8, "P": 8, "R": 8, "L": 8, "O": 8}
+    assert WIDTH == {"A": 12, "W": 8, "P": 8, "R": 8, "L": 8, "O": 8, "V": 8}
     for key in (bytes(32), b"k" * 32, (1).to_bytes(32, "big"), (2).to_bytes(32, "big"), (3).to_bytes(32, "big")):
         anonymizer = Anonymizer(key=key)
         codes = {anonymizer.code("A", f"T{i}") for i in range(100_000)}
