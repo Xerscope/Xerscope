@@ -141,8 +141,19 @@ there against P6 schedules).
   07:00, resource every day from 06:00: it starts at 07:00).
 - Each assignment runs forward from the activity's start; a finish bound is met, not tight: H10-02 A1360 (an FF bound
   on Friday 18:00, a resource Monday to Saturday 08:00-16:00: Friday 08:00-16:00).
+- Each assignment opens at its own calendar's first working time at or after the activity's start: a resource that opens
+  later, or has that day off, starts the work later (H24-03 A1150, H24-10 A1160).
 - An expected finish sizes the work on the resource's calendar: H26-11 A1090 (35.5 h from Tuesday 06:00, then run from
   the activity's Tuesday 07:00 to Friday 06:30). One before the placement keeps the file's duration: H14-05 A1040.
+
+### Finish bound on resource work
+
+The start an FF or SF bound gives: probes ZZ-CPP-RD2F, -RDSF, -RSRC, -KD; H9-09 A1230, H10-04 A1040, H27-08 A1260.
+
+### Assignment with no work left
+
+It sits where its resource opens. A finish bound moves it to its next opening after the bound only when no assignment
+has work left: H13-06 A1230; H12-01 A1200 keeps its Monday.
 
 ### Assignment without a rate
 
@@ -170,6 +181,32 @@ its resource's (H9-08 A1230: the resource's holiday moves it).
 
 A Mandatory Start, a Start On or a Start On or Before pins a late finish: H16-04 A1320, H24-10 A1130; probes QE4, RE1,
 MX1. *Observed, not explained.*
+
+### Late start bound on resource work
+
+The bound of an SS or SF link, or of a start constraint, in `place_backward`.
+
+- It binds only where the activity's late start does not already meet it, even when one assignment's own late start is
+  later: probe ZZ-CPP-RD2S; H12-11 A1160.
+- One that moves no assignment's finish leaves them placed as with no bound: probe ZZ-CPP-ZLB B1, B2.
+- It applies on the assignment's calendar at its next opening at or after it: probe ZZ-CPP-SSNA; H13-09 A1130.
+- With work, a finish past the activity calendar's close falls back to it: probe ZZ-CPP-RDSF B3.
+- With no work but a lag, the assignment lands its lag after the bound and gives the earlier of the bound and its lag
+  back from there: probes ZZ-CPP-ZLA, -ZBS; H23-08 A1340, H24-12 A1180.
+
+### Common late finish
+
+Where a bound binds and there are two or more assignments, all run back from the latest finish it gives: probes
+ZZ-CPP-RDSF B1, B2, B5; H9-08 A1050.
+
+- One with no work and no lag sits at its last working time at or before it: probe ZZ-CPP-ZRA; H24-09 A1260.
+- One with no work and a lag that took the bound sits there too and gives the earlier of the bound and its lag back:
+  probe ZZ-CPP-ZLB B4; H25-02 A1460, H25-08 A1220.
+
+### How a late start of resource work is written
+
+The start bound is shown where no working time of the activity calendar separates it from the late start the
+assignments give: probes ZZ-CPP-SBNA, -SBNC; H15-10 A1070.
 
 ## Backward pass (`passes/backward.py`)
 

@@ -827,10 +827,11 @@ the progress step has no oracle beyond the hand cases and the sum rule of 3.4.K.
 
 ### 5.2 Longest path of each update (analysis/updates/longest_path.py)
 
-AACE RP 29R-03 (rev. April 25, 2011) 3.4.E.9 ("use both the longest path and the least float criteria
-to identify the controlling chain of activities") and SVP 2.3.B.6 ("for each update, identify all
-changes made that extend, reduce, or change the longest path"); SCL Protocol 2nd ed. 11.6(c), the
-contemporaneous critical path of each time slice.
+AACE RP 29R-03 (rev. April 25, 2011), minimum implementation protocols of MIP 3.3 and 3.4: 3.4.E.9
+("use both the longest path and the least float criteria to identify the controlling chain of
+activities") and SVP 2.3.B.6 ("for each update, identify all changes made that extend, reduce, or
+change the longest path"); SCL Protocol 2nd ed. 11.6(c), the contemporaneous critical path of each
+time slice.
 
 | Quantity | Definition |
 |---|---|
