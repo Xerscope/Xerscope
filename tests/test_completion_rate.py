@@ -1,12 +1,9 @@
 """Completion rate: the parts with the least float first, one sentence for the weeks picked, standard planning terms.
 
-Sources. NDIA, Planning & Scheduling Excellence Guide (PASEG) v6.1, section 10.4.8, for the terms: "comparing historical
-monthly completion rates to forecasted monthly completion rates"; its chart draws "Actual Finish", "Forecast Finish" and
-"Baseline Finish". Section 10.4.5, Current Execution Index (CEI): "the number of tasks and milestones (if desired)
-forecasted to finish within the status period to the number of those tasks that actually did finish". NASA Schedule
-Management Handbook, 7.3.3.1.2: "a closer look should be taken at the type of tasks that are scheduled". The terms of
-the page, the order of the parts and what the sentence holds are decisions of the project on these texts. Every expected
-value is counted by hand in its docstring.
+Sources. The words are those of P6 (Finish, Actual Finish, Baseline Finish, Total Float) and of the trade; the counts
+are xerscope's own, in none of P6, DCMA 14-Point and DECM: the page says it. The order of the parts and what the
+sentence holds are decisions of the project. BEI, DCMA 14-Point, check 14: finishes against the baseline. Every
+expected value is counted by hand in its docstring.
 
 The clock is the one of ``test_pace``, unless a test says otherwise: status date Monday 2026-06-29 08:00, Monday to
 Friday, 8 hours a day; working day -1 is Friday 26 June, 5 is Friday 3 July; the next 4 weeks end on Monday 27 July
@@ -29,15 +26,18 @@ from test_pace import STATUS_DATE, STEADY_DAYS, asked_tasks, finished_on, open_u
 from test_pace_by_part import Trades, by_trade, due_together, every_task, trade_codes
 from xerkit import FM, active, done, xer_text
 
+from xerscope.analysis.readings import READINGS
 from xerscope.app.base import ui
 from xerscope.app.base.session import BL_NONE, PAGE_SHOWN
 
 DOCS = Path(__file__).parents[1] / "docs"
+SOURCES = Path(__file__).parents[1] / "src" / "xerscope"
 DUE = f"{working_day(5)} 17:00"  # Friday 3 July, inside the next 4 weeks
 WEEK_BEFORE = "2026-06-22 08:00"
 OLD_TERMS = re.compile(
     r"\b(asked|promis\w*|held|windows?)\b|finishes to come|best so far|baseline's most|done / asked", re.IGNORECASE
 )
+OTHER_GUIDES = re.compile(r"PASEG|NDIA|GAO|NASA|Gabai|\bCEI\b|bow[ -]wave", re.IGNORECASE)
 # The Baseline window is a dialog of the app: the header of every page names it, and it is no term of this one.
 SHARED_WORDS = re.compile(r"the window's choice|the Baseline window")
 
@@ -267,14 +267,14 @@ def test_the_table_of_the_parts_gives_the_tasks_without_float_and_the_lowest_flo
 
 @pytest.mark.oracle("standard")
 def test_the_page_is_named_completion_rate_and_keeps_its_address(sample_dir, monkeypatch):
-    """Contract: the term of PASEG 10.4.8 as title and in the menu; a link to /pace kept by a reader still opens it."""
+    """Contract: the name of the page as title and in the menu; a link to /pace kept by a reader still opens it."""
     at = open_page(sample_dir, monkeypatch)
     assert [title.value for title in at.title] == ["Completion rate"]
     assert (at.session_state[PAGE_SHOWN]["page"], at.session_state[PAGE_SHOWN]["title"]) == ("pace", "Completion rate")
 
 
 @pytest.mark.oracle("standard")
-def test_the_tables_use_the_terms_of_the_schedule_rate_chart(three_trades, monkeypatch):
+def test_the_tables_use_the_planning_terms(three_trades, monkeypatch):
     """Contract, the terms of the module docstring; the column of the last weeks names how many they are."""
     at = open_page(three_trades, monkeypatch)
     pick_weeks(at, 8)
@@ -334,7 +334,7 @@ def test_the_page_says_first_what_it_counts_and_what_it_does_not_say(sample_dir,
     lead = [plain(element.value) for element in elements[:first_section] if element.type == "caption"]
     assert (
         "How many tasks this update forecasts to finish in the next weeks, beside what the site has finished so far. "
-        "It does not say that the project will be late."
+        "It does not say that the project will be late. An xerscope indicator, in none of P6, DCMA 14-Point and DECM."
     ) in lead
 
 
@@ -529,15 +529,17 @@ def test_three_limits_are_in_view_and_the_others_folded(sample_dir, monkeypatch)
 
 
 @pytest.mark.oracle("standard")
-def test_how_to_read_names_its_sources_and_what_differs_from_them(sample_dir, monkeypatch):
-    """Contract: PASEG 10.4.5, whose index counts only the tasks forecast; the NASA handbook, 7.3.3.1.2, for the next
-    step; the "bow wave" of PASEG 10.4.8 named once; and why PPC & progress counts otherwise."""
+def test_the_page_says_it_is_in_no_standard_and_what_differs_from_it(sample_dir, monkeypatch):
+    """Contract, the maintainer's decision of 2026-12-31: the sources of the project are P6, DCMA and DECM. The page
+    says that its counts are in none of them, names no other guide, and says why BEI and PPC & progress count
+    otherwise."""
     elements = elements_of(open_page(sample_dir, monkeypatch).main)
     readings = [plain(element.value) for folds, element in elements if folds == ("How to read",)]
     said = " ".join(readings)
-    assert "CEI" in said and "10.4.5" in said and "only the tasks forecast" in said
-    assert "NASA" in said and "7.3.3.1.2" in said
-    assert len(re.findall(r"bow[ -]wave", said, re.IGNORECASE)) == 1
+    everything = " ".join(plain(str(getattr(element, "value", ""))) for _, element in elements)
+    assert "An xerscope indicator, in none of P6, DCMA 14-Point and DECM." in everything
+    assert OTHER_GUIDES.findall(everything) == []
+    assert "BEI" in said and "against the baseline" in said
     assert "PPC & progress" in said
 
 
@@ -595,6 +597,24 @@ FRENCH_TERMS = [
     "Au-dessus des rythmes réel et Baseline", "Fins prévues et fins réelles", "Réel / prévu",
     "Tâches dont la fin est prévue", "Marge totale ≤ 0", "Marge totale la plus basse (jo)",
 ]  # fmt: skip
+
+
+@pytest.mark.oracle("standard")
+def test_no_source_of_the_page_names_another_guide():
+    """Contract, the same decision: neither the code of the page and of its counts, nor its texts."""
+    analysis = SOURCES / "analysis"
+    files = [
+        *(analysis / "against_baseline" / "completion_rate").glob("*.py"),
+        analysis / "schedule" / "finish_windows.py",
+    ]
+    files.append(SOURCES / "app" / "views" / "progress" / "pace.py")
+    assert len(files) >= 5
+    assert {path.name: OTHER_GUIDES.findall(path.read_text(encoding="utf-8")) for path in files} == {
+        path.name: [] for path in files
+    }
+    texts = {key: repr(reading) for key, reading in READINGS.items() if key.startswith("pace_")}
+    assert len(texts) >= 5
+    assert {key: OTHER_GUIDES.findall(text) for key, text in texts.items()} == dict.fromkeys(texts, [])
 
 
 def one_line(text: str) -> str:

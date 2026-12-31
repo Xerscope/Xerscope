@@ -917,7 +917,7 @@
   "page_link: Site items",
   "title: Completion rate",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
-  "caption: How many tasks this update forecasts to finish in the next weeks, beside what the site has finished so far. It does not say that the project will be late.",
+  "caption: How many tasks this update forecasts to finish in the next weeks, beside what the site has finished so far. It does not say that the project will be late. An xerscope indicator, in none of P6, DCMA 14-Point and DECM.",
   "selectbox: Update = 2026-10-19 · PRJ-ALPHA_2026-10-19.xer",
   "selectbox: Group by = WBS level 1",
   "button_group: Weeks ahead = 4",

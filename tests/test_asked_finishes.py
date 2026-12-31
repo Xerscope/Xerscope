@@ -1,12 +1,11 @@
 """Completion rate, the tasks forecast to finish: which tasks make the number, and what each step left out.
 
-Sources. NDIA, Planning & Scheduling Excellence Guide v6.1, section 10.4.8, for the population: "Avoid including LOE,
-Summary tasks", "If Milestones are included, understand the impact they may have on the results." ADR-0047 for the set
-of tasks that travels from a page to the Gantt and back. The number the tasks make is the one of ``test_pace`` and
-``test_pace_by_part``, whose clock is used here: Monday to Friday, 8 h, status date Monday 2026-06-29 08:00; working day
--1 is Friday 26 June, 1 is Monday 29 June; 4, 8 and 13 weeks are 20, 40 and 65 working days, and the first end on Monday
-2026-07-27 08:00. The steps, their order and the order of the tasks are definitions of the project. Every expected value
-is counted by hand in its docstring.
+Sources. The population leaves out milestones and level of effort, as BEI does (DCMA 14-Point, check 14). ADR-0047 for
+the set of tasks that travels from a page to the Gantt and back. The number the tasks make is the one of ``test_pace``
+and ``test_pace_by_part``, whose clock is used here: Monday to Friday, 8 h, status date Monday 2026-06-29 08:00;
+working day -1 is Friday 26 June, 1 is Monday 29 June; 4, 8 and 13 weeks are 20, 40 and 65 working days, and the first
+end on Monday 2026-07-27 08:00. The steps, their order and the order of the tasks are definitions of the project. Every
+expected value is counted by hand in its docstring.
 """
 
 from __future__ import annotations

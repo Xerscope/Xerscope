@@ -510,16 +510,17 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "d1",
         (
             "Working days the finish comes forward if this task's remaining duration were 0. A maximum. Do not add two "
-            "tasks. Recalculated: P6 has no such field. Blank for a level of effort, a milestone, a complete or "
-            "deleted task, and everywhere when the recalculated finish is not P6's. Term: S. Devaux; "
-            "docs/formulas.md §5.7."
+            "tasks. An xerscope indicator, recalculated, in none of P6, DCMA 14-Point and DECM. Blank for a level of "
+            "effort, a milestone, a complete or deleted task, and everywhere when the recalculated finish is not P6's. "
+            "Term: S. Devaux; docs/formulas.md §5.7."
         ),
     ),
     "first_remaining_d": (
         "First remaining duration (wd)",
         "d1",
         "Remaining duration in the first update loaded that holds the task not started, in days of its calendar. Blank "
-        "when the task has started or is not shorter now. Source: UFGS 01 32 01.00 10, 3.9.1.",
+        "when the task has started or is not shorter now. An xerscope indicator, in none of P6, DCMA "
+        "14-Point and DECM; the practice is named in UFGS 01 32 01.00 10, 3.9.1.",
     ),
     "path_source": ("Path read from", "text", ""),
     "on_path": ("On the path", "int", ""),
@@ -617,6 +618,6 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Actual / forecast",
         "pct",
         "100 x actual finishes / forecast finishes. Over 100 % when tasks nobody had forecast were finished too. Not "
-        "the CEI, which counts only the tasks forecast.",
+        "the BEI of the DCMA 14-Point, which counts against the baseline.",
     ),
 }

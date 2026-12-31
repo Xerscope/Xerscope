@@ -850,8 +850,8 @@ au rythme réel et au rythme de la Baseline. Procédez comme suit sur la page **
    viennent après la suivent.
 7. Dans **Forecast against actual finishes** (Fins prévues et fins réelles), voyez ce que chaque mise à jour précédente
    prévoyait et ce que le chantier a fini ensuite. **Actual / forecast** (Réel / prévu) peut dépasser 100 %, car toute fin
-   compte, prévue ou non ; une fin déclarée en retard le fait baisser. Ce n'est pas le CEI, qui ne compte que les tâches
-   prévues. Avec une partie choisie, un graphique trace les prévisions précédentes, une ligne fine chacune, sur la ligne
+   compte, prévue ou non ; une fin déclarée en retard le fait baisser. Ce n'est pas le BEI du DCMA 14-Point, qui
+   compte par rapport à la baseline. Avec une partie choisie, un graphique trace les prévisions précédentes, une ligne fine chacune, sur la ligne
    épaisse des fins faites. Il faut au moins deux mises à jour.
 8. Dans **Tasks forecast to finish** (Tâches dont la fin est prévue), lisez les tâches, celles déjà dues en premier, avec
    leur % complete et leur marge totale. Sélectionnez une ligne : le bouton au-dessus du tableau l'ouvre dans le Gantt.

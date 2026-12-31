@@ -224,7 +224,8 @@ with top:
         store,
         snapshot,
         lead="How many tasks this update forecasts to finish in the next weeks, beside what the site has finished so "
-        "far. It does not say that the project will be late.",
+        "far. It does not say that the project will be late. "
+        "An xerscope indicator, in none of P6, DCMA 14-Point and DECM.",
         baseline=baseline,
     )
 if snapshot.data_date is None:

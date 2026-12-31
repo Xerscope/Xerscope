@@ -2420,7 +2420,7 @@ flowchart TD
   depuis le premier début réel, et `forecast_ratio` est `forecast_finishes` / `average_actual_rate`.
   Pour une mise à jour précédente, `actual_finishes` est le nombre de fins réelles que cette mise à jour
   date dans les semaines de l'autre, et `actual_forecast_pct` = 100 × `actual_finishes` /
-  `forecast_finishes` : deux comptes, ni un CEI ni un PPC. `no_float_left` compte les fins prévues dont
+  `forecast_finishes` : deux comptes, ni un BEI ni un PPC. `no_float_left` compte les fins prévues dont
   la marge totale dans le fichier est de 0 ou moins.
 - **Entonnoir** : activités de la mise à jour (30) → hors jalons et Level of Effort (25) → non
   terminées (19) → comptées : Finish dans les 4 semaines (5). Sur les 25, 5 sont finies au plus tard
@@ -2436,9 +2436,8 @@ flowchart TD
   `forecast_not_in_baseline`, vides sans elle. Sans Baseline, plus que `highest_actual_rate` donne
   `Above the highest actual rate; no baseline` (au-dessus du rythme déjà atteint ; pas de Baseline). Une
   comparaison demande un historique de deux fois les semaines à venir, et dix fins prévues et dix faites.
-- **Source** : GAO-16-89G, page 144, et NDIA PASEG v6.1, 10.4.8, pour les termes et la comparaison avec
-  le rythme passé ; xerscope pour les rythmes les plus hauts, l'ordre des parties, les mots et leurs
-  limites.
+- **Source** : xerscope, hors P6, DCMA 14-Point et DECM ; les dates et la marge totale sont celles de P6, et
+  les jalons et le Level of Effort sont laissés de côté comme dans le BEI (DCMA-14).
 - **Code** : `analysis/against_baseline/completion_rate/pace.py`, `pace_of_project`, `pace_by_part`,
   `pace_reading` ; `analysis/against_baseline/completion_rate/asked_finishes.py`, `finishes_asked_funnel` ;
   `analysis/against_baseline/completion_rate/past_promises.py`, `past_promises`, `promise_curves` ;

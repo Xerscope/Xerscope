@@ -1,10 +1,8 @@
 """Completion rate, the past forecasts: what each past update forecast to finish, beside what the site then finished.
 
-Sources. NDIA, Planning & Scheduling Excellence Guide v6.1, section 10.4.8: "Forecast Finish (Cumulative) - Cumulative
-actual finishes plus the total number of tasks with Forecast Finish on or prior to the end of each status period.";
-"Avoid including LOE, Summary tasks"; "If Milestones are included, understand the impact they may have on the results."
-The guide draws the forecast of the update shown; keeping those of the past updates beside it, the share kept and the
-number of promises drawn are definitions of the project. Every expected value is counted by hand in its docstring.
+Sources. The dates are P6's (Finish, Actual Finish). The population leaves out milestones and level of effort, as BEI
+does (DCMA 14-Point, check 14). The curves, the share kept and the number of forecasts drawn are definitions of the
+project. Every expected value is counted by hand in its docstring.
 
 The site of every schedule here, unless its test says otherwise: 80 tasks, T01 to T80, calendar C8, updates every Monday
 08:00 from 2026-06-01. Each update asks for the open tasks in order, 10 on each coming Friday 17:00: 5, 12, 19 and 26
@@ -247,8 +245,8 @@ def test_a_finish_dated_after_the_status_date_is_not_finished_then():
 
 @pytest.mark.oracle("standard")
 def test_milestones_and_level_of_effort_are_out_of_the_three_counts():
-    """Equivalence class, PASEG 10.4.8, by hand: a milestone and a level of effort, finished on Tuesday 2 June in the
-    updates from 8 June, asked for that day in the one of 1 June, change none of the counts of the kept site."""
+    """Equivalence class, population of BEI, by hand: a milestone and a level of effort, finished on Tuesday 2 June
+    in the updates from 8 June, asked for that day in the one of 1 June, change none of the counts of the kept site."""
     kinds = {"MILESTONE": FM, "LOE": {"task_type": "TT_LOE"}}
     day = "2026-06-02 17:00"
     first = site_tasks(0) + [due_at(code, day, **kind) for code, kind in kinds.items()]

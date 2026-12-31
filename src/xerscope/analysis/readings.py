@@ -993,7 +993,8 @@ READINGS: dict[str, Reading] = {
             "finished, left: still open, left: deleted), its total float in the earlier update, then the task as "
             "the later update holds it, with its first remaining duration when it was shortened before the start. "
             "Once asked for, the critical path drag: the working days the finish comes forward with the remaining "
-            "duration of this task alone at 0, largest first."
+            "duration of this task alone at 0, largest first. The first remaining duration and the drag are xerscope "
+            "indicators, in none of P6, DCMA 14-Point and DECM."
         ),
         source="AACE RP 29R-03 3.4.E.9 and SVP 2.3.B.6; S. Devaux for the drag; docs/formulas.md §5.2, §5.7 and §5.11",
     ),
@@ -1209,20 +1210,16 @@ READINGS: dict[str, Reading] = {
             "Within the highest actual rate: the site already finished as many. Above the highest actual rate: more "
             "than it ever did, no more than the baseline planned at its busiest, often a normal ramp-up. Above the "
             "highest actual and baseline rates: more than both. Not enough history: the site started less than twice "
-            "these weeks ago. Fewer than 10 finishes were forecast or made: too few to compare. PASEG v6.1, 10.4.8, "
-            'compares these rates to find a "bow wave", tasks that "continually slip into the future". The page shows '
-            "what to compare; it does not declare one."
+            "these weeks ago. Fewer than 10 finishes were forecast or made: too few to compare."
         ),
         conclude=(
-            'when the forecast is much higher than the actual rates, "a closer look should be taken at the type of '
-            'tasks that are scheduled" (NASA Schedule Management Handbook, 7.3.3.1.2). Then ask what will be '
+            "when the forecast is much higher than the actual rates, look at the tasks it holds, then ask what will be "
             "different: a second crew, another sequence, a later date. Above the baseline rate too, look first at the "
             "finishes that are not in the baseline."
         ),
         source=(
-            "GAO-16-89G p. 144, NDIA PASEG v6.1 10.4.8 and the NASA Schedule Management Handbook 7.3.3.1.2 for the "
-            "comparison with the past rate; the highest rates, the limits of ten finishes and of twice the weeks, and "
-            "the words are xerscope's (docs/formulas.md §4)."
+            "An xerscope indicator, in none of P6, DCMA 14-Point and DECM. The dates are P6's; the rates, "
+            "the limits of ten finishes and of twice the weeks, and the words are xerscope's (docs/formulas.md §4)."
         ),
     ),
     "pace_parts": Reading(
@@ -1242,8 +1239,8 @@ READINGS: dict[str, Reading] = {
             "highest actual rate, read Not in the baseline too: work added since may explain the gap."
         ),
         source=(
-            "Gabai et al. 2026 (IGLC 34) for a rate read phase by phase; the total float is P6's; the parts, their "
-            "order and the words are xerscope's (docs/formulas.md §4)."
+            "An xerscope indicator, in none of P6, DCMA 14-Point and DECM. The total float is P6's; the "
+            "parts, their order and the words are xerscope's (docs/formulas.md §4)."
         ),
     ),
     "pace_promises": Reading(
@@ -1259,8 +1256,8 @@ READINGS: dict[str, Reading] = {
         ),
         conclude="when the dashed line climbs as the thin ones did, ask what is different before you accept it.",
         source=(
-            "NDIA PASEG v6.1 10.4.8 for the cumulative forecast finishes; the past forecasts kept beside it, the share "
-            "and the eight lines are xerscope's (docs/formulas.md §4)."
+            "An xerscope indicator, in none of P6, DCMA 14-Point and DECM. The dates are P6's; the lines and "
+            "the share are xerscope's (docs/formulas.md §4)."
         ),
     ),
     "pace_promises_table": Reading(
@@ -1272,13 +1269,12 @@ READINGS: dict[str, Reading] = {
             "name, whatever it forecast under the old one."
         ),
         meaning=(
-            "Actual / forecast compares two counts, so it can pass 100 %: every finish counts, forecast or not. The "
-            "Current Execution Index (CEI) of PASEG v6.1, 10.4.5, is another figure: it counts only the tasks "
-            'forecast, "the number of those tasks that actually did finish". It is no PPC either, which follows the '
-            "commitments one by one."
+            "Actual / forecast compares two counts, so it can pass 100 %: every finish counts, forecast or not. It is "
+            "not the BEI of the DCMA 14-Point (DCMA-14), which counts the finishes against the baseline, nor a PPC, "
+            "which follows the commitments one by one."
         ),
         conclude="when a share is low, look first for finishes reported late, then ask what delayed the others.",
-        source="xerscope (docs/formulas.md §4); NDIA PASEG v6.1 10.4.5 for the CEI, which this is not.",
+        source="An xerscope indicator, in none of P6, DCMA 14-Point and DECM (docs/formulas.md §4).",
     ),
     "pace_asked": Reading(
         how=(
@@ -1291,7 +1287,7 @@ READINGS: dict[str, Reading] = {
             "act on those with no float left; a delay on a task with float does not move the finish yet."
         ),
         source=(
-            "NDIA PASEG v6.1 10.4.8 for leaving out milestones and LOE; the dates are P6's, the list is xerscope's "
+            "The dates are P6's; milestones and LOE are left out, as in BEI (DCMA-14); the list is xerscope's "
             "(docs/formulas.md §4)."
         ),
     ),

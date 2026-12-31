@@ -584,9 +584,9 @@ the longest delay. The list is xerscope's: neither P6 nor the PAM defines it. Pi
 
 **Completion rate** (`pace_of_project(update, baseline)`, `analysis/against_baseline/completion_rate/pace.py`; [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)): the
 finishes the update forecasts in the next n = 4, 8 and 13 weeks, beside those the site made in as much working time.
-Terms: PASEG v6.1, 10.4.8, Schedule Rate Chart ("comparing historical monthly completion rates to forecasted monthly
-completion rates"). Population, in the update and in the baseline: `discrete_tasks`, milestones and LOE left out (same
-section). Clock (`analysis/schedule/finish_windows.py`): the working minutes of the project calendar from the status
+An indicator of xerscope's own, in none of P6, DCMA 14-Point and DECM: the dates and the total float are P6's.
+Population, in the update and in the baseline: `discrete_tasks`, milestones and LOE left out as in BEI (DCMA-14).
+Clock (`analysis/schedule/finish_windows.py`): the working minutes of the project calendar from the status
 date D, negative before it. `until` = D + 7n calendar days, as a P6 filter "Finish is on or before"; W = the working
 minutes from D to `until`. A past window (x − W, x] is W long too, so a shutdown to come shortens it. A finish made:
 complete, `act_end_date <= D`. `forecast_finishes` goes by date, the windows by working time: a finish in the time off
@@ -602,7 +602,7 @@ right after D is forecast, but stands at 0, the start that (0, W] leaves out. `f
 | `average_actual_rate` | `finished × W / history`, `history` = working minutes from the first actual start (on or before D) to D; blank while `history < 2 W` |
 | `highest_actual_rate` | the most finishes made in any past window (`most_in_window`: the fullest one always ends on a finish) |
 | `highest_baseline_rate` | the same maximum on `bl_finish`, over the whole baseline; blank, with `forecast_not_in_baseline`, without a baseline or with the planned dates of the update itself |
-| `forecast_ratio` | `forecast_finishes / average_actual_rate` (GAO-16-89G p. 144: 30 forecast where 15 were done is 2); blank when the average is blank or 0; in the CSV only |
+| `forecast_ratio` | `forecast_finishes / average_actual_rate` (30 forecast where 15 were done is 2); blank when the average is blank or 0; in the CSV only |
 | `weeks_wd`, `history_wd` | working days of W and of `history` on the project calendar |
 | `finished`, `open_tasks` | finishes made; activities not complete |
 
@@ -622,9 +622,7 @@ right after D is forecast, but stands at 0, the start that (0, W] leaves out. `f
 The page counts apart, under the table, the open activities without a finish and the complete ones without an actual
 finish on or before D (`left_out_note`). The sentence at the top (`rates_sentence`, then `last_forecast_over`) reads the
 weeks picked: the forecast, the three rates, and what came of the last forecast that is over; what has no data is left
-out. GAO and PASEG ask for the comparison with the past rate; so does the NASA Schedule Management Handbook (2020
-revision), 7.3.3.1.2, which adds that "a closer look should be taken at the type of tasks that are scheduled". The
-highest rates, the words and the two limits (`HISTORY_WINDOWS`, `LEAST_FINISHES`) are xerscope's. Pinned by
+out. The rates, the words and the two limits (`HISTORY_WINDOWS`, `LEAST_FINISHES`) are xerscope's. Pinned by
 tests/test_pace.py and tests/test_completion_rate.py.
 
 *By part of the work* (`pace_by_part(update, baseline, grouping, weeks)`): the same columns and words for each part,
@@ -643,8 +641,8 @@ parts add up to the project's; the highest rates do not, since the parts need no
 | `lowest_total_float_d` | the lowest `total_float_hr_cnt / hours per day` of these forecast finishes, each on its own calendar; blank when none has a float |
 
 Order: `no_float_left` from the largest, then `lowest_total_float_d` from the smallest, blank last, then the name. It
-says where a late finish may move the project's, not who will be late. Gabai et al. (2026) read the capability of "each
-phase"; the parts and their order are xerscope's. Pinned by tests/test_pace_by_part.py and tests/test_completion_rate.py.
+says where a late finish may move the project's, not who will be late. The parts and their order are
+xerscope's. Pinned by tests/test_pace_by_part.py and tests/test_completion_rate.py.
 
 *Tasks forecast to finish* (`finishes_asked_funnel(update, weeks, part)`, `analysis/against_baseline/completion_rate/asked_finishes.py`): the
 tasks `forecast_finishes` counts, over the weeks picked, for the project or one part (`WorkPart`: a grouping and one of
@@ -671,17 +669,14 @@ a task recoded since is forecast for one part and finished by another. Without t
 and `finished_then` are blank, not 0. A WBS or a code value renamed since that update is another part: the update then
 reads 0 forecast under the new name, whatever it forecast under the old one. No rename is guessed; the page says it.
 
-`actual_forecast_pct` is not the Current Execution Index (PASEG v6.1, 10.4.5), which compares "the number of tasks and
-milestones (if desired) forecasted to finish within the status period to the number of those tasks that actually did
-finish within the status period": the CEI counts only the tasks forecast and cannot pass 1.00; here every finish counts,
+`actual_forecast_pct` is not BEI (DCMA-14), which counts the finishes against the baseline's dates. Every finish counts,
 and the share can pass 100 %, since a finish nobody had forecast counts too: a task added since, one forecast later, or
 one j already gave a finish after Dj. Nor is it a PPC, which follows the commitments one by one. A finish reported late
 (open in j, given later an actual finish on or before Dj) is in `forecast_finishes` and not in `actual_finishes`: it
 lowers the share, and the page says it.
 
 The chart (`promise_curves`), drawn for one part of the work, adds up finishes, one point per day with a finish, valid
-until the next. PASEG v6.1, 10.4.8: "Forecast Finish (Cumulative) – Cumulative actual finishes plus the total number of
-tasks with Forecast Finish on or prior to the end of each status period." A forecast starts at (Dj, `finished_then`),
+until the next. A forecast starts at (Dj, `finished_then`),
 where the finishes already due stand too, and ends at (`until`, `finished_then + forecast_finishes`). The baseline stops
 at the end of the weeks to come; it is not drawn from the planned dates of the update itself. At most eight past updates
 are drawn (`PROMISES_DRAWN`): the first, the latest and six evenly spaced, the index rounded. The past forecasts kept

@@ -56,16 +56,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Finishes to come, a page under Progress: the finishes the plan asks for in the next 4, 8 and 13 weeks, beside the most
   the site ever finished in as much working time, its average and the busiest window of the baseline. After the counts, a
   word says whether the site held as many before, or the baseline planned it; the page lists its limits. No score and no
-  threshold (GAO-16-89G p. 144 and NDIA PASEG v6.1 10.4.8 for the comparison with the past rate; the words are
-  xerscope's, ADR-0052).
+  threshold (an xerscope indicator, in none of P6, DCMA 14-Point and DECM; ADR-0052).
 - Finishes to come: the same comparison by WBS level 1 or by a task code (**Read by**), over the next 4, 8 or 13 weeks
   (**Window**), the parts asked for more than they ever did first. The total hides the trade to call: a part that ends
   makes up for one that must double. The CSV of the parts says what they are split by, and the anonymised CSVs of the
-  page keep the words of the comparison (Gabai et al. 2026 for a pace read phase by phase; the parts and their order are
-  xerscope's).
+  page keep the words of the comparison (the parts and their order are xerscope's).
 - Finishes to come: the tasks the plan asks to finish in the window, for the whole project or one part of the work
   (**Part of the work**), those already due first, in a table, in the Gantt and as a CSV. The steps say what was left
-  out (NDIA PASEG v6.1, 10.4.8, for milestones and level of effort); the list and its order are xerscope's.
+  out (milestones and level of effort, as in BEI); the list and its order are xerscope's.
 - `xerscope recovery FILE`: the working days each driving task, lag or date holds the finish of one update, or of a
   milestone (`--milestone ID`), each found by recalculating the schedule without it; the lag after a complete task
   counts while it runs. This is the critical path drag, by its published definition; P6 has no such field. The days of
@@ -75,8 +73,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   updates promised**), for the whole project or one part of the work: a sentence on the last promise that is over, the
   cumulative finishes with up to eight past promises drawn over them, and the figures of every update in a table and a
   CSV. The share done / asked compares two counts and is no PPC; a finish reported late lowers it, and a part renamed
-  since an update reads as asked of nothing by it (NDIA PASEG v6.1, 10.4.8, for the cumulative forecast; the past
-  forecasts kept beside it are xerscope's).
+  since an update reads as asked of nothing by it.
 - PPC & progress: the total float of each commitment's task, as the update that closes the week gives it, in days of
   the task's calendar (Oracle, P6 help, View activity float values). The missed come first, the lowest float first, and
   a sentence names those with a total float of 0 or less: the ones to ask a recovery date for. Blank, not 0, when the
@@ -141,8 +138,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   running it twice. No figure changes.
 - Debug no longer compares the assignment dates again after the Integrity checks did (INT-03): the table is kept with
   the update. No figure changes.
-- Finishes to come is now **Completion rate**, in the terms of NDIA PASEG v6.1, 10.4.8: forecast finishes, highest and
-  average actual rate, highest baseline rate, actual / forecast (which is not the CEI: it counts every finish). No count
+- Finishes to come is now **Completion rate**, in planning terms: forecast finishes, highest and
+  average actual rate, highest baseline rate, actual / forecast (which is not BEI, counted against the baseline). No count
   changes; the page keeps its address, and the CSV files take the new names. The parts of the work come by the number
   of forecast finishes with a total float of 0 or less, then by the lowest total float, two new columns. One sentence
   follows the weeks picked and says what came of the last forecast that is over. The tasks show their % complete, with

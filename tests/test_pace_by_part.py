@@ -1,11 +1,9 @@
 """Completion rate, by part of the work: each part beside its own past and its own share of the baseline.
 
-Sources. Gabai et al. (2026), IGLC 34, doi 10.24928/2026/0149: "The demonstrated capability of each phase was
-estimated from the average production rates observed in the portfolio over the analysed period": a pace is read part by
-part. The comparison itself is the one of ``test_pace``, whose clock is used here (status date Monday 2026-06-29 08:00,
-Monday to Friday, 8 h; working day -1 is Friday 26 June, 1 is Monday 29 June; the next 4 weeks are 20 working days).
-How a part is named and in which order the parts come are definitions of the project. Every expected value is counted by
-hand in its docstring.
+Sources. An indicator of xerscope's own, in none of P6, DCMA and DECM. The comparison itself is the one of
+``test_pace``, whose clock is used here (status date Monday 2026-06-29 08:00, Monday to Friday, 8 h; working day -1 is
+Friday 26 June, 1 is Monday 29 June; the next 4 weeks are 20 working days). How a part is named and in which order the
+parts come are definitions of the project. Every expected value is counted by hand in its docstring.
 """
 
 from __future__ import annotations

@@ -808,7 +808,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_shortened_durations_page.py` | the same on the Delay analysis page: the sentence under the cards and the column of the Longest path table, dates counted by hand |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_baseline_lookahead.py` | what the baseline asks for in the next four weeks: hand-dated tasks, the bounds of the 28 days, the page with and without a baseline |
-| `test_pace.py` | the completion rate: the published ratios of GAO and Gabai et al., the bounds of the windows and of the guards, each word, relations that hold on any schedule, the page with and without a baseline |
+| `test_pace.py` | the completion rate: the ratios of two hand cases, 30 / 15 and 116 / 35, the bounds of the windows and of the guards, each word, relations that hold on any schedule, the page with and without a baseline |
 | `test_pace_by_part.py` | the same by part of the work: each trade against its own past, the part of a baseline task deleted, recoded or renamed with its WBS since, the order of the parts, the counts that add up to the project's, the two controls and the CSV of the page |
 | `test_asked_finishes.py` | the tasks behind the forecast finishes: what each step leaves out, the order and those already due, the part of each task, as many tasks as the number of every row and every choice of weeks, the page to the Gantt and back |
 | `test_past_promises.py` | the past forecasts: sites that finish all, half or more than what is forecast, the two ends of the weeks to the minute, a finish reported late, a part, a file without its code and a part renamed since, the curves, the chart, the page |

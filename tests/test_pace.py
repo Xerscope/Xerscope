@@ -1,14 +1,10 @@
 """Completion rate: the finishes forecast in the next weeks, beside the highest actual and baseline rates over as much
 working time.
 
-Sources. GAO-16-89G, Schedule Assessment Guide, p. 144: "if on average 15 detail activities have been accomplished
-per 2-week period yet forecasts imply that 30 detail activities need to be completed every 2 weeks to finish on time,
-the schedule is most likely unrealistic." NDIA, Planning & Scheduling Excellence Guide v6.1, section 10.4.8: compare
-"historical monthly completion rates to forecasted monthly completion rates", "Avoid including LOE, Summary tasks",
-"Every task in the schedule has to be baselined for the chart to be useful." Gabai et al. (2026), IGLC 34, doi
-10.24928/2026/0149: 116 / 35 = 331 %. The fullest past window, the busiest window of the baseline, the two guards (two
-windows of history, ten finishes) and the words are definitions of the project: their expected values are counted by
-hand below.
+Sources. The population leaves out milestones and level of effort, as BEI does (DCMA 14-Point, check 14). The rates,
+the fullest past window, the busiest window of the baseline, the two guards (two windows of history, ten finishes) and
+the words are definitions of the project, in none of P6, DCMA and DECM: their expected values are counted by hand
+below.
 
 The clock of every schedule here: calendar C8, Monday to Friday, 08:00-12:00 and 13:00-17:00, status date Monday
 2026-06-29 08:00. Working day -1 is Friday 26 June, -60 is Monday 6 April (its one holiday, 3 April, is before), 1 is
@@ -101,7 +97,7 @@ def sentence_of(tasks: list[dict], baseline: Baseline | None = None, **fields) -
 
 @pytest.mark.oracle("standard")
 def test_thirty_asked_where_fifteen_were_done_every_two_weeks_is_twice_the_average():
-    """Equivalence class, GAO-16-89G p. 144. Six blocks of 10 working days, 3 finishes on each of the first five days
+    """Equivalence class, by hand. Six blocks of 10 working days, 3 finishes on each of the first five days
     of a block: 90 finishes in 60 days. Average 90 x 10 / 60 = 15; any 10 days in a row hold 15; ratio 30 / 15 = 2."""
     days = [day + offset for day in range(-60, 0, 10) for offset in range(5) for _ in range(3)]
     rows = pace.pace_of_project(update_of(finished_on(days) + asked_tasks(30)), None, windows=(2,))
@@ -119,7 +115,7 @@ def test_thirty_asked_where_fifteen_were_done_every_two_weeks_is_twice_the_avera
 
 @pytest.mark.oracle("standard")
 def test_a_peak_of_116_against_35_a_month_is_331_per_cent():
-    """Equivalence class, Gabai et al. 2026: "331%", 116 / 35. Three blocks of 20 working days, 7 finishes on each of
+    """Equivalence class, by hand: 116 / 35 is 331 %. Three blocks of 20 working days, 7 finishes on each of
     the first five days of a block: 105 finishes in 60 days. Average 105 x 20 / 60 = 35; ratio 116 / 35 = 3.314."""
     days = [day + offset for day in range(-60, 0, 20) for offset in range(5) for _ in range(7)]
     row = next_four_weeks(finished_on(days) + asked_tasks(116))
@@ -250,7 +246,7 @@ TWO_OPEN = open_until(f"{working_day(3)} 17:00", prefix="A") + open_until(f"{wor
 
 @pytest.mark.oracle("standard")
 def test_milestones_level_of_effort_and_summaries_are_out_of_both_sides():
-    """Equivalence class, PASEG 10.4.8 ("Avoid including LOE, Summary tasks"), by hand: 2 tasks open, one due on day 3
+    """Equivalence class, population of BEI, by hand: 2 tasks open, one due on day 3
     and one since 26 June; 60 finished. The open and the finished milestone, the LOE, the WBS summary, the finish
     dated the day after the status date and the complete task without a finish are in neither count."""
     row = next_four_weeks(finished_on(STEADY_DAYS) + TWO_OPEN + NOT_COUNTED)
@@ -391,7 +387,7 @@ def test_without_a_baseline_the_word_stops_at_never_held(has_planned_dates):
 
 @pytest.mark.oracle("standard")
 def test_milestones_and_level_of_effort_are_out_of_the_baseline_too():
-    """Equivalence class, PASEG 10.4.8, by hand: 20 tasks, a start milestone and an LOE finish on one day: 20."""
+    """Equivalence class, population of BEI, by hand: 20 tasks, a start milestone and an LOE finish on one day: 20."""
     day = f"{working_day(5)} 17:00"
     others = open_until(day, prefix="M", **SM) + open_until(day, prefix="L", task_type="TT_LOE")
     row = next_four_weeks(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(20) + others))
@@ -400,7 +396,7 @@ def test_milestones_and_level_of_effort_are_out_of_the_baseline_too():
 
 @pytest.mark.oracle("standard")
 def test_the_finishes_asked_that_the_baseline_lacks_are_counted():
-    """Equivalence class, PASEG 10.4.8 ("Every task in the schedule has to be baselined"), by hand: the baseline holds
+    """Equivalence class, by hand: the baseline holds
     16 of the 21 tasks asked and 4 deleted since, 20 finishes on one day. 21 - 16 = 5 are not in it."""
     deleted = open_until(f"{working_day(5)} 17:00", 4, prefix="DELETED")
     baseline = baseline_of(asked_tasks(16) + deleted)
@@ -638,7 +634,7 @@ def test_a_window_lasts_the_working_minutes_of_its_weeks(weeks, working_days):
 
 @pytest.mark.oracle("standard")
 def test_discrete_tasks_leave_out_milestones_and_level_of_effort():
-    """Equivalence class, PASEG 10.4.8: both kinds of milestone and the LOE go, the task and the open one stay."""
+    """Equivalence class, population of BEI: both kinds of milestone and the LOE go, the task and the open one stay."""
     day = f"{working_day(5)} 17:00"
     tasks = [
         *finished_on([-1]),

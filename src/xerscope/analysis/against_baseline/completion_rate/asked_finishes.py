@@ -1,7 +1,8 @@
 """The tasks behind the number of finishes forecast, for the project or one part of the work, step by step.
 
-The number is the ``forecast_finishes`` of ``pace.pace_of_project`` and ``pace.pace_by_part``; NDIA PASEG v6.1, 10.4.8,
-for leaving out milestones and level of effort. The steps, their order and the order of the tasks are xerscope's.
+The number is the ``forecast_finishes`` of ``pace.pace_of_project`` and ``pace.pace_by_part``. Milestones and level of
+effort are left out, as in BEI (DCMA 14-Point, check 14). The steps, their order and the order of the tasks are
+xerscope's.
 """
 
 from __future__ import annotations

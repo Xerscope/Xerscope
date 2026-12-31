@@ -1,10 +1,8 @@
 """Completion rates: the finishes forecast in the next weeks, beside the actual and the baseline rates.
 
-GAO-16-89G p. 144 compares the finishes forecast with the average finished so far; NDIA PASEG v6.1, 10.4.8, compares
-historical with forecast completion rates to find a wave of work pushed forward, hence the terms. Gabai et al. (2026),
-IGLC 34, read the capability "of each phase": hence the same figures part by part. The highest rates, over any past
-window of as much working time and any window of the baseline, the two guards, the words, the parts and their order are
-xerscope's (docs/adr/0052).
+An indicator of xerscope's own, in none of P6, DCMA 14-Point and DECM: the dates and the total float are P6's, the
+rates, over any past window of as much working time and any window of the baseline, the two guards, the words, the parts
+and their order are xerscope's (docs/adr/0052).
 """
 
 from __future__ import annotations

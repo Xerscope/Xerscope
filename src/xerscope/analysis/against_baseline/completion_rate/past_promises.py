@@ -1,10 +1,7 @@
 """What each past update forecast to finish in its next weeks, beside what the site then finished.
 
-NDIA PASEG v6.1, 10.4.8, draws the "Forecast Finish (Cumulative)" of the update shown: "Cumulative actual finishes plus
-the total number of tasks with Forecast Finish on or prior to the end of each status period." Keeping the forecasts of
-the past updates beside it, the share actual / forecast and the number drawn are xerscope's (docs/formulas.md 4). That
-share is not the Current Execution Index of PASEG 10.4.5, "the number of those tasks that actually did finish": it
-counts every finish, forecast or not.
+The dates are P6's; the cumulative curves, the share actual / forecast and the number drawn are xerscope's
+(docs/formulas.md 4). That share is not BEI (DCMA 14-Point, check 14), which counts against the baseline's dates.
 """
 
 from __future__ import annotations

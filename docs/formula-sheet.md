@@ -2249,7 +2249,7 @@ flowchart TD
   actual start, and `forecast_ratio` is `forecast_finishes` / `average_actual_rate`. For an earlier
   update, `actual_finishes` is the number of actual finishes this update dates in that update's
   weeks, and `actual_forecast_pct` = 100 × `actual_finishes` / `forecast_finishes`: two counts,
-  neither a CEI nor a PPC. `no_float_left` counts the forecast finishes whose total float in the file
+  neither a BEI nor a PPC. `no_float_left` counts the forecast finishes whose total float in the file
   is 0 or less.
 - **Funnel**: activities of the update (30) → not milestones, not level of effort (25) → open (19)
   → counted: Finish within 4 weeks (5). Of the 25, 5 are finished on or before the data date and 1
@@ -2263,9 +2263,8 @@ flowchart TD
   `forecast_not_in_baseline`, blank without one. Without a baseline, more than `highest_actual_rate`
   reads `Above the highest actual rate; no baseline`. A comparison needs a history of twice the weeks
   to come, and ten finishes forecast and ten made.
-- **Source**: GAO-16-89G, page 144, and NDIA PASEG v6.1, 10.4.8, for the terms and the comparison
-  with the past rate; xerscope for the highest rates, the order of the parts, the words and their
-  limits.
+- **Source**: xerscope, in none of P6, DCMA 14-Point and DECM; the dates and the total float are P6's, and
+  milestones and level of effort are left out as in BEI (DCMA-14).
 - **Code**: `analysis/against_baseline/completion_rate/pace.py`, `pace_of_project`, `pace_by_part`, `pace_reading`;
   `analysis/against_baseline/completion_rate/asked_finishes.py`, `finishes_asked_funnel`;
   `analysis/against_baseline/completion_rate/past_promises.py`, `past_promises`, `promise_curves`;

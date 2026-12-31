@@ -15,8 +15,7 @@ from ...xer import Snapshot
 def discrete_tasks(tasks: pd.DataFrame) -> pd.DataFrame:
     """Return ``tasks`` less milestones and level of effort.
 
-    NDIA PASEG v6.1, 10.4.8: "Avoid including LOE, Summary tasks and repetitive CDRL delivery task strings in the Rate
-    Chart"; it also warns that milestones weigh on the results. WBS summaries are already out of ``Snapshot.by_code``.
+    The population of BEI (DCMA 14-Point, check 14). WBS summaries are already out of ``Snapshot.by_code``.
     """
     return tasks[~tasks["is_milestone"] & ~tasks["is_loe"]]
 

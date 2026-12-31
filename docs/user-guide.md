@@ -732,7 +732,7 @@ baseline rates. Follow these steps on the **Completion rate** page:
 6. In **Part of the work**, keep the whole project or choose one part. The two sections below follow it.
 7. In **Forecast against actual finishes**, see what each earlier update forecast and what the site then finished.
    **Actual / forecast** can pass 100 %, since every finish counts, forecast or not; a finish reported late lowers it. It
-   is not the CEI, which counts only the tasks forecast. With a part chosen, a chart draws the earlier forecasts, one thin
+   is not the BEI of the DCMA 14-Point, which counts against the baseline. With a part chosen, a chart draws the earlier forecasts, one thin
    line each, over the thick line of the finishes made. It takes at least two updates.
 8. In **Tasks forecast to finish**, read the tasks, those already due first, with their % complete and their total float.
    Select a row: the button above the table opens it in the Gantt. To see them all there, open **Population, step by
