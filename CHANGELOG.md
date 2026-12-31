@@ -62,6 +62,27 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- A standard with a setting that means nothing is refused with a message: a slip or status period of 0 or less, a
+  negative limit, window or tolerance, `value_max` without `op = "between"`. A company standard read before can be
+  refused now.
+- The `bei` rule of your own standard with `missing_baseline = "ignore"` (the template's CUS-12): a finished task
+  without a baseline no longer counts as completed. The index can fall.
+- The `invalid_dates` rule of your own standard with `denominator = "started"`: a forecast date counts only on a
+  started task, so the count no longer holds tasks outside its base.
+- DECM 06A204b: the first and last tasks are found by their baseline date, not the instant, so every task starting
+  on the first day or finishing on the last is exempt. The count can fall.
+- DCMA-13 CPLI without a Must Finish By: of several finish milestones ending last together, the one with the least
+  margin to its baseline finish is measured (then the lowest Activity ID) instead of the highest Activity ID, and
+  the note names them; the value can change. One of them without a baseline finish gives n/a.
+- DCMA-13 CPLI without a Must Finish By: the note names the constraints of the finish milestone it measures, which
+  are not read. The value is unchanged.
+- DCMA-12 and 06A401a: n/a ("no open task to delay") instead of fail when only milestones and level of effort are
+  left open. The check then leaves the score.
+- DCMA-12 and 06A401a: when a finish date on the delayed activity absorbs part of the 600 wd, the note says how
+  much instead of "the whole delay reached the finish", and Schedule health opens that activity in Trace Logic. The
+  verdict is unchanged.
+- DCMA-12 and 06A401a: when P6's project finish (the latest early finish) is later than the finish the test
+  reads on the activities nothing follows, the note writes it too. The verdict is unchanged.
 - The CSV files of Earned value, the list of what the baseline asks for on PPC & progress, and the files of a check
   that reads a baseline say in a `note` column which baseline they were read on and how it was found; all but those
   of a check also give the earned value basis.

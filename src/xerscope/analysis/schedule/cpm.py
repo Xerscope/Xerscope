@@ -87,7 +87,7 @@ from pandas.errors import OutOfBoundsDatetime
 
 from ...xer import Snapshot
 from ...xer.calendar import TimeAxis, WorkCalendar
-from ...xer.model import axis_date_range
+from ...xer.model import CONSTRAINT, axis_date_range
 from .resource_placement import (
     Assignment,
     finish_run_from,
@@ -101,6 +101,7 @@ from .resource_placement import (
 START_LIKE = {"CS_MSO": "start", "CS_MSOA": "start", "CS_MEO": "finish", "CS_MEOA": "finish"}  # forward
 LATE_LIKE = {"CS_MSO": "start", "CS_MSOB": "start", "CS_MEO": "finish", "CS_MEOB": "finish"}  # backward
 MANDATORY = {"CS_MANDSTART": "start", "CS_MANDFIN": "finish"}
+HOLDING_A_FINISH = ("CS_MEO", "CS_MEOA", "CS_MANDFIN")  # the constraints that keep a finish late
 # What a mandatory date in the second slot is scheduled as: it bounds both passes and pins nothing
 AS_SECOND_CONSTRAINT = {"CS_MANDSTART": "CS_MSO", "CS_MANDFIN": "CS_MEO"}
 # On work under way, one of these in either slot removes both constraints from the backward pass
@@ -2619,6 +2620,7 @@ class CptResult:
     delayed: str | None = None
     shift_h: float = 0.0
     blocking: list[dict] = field(default_factory=list)
+    held_task: str = ""  # the delayed activity, when a date on it absorbed part of the delay
 
     def copy(self) -> CptResult:
         return replace(self, blocking=[dict(row) for row in self.blocking])
@@ -2637,11 +2639,14 @@ class _DelayOutcome:
     hours_per_day: float  # of the delayed activity's calendar
     base_finish: pd.Timestamp  # latest early finish of the end points, plain schedule
     delayed_finish: pd.Timestamp  # the same, delayed schedule
+    project_finish: pd.Timestamp  # latest early finish of the whole plain schedule (``Schedule.finish``)
     shift_hr: float  # from one finish to the other, working hours of the delayed activity's calendar
     own_move: pd.Timedelta  # how far the delayed activity's own finish moved
     end_move: pd.Timedelta  # how far the project's finish moved
     is_reached: bool  # the end points that finish the plain schedule moved
     shortened_hr: pd.Series  # task_code -> remaining hours an expected finish gave up (the delayed activity apart)
+    finish_date: str  # the finish constraint that sets the delayed activity's plain finish, "" without one
+    absorbed_hr: float  # the part of the delay ``finish_date`` kept off that finish
 
     @property
     def delay_hr(self) -> float:
@@ -2710,6 +2715,33 @@ def _end_points(snapshot: Snapshot, frame: pd.DataFrame) -> list[str]:
     return [code for code in scheduled_work if code not in has_successor]
 
 
+def _date_setting_the_finish(activity: pd.Series, axis: TimeAxis, finish: pd.Timestamp) -> str:
+    """The finish constraint of ``activity`` that sets ``finish``, as P6 names it with its date; "" when none
+    does: the date is then behind the finish the logic gives."""
+    for type_column, date_column in (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2")):
+        constraint, date = activity.get(type_column), activity.get(date_column)
+        if constraint in HOLDING_A_FINISH and pd.notna(date) and axis.between(date, finish) == 0:
+            return f"{CONSTRAINT[constraint]} date of {activity['task_code']} ({date:%Y-%m-%d})"
+    return ""
+
+
+def _held_by_a_date(
+    snapshot: Snapshot, activity: pd.Series, delay_hr: float, base: Schedule, late: Schedule
+) -> tuple[str, float]:
+    """The finish date that sets the delayed activity's plain finish, and the working hours of the delay it
+    absorbed there: the delay less the move of that finish. ("", 0) when no date does or nothing is absorbed."""
+    base_end, late_end = base.frame.at[activity["task_code"], "ef"], late.frame.at[activity["task_code"], "ef"]
+    dates = [date for date in (activity.get("cstr_date"), activity.get("cstr_date2")) if pd.notna(date)]
+    axis = TimeAxis(
+        snapshot.calendar(activity["clndr_id"]),
+        min([base_end, *dates]).date(),
+        (max([late_end, *dates]) + pd.Timedelta(days=1)).date(),
+    )
+    absorbed_hr = delay_hr - axis.between(base_end, late_end) / 60
+    finish_date = _date_setting_the_finish(activity, axis, base_end) if absorbed_hr > 1e-6 else ""
+    return (finish_date, absorbed_hr) if finish_date else ("", 0.0)
+
+
 def _delay_outcome(
     snapshot: Snapshot, target: pd.Series, delay_days: float, base: Schedule, late: Schedule
 ) -> _DelayOutcome:
@@ -2723,17 +2755,23 @@ def _delay_outcome(
     )
     ends = base.frame.loc[end_points, "ef"]
     shortened = _given_up_hr(snapshot, base, late)
+    finish_date, absorbed_hr = _held_by_a_date(
+        snapshot, target, delay_days * float(target["hours_per_day"]), base, late
+    )
     return _DelayOutcome(
         code=code,
         delay_days=delay_days,
         hours_per_day=float(target["hours_per_day"]),
         base_finish=base_finish,
         delayed_finish=delayed_finish,
+        project_finish=base.finish,
         shift_hr=axis.between(base_finish, delayed_finish) / 60,
         own_move=late.frame.at[code, "ef"] - base.frame.at[code, "ef"],
         end_move=delayed_finish - base_finish,
         is_reached=late.frame.loc[ends.index[ends == base_finish], "ef"].max() > base_finish,
         shortened_hr=shortened[(shortened > 1e-6) & (shortened.index != code)],
+        finish_date=finish_date,
+        absorbed_hr=absorbed_hr,
     )
 
 
@@ -2762,6 +2800,31 @@ def _move_note(outcome: _DelayOutcome) -> str:
     )
 
 
+def _project_finish_note(outcome: _DelayOutcome) -> str:
+    """P6's project finish when it is later than the finish the test reads: P6 takes "the latest early
+    finish date of the last activity" (Oracle, Backward pass), which a successor by its start alone may follow."""
+    if outcome.project_finish.date() <= outcome.base_finish.date():
+        return ""
+    return f"; P6's project finish is {outcome.project_finish:%Y-%m-%d}, on an activity this test does not end on"
+
+
+def _delay_reading(outcome: _DelayOutcome) -> str:
+    """Why the finish moved fewer working days than the delay, when nothing failed."""
+    if outcome.is_whole:
+        return ": a calendar effect, the whole delay reached the finish"
+    if outcome.passed:
+        return f": the delay reaches the finish, less float on {outcome.code}'s own finish or a calendar effect"
+    return ""
+
+
+def _absorbed_note(outcome: _DelayOutcome) -> str:
+    """What the finish date of the delayed activity took of the delay, in its working days."""
+    if not outcome.finish_date:
+        return ""
+    absorbed_wd = outcome.absorbed_hr / outcome.hours_per_day
+    return f"; the {outcome.finish_date} absorbed {absorbed_wd:.1f} of the {outcome.delay_days:g} wd"
+
+
 def _calendar_reading(snapshot: Snapshot, outcome: _DelayOutcome) -> str:
     """What the project calendar and the calendar days read, when the finish moved fewer working days
     than the delay on the delayed activity's calendar: a calendar effect is told from an absorbed delay."""
@@ -2774,11 +2837,7 @@ def _calendar_reading(snapshot: Snapshot, outcome: _DelayOutcome) -> str:
         / 60
         / (project.hours_per_day or outcome.hours_per_day)
     )
-    reading = ""
-    if outcome.is_whole:
-        reading = ": a calendar effect, the whole delay reached the finish"
-    elif outcome.passed:
-        reading = f": the delay reaches the finish, less float on {outcome.code}'s own finish or a calendar effect"
+    reading = "" if outcome.finish_date else _delay_reading(outcome)  # a date is said by _absorbed_note
     return (
         f" ({project_shift_wd:+.1f} wd on the project calendar; {outcome.end_move.days:+d} calendar days against "
         f"{outcome.own_move.days:+d} for {outcome.code}'s own finish{reading})"
@@ -2847,16 +2906,14 @@ def critical_path_test(snapshot: Snapshot, delay_days: float) -> CptResult:
 def _critical_path_result(snapshot: Snapshot, delay_days: float) -> CptResult:
     """Add ``delay_days`` to the first open activity of the critical path; the delay must reach the finish.
 
-    The finish is measured on the project's end points (activities that no scheduled work other than
-    a level of effort follows, level of effort left out), in working time of the delayed activity's
-    calendar. Pass = the whole delay reached it (further is a calendar effect), or part of it did
-    and nothing stopped the rest: the end points that finish the plain schedule moved and no
-    expected finish downstream gave up remaining duration. The part that did not arrive is float
-    on the delayed activity's own finish (it may be on the longest path by its start alone) or
-    calendars on the way; the note gives the amount. Fail = those end points do not move (nothing
-    follows the delayed finish, or a mandatory date or a link that binds nothing stops the delay),
-    or an expected finish absorbs part of it (once pushed past its date, its activity works its
-    stored remaining, or 0 without assignment before P6 26); the note names what it can.
+    The finish is measured on the project's end points (``_end_points``), in working time of the delayed
+    activity's calendar. Pass = the whole delay reached it (further is a calendar effect), or part of it did
+    and nothing stopped the rest: the end points that finish the plain schedule moved and no expected finish
+    downstream gave up remaining duration. The rest is float on the delayed activity's own finish (on the
+    longest path by its start alone), calendars on the way or a finish date on that activity; the note gives
+    the amount. Fail = those end points do not move (nothing follows the delayed finish, or a mandatory date
+    or a link that binds nothing stops the delay), or an expected finish absorbs part of it (past its date,
+    its activity works its stored remaining, or 0 without assignment before P6 26); the note names them.
     """
     try:
         base = schedule(snapshot)
@@ -2873,8 +2930,10 @@ def _critical_path_result(snapshot: Snapshot, delay_days: float) -> CptResult:
         return _schedule_failure(exc, code)
     outcome = _delay_outcome(snapshot, target, delay_days, base, late)
     note = _move_note(outcome) + _calendar_reading(snapshot, outcome)
+    note += _absorbed_note(outcome) + _project_finish_note(outcome)
     blocking: list[dict] = []
     if not outcome.passed:
         blocking, reasons = _what_stops_the_delay(snapshot, outcome)
         note += reasons
-    return CptResult(outcome.passed, note, code, outcome.shift_hr, blocking)
+    held_task = code if outcome.finish_date else ""
+    return CptResult(outcome.passed, note, code, outcome.shift_hr, blocking, held_task)

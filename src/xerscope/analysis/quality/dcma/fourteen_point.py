@@ -386,50 +386,80 @@ def dcma_12_critical_path_test(context, slip_days: float = DCMA_SLIP_DAYS) -> Ru
     missing predecessors or successors. The pamphlet gives no slip length, no task and no tolerance:
     600 working days and the first open task of the longest path are xerscope's choice (DECM 06A401a
     gives none either), and so is the reading of the result. Pass: the whole slip reaches the finish,
-    or part of it with nothing stopping the rest (float on the delayed task's own finish or calendars
-    on the way take the difference, given in the note). Fail: the activities that finish the project
-    do not move, or an expected finish downstream absorbs part of the slip. UNRESOLVED: how much of
-    the slip must arrive when the delayed task has float on its finish
+    or part of it with nothing stopping the rest (float on the delayed task's own finish, calendars on
+    the way or a finish date on that task take the difference, given in the note). Fail: the activities
+    that finish the project do not move, or an expected finish downstream absorbs part of the slip.
+    UNRESOLVED: how much of the slip must arrive when the delayed task has float on its finish
     """
     return critical_path_output(context, slip_days)
 
 
-Margin = tuple[RuleOutput | None, str, float, str, pd.Timestamp | None]
+Margin = tuple[RuleOutput | None, str, float, str, pd.Timestamp | None, str]
 
 
-def _baseline_margin(context, last_task) -> Margin:
-    """Margin of the open end milestone that finishes last to its baseline finish, in project working days.
+def _constraint_note(milestone: pd.Series) -> str:
+    """The constraints of the milestone the CPLI measures, which it does not read; "" without one."""
+    named = []
+    for type_column, date_column in (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2")):
+        constraint, date = milestone.get(type_column), milestone.get(date_column)
+        if constraint in CONSTRAINT:
+            on_date = f" {date:%Y-%m-%d}" if pd.notna(date) else ""
+            named.append(f"{CONSTRAINT[constraint]}{on_date}")
+    return f"; constraints of {milestone['task_code']}, not read: {', '.join(named)}" if named else ""
 
-    Returns (n/a output or None, milestone code, margin, baseline finish text, forecast finish of the
-    milestone): the CPL is measured to that same milestone (PAM §3.1.2.3, "the next program milestone
-    that is being measured").
-    """
-    snapshot = context.snapshot
-    if context.baseline is None:
-        return (
-            RuleOutput(note="no Must Finish By date and no baseline: no reference date for the float"),
-            "",
-            0,
-            "",
-            None,
-        )
-    activities = snapshot.activities
+
+def _last_finish_milestones(activities: pd.DataFrame) -> pd.DataFrame:
+    """The open finish milestones with the latest finish, by Activity ID; several when they end together."""
     ends = activities[
         ~activities["is_complete"] & ~activities["is_loe"] & (activities["task_type"] == "TT_FinMile")
     ].dropna(subset=["finish"])
+    return ends[ends["finish"] == ends["finish"].max()].sort_values("task_code")
+
+
+def _tie_note(activities: pd.DataFrame, measured: str) -> str:
+    """The finish milestones ending last with the measured one, which the CPLI does not measure."""
+    tied = _last_finish_milestones(activities)["task_code"].tolist()
+    if measured not in tied or len(tied) == 1:
+        return ""
+    others = [code for code in tied if code != measured]
+    return f"; {', '.join(others)} {'finishes' if len(others) == 1 else 'finish'} at the same instant"
+
+
+def _no_margin(note: str) -> Margin:
+    return RuleOutput(note=note), "", 0, "", None, ""
+
+
+def _baseline_margin(context) -> Margin:
+    """Margin of the open end milestone that finishes last to its baseline finish, in project working days.
+
+    Of several ending at that instant: the least margin, then the lowest Activity ID; one without a
+    baseline finish leaves the margin unknown. Returns (n/a output or None, milestone code, margin,
+    baseline finish text, forecast finish, what the note adds of its constraints and of the milestones
+    ending with it): the CPL is measured to that same milestone (PAM §3.1.2.3).
+    """
+    snapshot = context.snapshot
+    ends = _last_finish_milestones(snapshot.activities)
+    if context.baseline is None:
+        constraints = "".join(_constraint_note(end) for _, end in ends.iterrows())
+        return _no_margin(f"no Must Finish By date and no baseline: no reference date for the float{constraints}")
     if ends.empty:
-        note = "no Must Finish By date and no open finish milestone to measure the float on"
-        return RuleOutput(note=note), "", 0, "", None
-    end = ends.sort_values(["finish", "task_code"]).iloc[-1]
-    forecast = end["finish"]  # the stored finish it was chosen on, as the Must Finish By branch reads it
+        return _no_margin("no Must Finish By date and no open finish milestone to measure the float on")
+    forecast = ends["finish"].iloc[0]  # the stored finish it was chosen on, as the Must Finish By branch reads it
     if context.baseline.is_planned:
         # the planned finish of a not-started milestone is its early finish (Oracle 47222): margin 0
-        return None, end["task_code"], 0.0, f"{forecast:%Y-%m-%d}", forecast
-    baseline_finish = context.baseline.frame["bl_finish"].get(end["task_code"], pd.NaT)
-    if pd.isna(baseline_finish):
-        return RuleOutput(note=f"{end['task_code']} has no baseline finish"), "", 0, "", None
-    margin = snapshot.project_working_days(forecast, baseline_finish)
-    return None, end["task_code"], margin, f"{baseline_finish:%Y-%m-%d}", forecast
+        baseline_finishes = ends["finish"]
+    else:
+        baseline_finishes = ends["task_code"].map(context.baseline.frame["bl_finish"])
+    if baseline_finishes.isna().any():
+        code = ends.loc[baseline_finishes.isna(), "task_code"].iloc[0]
+        return _no_margin(f"{code} has no baseline finish{_constraint_note(ends.iloc[0])}")
+    margins = [0.0] * len(ends)
+    if not context.baseline.is_planned:
+        margins = [snapshot.project_working_days(forecast, finish) for finish in baseline_finishes]
+    least = margins.index(min(margins))  # the first of equals: the lowest Activity ID
+    code = ends["task_code"].iloc[least]
+    remarks = _constraint_note(ends.iloc[least]) + _tie_note(snapshot.activities, code)
+    return None, code, margins[least], f"{baseline_finishes.iloc[least]:%Y-%m-%d}", forecast, remarks
 
 
 def _total_float_in_project_days(snapshot, activity: pd.Series) -> float:
@@ -449,14 +479,16 @@ def dcma_13_cpli(context) -> RuleOutput:
     date"). CPL = working days from the status date to the forecast finish, TF = late finish minus finish, both
     in working days of the project calendar (PAM and Acumen say days without naming a calendar).
     P6 writes that late finish against the Must Finish By date. Without one, the open finish milestone ending
-    last is the measured milestone: CPL runs to its forecast finish and TF is its margin to its baseline
-    finish (PAM: CPL "until the next program milestone that is being measured", TF "relative to the
-    baselined finish date, when constrained") (project calendar; negative when late). Both branches
+    last is the measured milestone (of several, the least margin, then the lowest Activity ID; all named): CPL
+    runs to its forecast finish and TF is its margin to its baseline finish (PAM: CPL "until the next program
+    milestone that is being measured", TF "relative to the baselined finish date, when constrained") (project
+    calendar; negative when late). Both branches
     read the stored finish, the date P6 shows (a stored finish that the CPM would move is INT-01's
     finding); n/a without a baseline or without a baseline finish for it. With the planned
     dates baseline the value is reported for review, not judged: the planned finish of a not-started
     milestone follows its early finish (Oracle 47222), so the margin is 0 and the CPLI 1.00 by
-    construction, whatever the schedule. No constraint is read.
+    construction, whatever the schedule. No constraint is read; without a Must Finish By the note names those of the
+    measured milestone.
 
     n/a with neither a Must Finish By date nor a baseline: PAM §3.1.2.3 "It measures critical path
     "realism" relative to the baselined finish date, when constrained." and "Total Float used for this
@@ -474,10 +506,10 @@ def dcma_13_cpli(context) -> RuleOutput:
     margin_note = ""
     end_finish = last_task["finish"]
     if snapshot.options.get("must_finish_by") is None:
-        unavailable, code, margin, baseline_finish, end_finish = _baseline_margin(context, last_task)
+        unavailable, code, margin, baseline_finish, end_finish, constraints = _baseline_margin(context)
         if unavailable is not None:
             return unavailable
-        margin_note = f"to {code}, margin of {code} to its BL finish {baseline_finish}: {margin:g} wd"
+        margin_note = f"to {code}, margin of {code} to its BL finish {baseline_finish}: {margin:g} wd{constraints}"
     length = snapshot.project_working_days(snapshot.data_date, end_finish)
     if length <= 0:
         return RuleOutput(note="critical path length is 0")
@@ -500,6 +532,7 @@ def dcma_13_cpli(context) -> RuleOutput:
             return RuleOutput(note="project calendar has no hours per day: CPLI not computed")
         total_float = _total_float_in_project_days(snapshot, last_task)
         note = f"CPL {length:g} wd to {last_task['task_code']}, total float {total_float:g} wd"
+        note += _tie_note(snapshot.activities, last_task["task_code"])
     return RuleOutput(value=(length + total_float) / length, note=note)
 
 

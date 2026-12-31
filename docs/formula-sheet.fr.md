@@ -578,7 +578,7 @@ Tableau 11. Contrôles de DCMA DECM v8.0
 
 | Id | Nom | Formule | Unité | Cible | Prérequis | Source | Code | Pour approfondir |
 |---|---|---|---|---|---|---|---|---|
-| 06A204b | Dangling logic (logique qui ne pilote pas une extrémité) | début ouvert (jalon : pas de prédécesseur ; autre activité : pas de prédécesseur FS ou SS) ou fin ouverte (jalon : pas de successeur ; autre activité : pas de successeur FS ou FF) ; un lien vers un autre projet compte selon son type ; exemptés : le début de Baseline le plus précoce (côté début) et la fin de Baseline la plus tardive (côté fin), ex æquo compris | `%` | `<= 0%` | Baseline lue, non requise ; sans Baseline : dates planifiées, note `no baseline: first/last by planned dates` ; quand la mise à jour est sa propre Baseline : dates planifiées, note `first/last by baseline dates` | fiche 06A204b | `decm_06a204b_dangling_logic` | Formules 2.2 |
+| 06A204b | Dangling logic (logique qui ne pilote pas une extrémité) | début ouvert (jalon : pas de prédécesseur ; autre activité : pas de prédécesseur FS ou SS) ou fin ouverte (jalon : pas de successeur ; autre activité : pas de successeur FS ou FF) ; un lien vers un autre projet compte selon son type ; exemptés : le début de Baseline le plus précoce (côté début) et la fin de Baseline la plus tardive (côté fin), comparés au jour civil : toutes les tâches de cette date | `%` | `<= 0%` | Baseline lue, non requise ; sans Baseline : dates planifiées, note `no baseline: first/last by planned dates` ; quand la mise à jour est sa propre Baseline : dates planifiées, note `first/last by baseline dates` | fiche 06A204b | `decm_06a204b_dangling_logic` | Formules 2.2 |
 | 06A205a | Lags (décalages) | successeur d'au moins une relation dont `lag_hr > 0` | `%` | `<= 10%` | aucun | fiche 06A205a | `decm_06a205a_lags` | Formules 2.2 |
 | 06A208a | Summary tasks with logic (tâches de synthèse avec logique) | ligne de synthèse WBS qui est le prédécesseur ou le successeur d'une relation | `count` | `<= 0` | aucun | fiche 06A208a | `decm_06a208a_summary_logic` | Formules 2.2 |
 | 06A209a | Hard constraints | contrainte primaire ou secondaire parmi Mandatory start, Mandatory finish ; pas d'exemption une fois l'activité commencée | `%` | `<= 0%` | aucun | fiche 06A209a | `decm_06a209a_hard_constraints` | Formules 2.2 |
@@ -874,7 +874,7 @@ démonstration.
   bas [xerscope] (1 : `P2030`) → retardée de 600 wd ; fin lue sur les points de fin (2) ; pas
   d'objet `Funnel` ; résultat de démonstration 1.00, pass
 - DCMA-13 : activités (30) → non terminées, hors Level of Effort, jalons de fin, avec une fin
-  [xerscope] (3) → fin la plus tardive, puis Activity ID le plus élevé [xerscope] (1 : `M9999`) →
+  [xerscope] (3) → fin la plus tardive, puis plus petite TF, puis Activity ID le plus bas [xerscope] (1 : `M9999`) →
   CPL 156 wd, TF −15 wd ; pas d'objet `Funnel` ; résultat de démonstration 0.90, fail
 - DCMA-14 : activités (30) → not level of effort [PAM 200.1] (29) → not milestone [PAM 200.1] (25) →
   original duration above 0 [PAM 200.1] (25) → due by the status date [PAM 200.1] (10) → population
@@ -892,7 +892,8 @@ comme suit (`rules.critical_path_output`, `cpm.critical_path_test`, `dcma_13_cpl
 Le test du chemin critique procède dans cet ordre :
 
 1. La valeur est `n/a` sans Data Date (note `no status date`), ou quand aucune activité n'est à la
-   fois non terminée, hors Level of Effort et datée (note `no remaining work`).
+   fois non terminée, hors Level of Effort et datée (note `no remaining work`), ou quand il ne reste d'ouvert que des jalons et des Level of Effort (note
+   `no open task to delay`).
 2. La mise à jour est recalculée. Un planning que le moteur refuse est un échec.
 3. L'activité retardée est, parmi les activités non terminées, hors Level of Effort et hors jalons
    qui sont sur le Longest Path recalculé, celle dont le début restant est le plus précoce, puis
@@ -903,13 +904,17 @@ Le test du chemin critique procède dans cet ordre :
 5. La fin est la fin au plus tôt la plus tardive des points de fin, avant et après. Un point de fin
    est une activité du recalcul qu'aucun travail calculé autre qu'une activité Level of Effort ne
    suit ; une WBS summary (synthèse WBS) n'est pas calculée. Une activité Level of Effort n'en est
-   jamais un.
+   jamais un. Quand la fin du projet de P6 (la fin au plus tôt la plus tardive de tout le recalcul)
+   vient après la fin lue, la note l'écrit aussi.
 6. Le déplacement est le nombre d'heures ouvrées entre les deux fins sur le calendrier de l'activité
    retardée.
 7. Le test réussit quand le déplacement est au moins égal au retard, ou quand la fin s'est déplacée
    au moins autant que la propre fin de l'activité retardée. Il réussit aussi quand une partie du
    retard est arrivée, que les points de fin qui terminent le planning sans retard ajouté se sont
    déplacés, et qu'aucune Expected Finish en aval n'a cédé de durée restante. Sinon il échoue.
+
+Quand une date de fin posée sur l'activité retardée fixe sa fin avant retard et que sa fin se déplace de moins
+que le retard, la note dit les jours que cette date a absorbés ; le verdict se lit comme à l'étape 7.
 
 La note de la démonstration indique
 `+600 wd on P2030: forecast finish 2027-03-23 -> 2028-11-12, moved +600.0 wd`.
@@ -925,9 +930,11 @@ Le CPLI procède dans cet ordre :
    `total_float_hr_cnt` / les heures par jour du calendrier du projet. La valeur est `n/a` quand son
    Total Float est vide.
 3. Sans Must Finish By, l'activité mesurée est le jalon de fin non terminé et hors Level of Effort
-   dont le Finish est le plus tardif, puis dont l'Activity ID est le plus élevé. TF est le nombre de
-   jours ouvrés du projet de son Finish à son `bl_finish`, négatif en cas de retard. La valeur est
-   `n/a` sans Baseline, sans un tel jalon ou sans sa fin de Baseline. Sur la Baseline des dates
+   dont le Finish est le plus tardif. Quand plusieurs finissent à cet instant, celui dont TF est le plus
+   petit, puis dont l'Activity ID est le plus bas, est mesuré et les autres sont nommés. TF est le nombre de
+   jours ouvrés du projet de son Finish à son `bl_finish`, négatif en cas de retard ; la note nomme les
+   contraintes de ce jalon, qui ne sont pas lues. La valeur est
+   `n/a` sans Baseline, sans un tel jalon ou quand l'un d'eux n'a pas de fin de Baseline. Sur la Baseline des dates
    planifiées, TF vaut 0 et le statut est `info`.
 4. CPL est le nombre de jours ouvrés du projet de la Data Date au Finish de l'activité mesurée. La
    valeur est (CPL + TF) / CPL, et `n/a` quand CPL n'est pas supérieur à 0.
@@ -1125,11 +1132,11 @@ Tableau 14. Règles paramétrées
 | `constraints` | Constrained tasks (tâches contraintes) | contrainte primaire ou secondaire parmi `types` (obligatoire), des codes P6 comme `CS_MANDSTART` ; `ignore_start_when_started` (true) écarte une contrainte de début sur une activité commencée ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `constraints` | Formules 2.5 |
 | `float` | Tasks outside the float limit (tâches hors de la limite de marge) | `total_float_d`, en wd du calendrier de l'activité, comparé à `value` (44) par `op` (`>`) ; `unit = "hours"` lit `total_float_hr_cnt` ; `op = "between"` compte un Float de `value` à `value_max`, bornes comprises ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `total_float` | Formules 2.5 |
 | `duration` | Tasks outside the duration limit (tâches hors de la limite de durée) | `original_d` comparé à `value` (44) par `op` (`>`) ; `field` lit la durée restante, ou la durée de Baseline (`bl_duration_hr` / le `hours_per_day` actuel de l'activité) ; `unit = "hours"` lit les heures telles qu'enregistrées ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | Baseline pour `field = "baseline"` ; sans Baseline : `n/a`, note `needs a baseline` | xerscope | `duration` | Formules 2.5 |
-| `invalid_dates` | Progress dates on the wrong side of the status date (dates d'avancement du mauvais côté de la date de statut) | `kind` (both) : une prévision antérieure à la Data Date (non commencée : début prévisionnel ; toute activité ouverte : fin prévisionnelle ; `in_progress = "start"` : début prévisionnel de toute activité ouverte), ou une date réelle postérieure à celle-ci ; `include_data_date` (false) compte aussi une prévision à la Data Date ; `denominator = "started"` divise par les activités ayant un début réel ; `exclude` (`loe`, `complete_before_data_date`) | `%` | fixée par le fichier du standard | Data Date ; sans Data Date : `n/a`, note `no status date` | xerscope | `invalid_dates` | Formules 2.5 |
+| `invalid_dates` | Progress dates on the wrong side of the status date (dates d'avancement du mauvais côté de la date de statut) | `kind` (both) : une prévision antérieure à la Data Date (non commencée : début prévisionnel ; toute activité ouverte : fin prévisionnelle ; `in_progress = "start"` : début prévisionnel de toute activité ouverte), ou une date réelle postérieure à celle-ci ; `include_data_date` (false) compte aussi une prévision à la Data Date ; `denominator = "started"` divise par les activités ayant un début réel et ne signale une prévision que sur l'une d'elles ; `exclude` (`loe`, `complete_before_data_date`) | `%` | fixée par le fichier du standard | Data Date ; sans Data Date : `n/a`, note `no status date` | xerscope | `invalid_dates` | Formules 2.5 |
 | `on_data_date` | Starting or finishing on the data date (début ou fin à la date des données) | Start ou Finish à la Data Date ; `date_grain` (day) compare des jours calendaires, ou des horodatages ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | Data Date ; sans Data Date : `n/a`, note `no status date` | xerscope | `on_data_date` | Formules 2.5 |
 | `no_resource` | Tasks with no resource assignment (tâches sans affectation de ressource) | aucune ligne `TASKRSRC`, et aucune ligne `PROJCOST` quand `expenses_count` (true) ; `kind = "labour_units"` compte à la place un `labor_budget_hr` qui n'est pas supérieur à 0 ; `exclude` (`complete`, `loe`, `milestones`) | `%` | fixée par le fichier du standard | aucun | xerscope | `no_resource` | Formules 2.5 |
 | `late_vs_baseline` | Forecast to finish after their baseline finish (fin prévue après leur fin de référence) | heures ouvrées de `bl_finish` au Finish supérieures à `tolerance_hours` (0), sur le calendrier de l'activité ; `no_baseline = "planned"` prend le `target_end_date` de la mise à jour là où la Baseline n'a pas de fin ; `exclude` (`complete`, `milestones`, `loe`) | `%` | fixée par le fichier du standard | Baseline ; sans Baseline : `n/a`, note `needs a baseline` | xerscope | `late_vs_baseline` | Formules 2.5 |
-| `bei` | Due by the status date but not completed (dues au plus tard à la date de statut mais non terminées) | activités terminées ; valeur = comptées / population, les activités dues : `bl_finish` antérieur ou égal à la Data Date, ou pas de fin de Baseline (`missing_baseline = "due"`) ; `due_from = "baseline"` compte les activités dues dans la Baseline elle-même ; `exclude` (`loe`, `milestones`) | `ratio` | fixée par le fichier du standard | Baseline ; sans Baseline : `n/a`, note `needs a baseline` ; sans Data Date : `n/a`, note `no status date` | xerscope | `bei` | Formules 2.5 |
+| `bei` | Due by the status date but not completed (dues au plus tard à la date de statut mais non terminées) | activités terminées ; valeur = comptées / population, les activités dues : `bl_finish` antérieur ou égal à la Data Date, ou pas de fin de Baseline (`missing_baseline = "due"` ; `"ignore"` les écarte des activités dues comme des activités terminées) ; `due_from = "baseline"` compte les activités dues dans la Baseline elle-même ; `exclude` (`loe`, `milestones`) | `ratio` | fixée par le fichier du standard | Baseline ; sans Baseline : `n/a`, note `needs a baseline` ; sans Data Date : `n/a`, note `no status date` | xerscope | `bei` | Formules 2.5 |
 
 ### Entonnoirs des règles paramétrées
 

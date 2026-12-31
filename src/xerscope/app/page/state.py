@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
@@ -24,6 +25,7 @@ from xerscope.app.base.session import (
     GANTT_ORIGIN,
     PAGE_SHOWN,
     SNAP_CHOICE,
+    TRACE_ASKED,
     counted,
     data_locked,
 )
@@ -357,6 +359,15 @@ def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:
     Passed to ``ui.table(open_task=...)``.
     """
     _leave_for_gantt(snapshot, gantt_task=task_code, gantt_node=ROOT, gantt_focus=None)
+
+
+def open_in_trace_logic(task_code: str, snapshot: Snapshot | None = None) -> None:
+    """Open the Gantt on ``task_code``, as ``open_in_gantt``, with Trace Logic open on it over the page.
+
+    The request has a number of its own: the component opens once for it (viz/logic_graph.js).
+    """
+    st.session_state[TRACE_ASKED] = (task_code, uuid4().hex)
+    open_in_gantt(task_code, snapshot)
 
 
 def show_in_gantt(selection: TaskSelection, snapshot: Snapshot | None = None) -> None:

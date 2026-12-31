@@ -520,7 +520,11 @@ recalculated longest path, not "total float ≤ 0": with negative float that tak
 critical paths, whose delay is partly absorbed. The delayed activity drops its expected
 finish, which would absorb the delay. The finish is the latest early finish of the end
 points (activities no scheduled work other than a level of effort follows; a WBS summary
-is not scheduled), measured on the delayed activity's calendar.
+is not scheduled), measured on the delayed activity's calendar. P6 schedules the project to
+"the latest early finish date of the last activity" (Oracle, Backward pass), which a
+start-to-start or start-to-finish successor, or a lead, may follow: when that day is another
+one, the note writes it too, and the verdict stays on the end points (the missing successor
+is what DCMA-12 looks for).
 
 Pass = the whole delay reached the finish (it can move further when the path crosses
 calendars with other non-working days: Hotel moves +611 wd for +600; read in calendar
@@ -532,6 +536,11 @@ not move (nothing follows the delayed finish, or a mandatory date or a link that
 nothing stops the delay), or an expected finish absorbs part of it; the note names the
 mandatory-constrained activities and the expected finishes that may hold it back
 (`CptResult.blocking`).
+
+A Finish On, Finish On or After or Mandatory Finish date may set the delayed activity's plain
+finish and take part of the delay (its finish moves less than the delay). The note then says
+how many working days the date absorbed, the delay less that move, and claims no calendar
+effect; the verdict is unchanged, and `CptResult.held_task` names the activity to trace.
 
 ## Not modelled
 

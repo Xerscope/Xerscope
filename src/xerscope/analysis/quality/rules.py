@@ -92,6 +92,7 @@ class RuleOutput:
     funnel: Funnel | None = None  # how ``checked`` was cut from the file, step by step
     counted: pd.DataFrame | None = None  # the rows behind the numerator, when they are not ``flagged``
     status: Literal["info"] | None = None  # "info" when the rule reports a value for review, not against the target
+    trace_task: str = ""  # the Activity ID whose logic explains the value: the page leads to it in Trace Logic
 
 
 COMPARE = {"<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge, "==": operator.eq}
@@ -128,7 +129,9 @@ class Rule:
         for key, value in params.items():
             _check_value(f"{self.name}.{key}", hints.get(key), value)
         self._check_vocabulary(params)
+        _check_unread(self.name, params)
         _check_band(self.name, {**self.params, **params})
+        _check_spans(self.name, params)
         _check_constraint_types(self.name, {**self.params, **params})
 
     def _check_vocabulary(self, params: dict) -> None:
@@ -157,6 +160,30 @@ def _check_constraint_types(rule_name: str, params: dict) -> None:
     """``constraints`` with no type looks for none: it would pass on any schedule."""
     if rule_name == "constraints" and not params["types"]:
         raise ValueError(f"{rule_name}.types: name at least one constraint type; allowed {sorted(ALLOWED['types'])}")
+
+
+# Settings in days or hours. A slip of 0 or less delays nothing; a status period of 0 or less compares an update
+# with itself or a later one; a limit, window or tolerance below 0 has no meaning.
+ABOVE_ZERO = ("slip_days", "status_period_days")
+NOT_NEGATIVE = ("limit_days", "limit_hours", "riding_window_wd", "remaining_tolerance_wd", "tolerance_hours")
+
+
+def _check_spans(rule_name: str, params: dict) -> None:
+    """A number of days or hours that would make a check answer on nothing, or fail to run."""
+    for name in ABOVE_ZERO:
+        if params.get(name, 1) <= 0:
+            raise ValueError(f"{rule_name}.{name}: expected a number above 0, got {params[name]:g}")
+    for name in NOT_NEGATIVE:
+        if params.get(name, 0) < 0:
+            raise ValueError(f"{rule_name}.{name}: expected 0 or more, got {params[name]:g}")
+    if params.get("status_period_days", 1) > pd.Timedelta.max.days:
+        raise ValueError(f"{rule_name}.status_period_days: expected at most {pd.Timedelta.max.days} days")
+
+
+def _check_unread(rule_name: str, params: dict) -> None:
+    """A setting written in the standard that the rule would ignore."""
+    if "value_max" in params and not is_read("value_max", params):
+        raise ValueError(f"{rule_name}.value_max: read with op 'between' only")
 
 
 def _check_value(where: str, hint, value) -> None:
@@ -583,10 +610,10 @@ def invalid_dates(
     ``forecast``: incomplete task scheduled before the status date (not-started start or
     finish; in-progress remaining finish, or remaining start with ``in_progress = "start"``,
     P6 Professional's reading). ``actual``: actual start or finish after it.
-    ``denominator``: the population, or ``started`` (tasks with an actual start, as
-    DECM 06A506a). ``include_data_date`` also flags a forecast exactly on the status date:
-    off by default, P6's reading (101248: "start dates earlier than the data date"); DECM 06A506b
-    reads "on or before the status date", the status date being the data date.
+    ``denominator``: the population, or ``started`` (tasks with an actual start, as DECM 06A506a; only theirs
+    are then flagged for a forecast). ``include_data_date`` also flags a forecast exactly on the status date:
+    off by default, P6's reading (101248: "start dates earlier than the data date"); DECM 06A506b reads "on or
+    before the status date", the status date being the data date.
     """
     data_date = context.snapshot.data_date
     funnel = activities_funnel(context, exclude)
@@ -602,6 +629,8 @@ def invalid_dates(
         not_started_early = (~population["is_started"]) & before(early_start, data_date)
         forecast = is_open & (not_started_early | before(early_finish, data_date))
     forecast, actual = as_flag(forecast), actual_after(population, data_date)
+    if denominator == "started":  # the forecasts counted are among the tasks of the base
+        forecast &= population["act_start_date"].notna()
     hit = {"forecast": forecast, "actual": actual, "both": forecast | actual}[kind]
     flagged = population[hit]
     checked = population[population["act_start_date"].notna()] if denominator == "started" else population
@@ -710,10 +739,10 @@ def bei(
 
     Baseline Execution Index = tasks completed / tasks due by the status date.
 
-    ``missing_baseline = "due"`` counts a task with no baseline finish as due (P6
-    EPPM); ``"ignore"`` leaves it out. ``due_from = "baseline"`` (P6 Professional) counts
-    the due tasks in the baseline itself, ``exclude`` applied there: a task
-    added since is never due, one deleted since still is; ``missing_baseline`` is unused.
+    ``missing_baseline = "due"`` counts a task with no baseline finish as due (P6 EPPM); ``"ignore"`` leaves it
+    out of the due and of the completed tasks. ``due_from = "baseline"`` (P6 Professional) counts the due tasks
+    in the baseline itself, ``exclude`` applied there: a task added since is never due, one deleted since still
+    is; ``missing_baseline`` is unused.
     """
     data_date = context.snapshot.data_date
     if data_date is None:
@@ -824,8 +853,10 @@ def bei_from_snapshot(
             at_grain(population["act_end_date"], date_grain) > at_grain(data_date, date_grain)
         )
         is_done &= ~finished_later
-    done = int(is_done.sum())
     without_baseline = population["bl_finish"].isna()
+    if not missing_baseline_is_due:  # left out of the due tasks: left out of the completed ones too
+        is_done &= ~without_baseline
+    done = int(is_done.sum())
     is_due = as_flag(at_grain(population["bl_finish"], date_grain) <= at_grain(data_date, date_grain))
     if missing_baseline_is_due:
         is_due |= without_baseline
@@ -849,11 +880,19 @@ def bei_from_snapshot(
     )
 
 
+def _has_task_to_delay(activities: pd.DataFrame) -> bool:
+    """An open activity a slip can lengthen: neither a milestone nor a level of effort."""
+    return bool((~(activities["is_complete"] | activities["is_loe"] | activities["is_milestone"])).any())
+
+
 def critical_path_output(context: AnalysisContext, slip_days: float) -> RuleOutput:
     """The critical path test: slip the first open critical task by ``slip_days``; the finish must follow."""
     if context.snapshot.data_date is None:
         return RuleOutput(note="no status date")
     if finish_driver(context.snapshot) is None:
         return RuleOutput(note="no remaining work")
+    if not _has_task_to_delay(context.snapshot.activities):
+        return RuleOutput(note="no open task to delay")
     test = critical_path_test(context.snapshot, slip_days)
-    return RuleOutput(value=1.0 if test.passed else 0.0, note=test.note, flagged=pd.DataFrame(test.blocking))
+    value = 1.0 if test.passed else 0.0
+    return RuleOutput(value=value, note=test.note, flagged=pd.DataFrame(test.blocking), trace_task=test.held_task)

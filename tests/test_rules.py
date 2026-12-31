@@ -1131,6 +1131,68 @@ def test_critical_path_test_passes_on_resource_dependent_work_beside_an_expected
     assert "+600 calendar days against +600 for A's own finish" in result.note
 
 
+@pytest.mark.oracle("standard")
+def test_critical_path_test_writes_p6s_project_finish_beside_the_fail():
+    """A (80 h) SS Z (16 h) from Mon 2 March 2026. A ends Fri 13, Z Tue 3. A has no FS or FF successor, so the
+    test reads Z's finish and fails; P6 schedules the project to the latest early finish (Oracle, Backward
+    pass), A's: the note writes it too. A chain that ends on its latest finish says nothing of it."""
+    r = run(DCMA, "DCMA-12", snap([todo("A", **hours(80)), todo("Z", **hours(16))], [("A", "Z", "SS", 0)]))
+    assert r.status == "fail" and "forecast finish 2026-03-03 -> 2026-03-03" in r.note
+    assert "P6's project finish is 2026-03-13" in r.note
+    chain = snap(CHAIN, [("A", "B", "FS", 0), ("B", "Z", "FS", 0)])
+    assert "P6's project finish" not in run(DCMA, "DCMA-12", chain).note
+
+
+@pytest.mark.oracle("standard")
+def test_critical_path_test_says_nothing_of_a_project_finish_before_the_one_it_reads():
+    """D carries an actual finish on 1 June 2026, after the data date (invalid data); A (10 wd) FS B (10 wd) from
+    Mon 2 March ends Fri 27. The test reads D's finish, the later one; the latest early finish is B's, which the
+    test ends on: no second date to write."""
+    completed = done("D", act_start_date="2026-05-18 08:00", act_end_date="2026-06-01 17:00")
+    result = run(DCMA, "DCMA-12", snap([completed, todo("A"), todo("B")], [("A", "B", "FS", 0)]))
+    assert "forecast finish 2026-06-01" in result.note
+    assert "P6's project finish" not in result.note
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    "constraint, name",
+    [("CS_MEOA", "Finish on or after"), ("CS_MEO", "Finish on"), ("CS_MANDFIN", "Mandatory finish")],
+)
+def test_critical_path_test_says_what_a_date_on_the_delayed_task_absorbed(constraint, name):
+    """A (10 wd) FS B (5 wd) from Mon 2 March 2026; A holds a finish date on Tue 20 July 2027, its 361st
+    working day (Mon-Fri, Fri 3 April 2026 off). +600 wd end A's work on its 610th, Mon 3 July 2028: its
+    finish moves 249 wd and the date took the other 351. The test passes (the logic is not broken), says so,
+    and names A as the task to trace."""
+    delayed = todo("A", cstr_type=constraint, cstr_date="2027-07-20 17:00")
+    snapshot = snap([delayed, todo("B", **hours(40))], [("A", "B", "FS", 0)])
+    for standard, metric_id in ((DCMA, "DCMA-12"), (STANDARDS["DECM"], "06A401a")):
+        result = run(standard, metric_id, snapshot)
+        assert result.status == "pass" and "moved +249.0 wd" in result.note
+        assert f"the {name} date of A (2027-07-20) absorbed 351.0 of the 600 wd" in result.note
+        assert "whole delay" not in result.note and result.trace_task == "A"
+
+
+@pytest.mark.oracle("standard")
+def test_critical_path_test_says_nothing_of_a_date_that_holds_nothing():
+    """The same chain with a Finish On or After on Mon 2 March 2026, before A's own end: the logic sets A's
+    finish, the whole delay moves it, and there is nothing to trace."""
+    delayed = todo("A", cstr_type="CS_MEOA", cstr_date="2026-03-02 17:00")
+    result = run(DCMA, "DCMA-12", snap([delayed, todo("B")], [("A", "B", "FS", 0)]))
+    assert result.status == "pass" and "moved +600.0 wd" in result.note
+    assert "absorbed" not in result.note and result.trace_task == ""
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("standard, metric_id", [("DCMA", "DCMA-12"), ("DECM", "06A401a")])
+def test_critical_path_test_is_na_when_only_milestones_and_level_of_effort_are_left(standard, metric_id):
+    """A is complete; the finish milestone Z and a level of effort L are still open. PAM 200.1 §4.12 fails a slip
+    that was introduced and did not arrive: there is no task to introduce one on, so the check does not apply."""
+    tasks = [done("A"), todo("L", task_type="TT_LOE"), todo("Z", **FM)]
+    result = run(STANDARDS[standard], metric_id, snap(tasks, [("A", "Z", "FS", 0), ("A", "L", "SS", 0)]))
+    assert (result.status, result.note) == ("n/a", "no open task to delay")
+
+
 def test_critical_path_test_does_not_blame_a_completed_mandatory_date():
     # a finished activity cannot absorb a delay: its mandatory date is not listed
     chain = CHAIN[:2] + [dict(CHAIN[2], cstr_type="CS_MANDFIN", cstr_date="2026-03-27 17:00")]
@@ -1173,6 +1235,7 @@ def test_cpli_reads_the_least_float_among_the_tasks_ending_last_together():
     for last_two in ([ahead, behind], [behind, ahead]):
         r = run(DCMA, "DCMA-13", snap(CHAIN[:2] + last_two, links, **MFB))
         assert r.value == pytest.approx((20 - 2) / 20) and "to Z" in r.note
+        assert "Y finishes at the same instant" in r.note
     same = dict(ahead, total_float_hr_cnt="-16")
     for last_two in ([same, behind], [behind, same]):
         assert "to Y" in run(DCMA, "DCMA-13", snap(CHAIN[:2] + last_two, links, **MFB)).note
@@ -1305,6 +1368,40 @@ def test_cpli_takes_the_end_milestone_that_finishes_last():
     preds = [("A", "Z1", "FS", 0), ("A", "B", "FS", 0), ("B", "Z2", "FS", 0)]
     r = _cpli(tasks, preds, {"Z1": "2026-03-31 17:00", "Z2": "2026-04-01 17:00"})
     assert r.value == pytest.approx(23 / 21) and "margin of Z2" in r.note
+
+
+@pytest.mark.oracle("standard")
+def test_cpli_names_the_constraint_of_the_milestone_it_measures():
+    """Z, forecast Fri 27 Mar, holds a Finish On or Before on Fri 20 Mar: without a Must Finish By the float is
+    still the margin to the baseline finish, Tue 31 Mar, (20 + 2) / 20, and the note says the date was not read.
+    Without a baseline there is no margin: n/a, with the same words."""
+    end = dict(_end(), cstr_type="CS_MEOB", cstr_date="2026-03-20 17:00", cstr_type2="CS_ALAP")
+    said = "constraints of Z, not read: Finish on or before 2026-03-20, As late as possible"
+    r = _cpli([A160, end], [("A", "Z", "FS", 0)], {"Z": "2026-03-31 17:00"})
+    assert r.value == pytest.approx(1.1) and said in r.note
+    without = run(DCMA, "DCMA-13", snap([A160, end], [("A", "Z", "FS", 0)]))
+    assert without.status == "n/a" and said in without.note
+    free = _cpli([A160, _end()], [("A", "Z", "FS", 0)], {"Z": "2026-03-31 17:00"})
+    assert "not read" not in free.note
+
+
+@pytest.mark.oracle("standard")
+def test_cpli_measures_the_least_margin_of_the_milestones_finishing_last_together():
+    """Two finish milestones end Fri 27 Mar 17:00: CPL 20 wd. One has a baseline finish Fri 20 Mar (-5 wd), the
+    other Fri 27 Mar (0 wd). The least margin is measured, the critical one, as the Must Finish By branch reads
+    the least float: (20 - 5) / 20 = 0.75, whatever their names and the order of the rows. With equal margins,
+    the lowest Activity ID. Both are named."""
+    preds = [("A", "Z1", "FS", 0), ("A", "Z2", "FS", 0)]
+    for late, on_time in (("Z1", "Z2"), ("Z2", "Z1")):
+        baseline = {late: "2026-03-20 17:00", on_time: "2026-03-27 17:00"}
+        for ends in ([_end("Z1"), _end("Z2")], [_end("Z2"), _end("Z1")]):
+            r = _cpli([A160, *ends], preds, baseline)
+            assert r.value == pytest.approx(0.75) and f"to {late}," in r.note
+            assert f"{on_time} finishes at the same instant" in r.note
+    equal = _cpli([A160, _end("Z2"), _end("Z1")], preds, dict.fromkeys(("Z1", "Z2"), "2026-03-27 17:00"))
+    assert "to Z1," in equal.note and "Z2 finishes at the same instant" in equal.note
+    unknown = _cpli([A160, _end("Z1"), _end("Z2")], preds, {"Z1": "2026-03-20 17:00"})
+    assert unknown.status == "n/a" and "Z2 has no baseline finish" in unknown.note
 
 
 @pytest.mark.oracle("standard")
@@ -2391,6 +2488,26 @@ def test_decm_project_start_exemption_does_not_move_once_work_is_done():
     r = run(DECM, "06A204b", s, Baseline.from_snapshot(s))
     assert "B" in codes(r)  # open start
     assert "C" not in codes(r)  # the last finish of the whole baseline: exempt
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a204b_exempts_every_first_and_last_task_of_the_same_date():
+    """06A204b v8.0, block 9: the first tasks have the earliest baseline start *date* in the IMS, the last the
+    latest baseline finish date. A and B start on 2 March at 07:00 and 08:00, Y and Z finish on 6 March at 17:00
+    and 18:00: all four are exempt, though none of B and Y has the earliest or latest instant. C starts on 3
+    March and X finishes on 5 March, each without the link on that side: flagged. 2 / 6."""
+    tasks = [
+        planned("A", "2026-03-02 07:00", "2026-03-04 17:00"),
+        planned("B", "2026-03-02 08:00", "2026-03-04 17:00"),
+        planned("C", "2026-03-03 08:00", "2026-03-04 17:00"),
+        planned("X", "2026-03-05 08:00", "2026-03-05 17:00"),
+        planned("Y", "2026-03-05 08:00", "2026-03-06 17:00"),
+        planned("Z", "2026-03-05 08:00", "2026-03-06 18:00"),
+    ]
+    preds = [("A", "Y", "FS", 0), ("B", "Z", "FS", 0), ("C", "Y", "FS", 0), ("A", "X", "FS", 0)]
+    s = snap(tasks, preds)
+    result = run(DECM, "06A204b", s, Baseline.from_snapshot(s))
+    assert (codes(result), result.denominator) == (["C", "X"], 6)
 
 
 def planned(code: str, start: str, finish: str, **extra) -> dict:

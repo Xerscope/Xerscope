@@ -63,6 +63,7 @@ from xerscope.app.page.state import (
     go_to,
     keep_picks,
     open_in_gantt,
+    open_in_trace_logic,
     page_header,
     require_store,
     show_in_gantt,
@@ -212,6 +213,14 @@ def show_links(result, flagged: pd.DataFrame, snapshot, standard) -> None:
             help="The Gantt filtered on the tasks this check lists, on this update",
         ):
             show_in_gantt(listed, snapshot)
+        if result.trace_task and st.button(
+            f"Trace the logic of {ui.label_text(result.trace_task)}",
+            icon=":material/account_tree:",
+            key=f"trace_{metric.id}",
+            help="Trace Logic on this task, over the Gantt of this update: what drives it. "
+            "Back to the Gantt leaves the task picked, its card naming the date that holds it",
+        ):
+            open_in_trace_logic(result.trace_task, snapshot)
         if st.button(
             "Audit this check",
             icon=":material/manage_search:",

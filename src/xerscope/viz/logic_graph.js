@@ -201,6 +201,13 @@ export default function (component) {
   dialog.onclose = () => { if (host.xsOpen && !dialog.open) close(); }; // Esc, which the browser handles
   listenOnce(host, "xsOnTrace", TRACE_EVENT, openWhenAsked);
   listenOnce(host, "xsOnEscape", "keydown", onEscape);
+  // another page asked for this task (app/page/state.py: open_in_trace_logic): the request served is kept on the
+  // document, so that a later drawing of the same task does not open it again
+  const { dataset } = document.documentElement;
+  if (payload.request && dataset.traceServed !== payload.request) {
+    dataset.traceServed = payload.request;
+    host.xsOpen = true;
+  }
   if (host.xsOpen) open(); else openWhenAsked();
   return () => {
     window.removeEventListener(TRACE_EVENT, openWhenAsked);

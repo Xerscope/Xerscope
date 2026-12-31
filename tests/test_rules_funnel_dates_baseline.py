@@ -130,6 +130,34 @@ def test_invalid_dates_started_denominator_keeps_no_funnel():
     assert result.funnel is None
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "kind, denominator, counts, flagged",
+    [
+        ("forecast", "started", (1, 2), ["RUN_LATE"]),
+        ("both", "started", (2, 2), ["DONE_NO_START", "RUN_LATE"]),
+        ("actual", "started", (1, 2), ["DONE_NO_START"]),
+        ("forecast", "population", (3, 5), ["LATE_1", "LATE_2", "RUN_LATE"]),
+    ],
+)
+def test_invalid_dates_started_counts_forecasts_of_started_tasks_only(kind, denominator, counts, flagged):
+    """Status date Mon 2 March. LATE_1 and LATE_2, not started, have a forecast start before it; RUN_LATE,
+    started, a remaining finish before it; RUN_OK is valid; DONE_NO_START has an actual finish after it and no
+    actual start. Over the two started tasks a forecast count holds started tasks only (3 / 2 was 150 %); an
+    actual date is counted as DECM 06A506a counts it, whatever the start."""
+    tasks = [
+        todo("LATE_1", early_start_date="2026-02-26 08:00"),
+        todo("LATE_2", early_start_date="2026-02-27 08:00"),
+        active("RUN_LATE", restart_date="2026-02-26 08:00", reend_date="2026-02-27 17:00"),
+        active("RUN_OK", restart_date="2026-03-02 08:00", reend_date="2026-03-05 17:00"),
+        done("DONE_NO_START", act_start_date="", act_end_date="2026-03-04 17:00"),
+    ]
+    result = rules.invalid_dates(AnalysisContext(snap(tasks)), kind=kind, denominator=denominator)
+
+    assert (result.numerator, result.denominator) == counts
+    assert codes(result) == flagged
+
+
 @pytest.mark.oracle("standard")
 def test_invalid_dates_without_a_status_date_gives_no_funnel_and_says_so():
     """Without a status date, "before the status date" has no meaning: no funnel, and the note says why
@@ -328,6 +356,22 @@ def test_bei_funnel_has_one_step_per_exclusion_in_the_order_given_then_the_due_s
     assert (result.numerator, result.denominator) == (2, 5)
     assert result.funnel is not None, "bei gives no funnel (None)"
     assert _read(result.funnel) == (8, [*steps, (DUE_BY_THE_STATUS_DATE, ["D"], 5)])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("missing_baseline, counts", [("ignore", (1, 2)), ("due", (2, 3))])
+def test_bei_counts_a_finished_task_without_baseline_on_both_sides_or_on_neither(missing_baseline, counts):
+    """Status date Mon 2 March. Due in the baseline on 27 Feb: DONE (complete) and OPEN; NEW is complete and not
+    in the baseline. "ignore" leaves NEW out of the completed as of the due tasks, 1 / 2 (not 2 / 2); "due"
+    counts it on both, 2 / 3."""
+    in_baseline = [todo(code, early_end_date="2026-02-27 17:00") for code in ("DONE", "OPEN")]
+    tasks = [done("DONE"), todo("OPEN"), done("NEW")]
+    context = AnalysisContext(snap(tasks), baseline=Baseline.from_snapshot(snap(in_baseline)))
+
+    result = rules.bei(context, missing_baseline=missing_baseline)
+
+    assert (result.numerator, result.denominator) == counts
+    assert result.value == pytest.approx(counts[0] / counts[1])
 
 
 @pytest.mark.oracle("standard")

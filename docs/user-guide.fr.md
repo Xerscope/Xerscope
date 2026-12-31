@@ -582,6 +582,9 @@ l'application, procédez comme suit sur la page **Schedule health** :
    les tâches qui leur sont liées, et **Back to …** ramène à la page quittée. Pour lire les éléments
    d'un métier ou d'une zone, tapez-le dans **Ask the schedule** au-dessus des contrôles : les listes suivent, les
    résultats et les téléchargements restent ceux du planning entier.
+   Quand une date posée sur la tâche que retarde le test du chemin critique a absorbé une partie du retard, la note
+   du contrôle dit combien, et **Trace the logic of …** (Suivre la logique de …) ouvre Trace Logic sur cette
+   tâche ; **Back to the Gantt** (Retour au Gantt) laisse la tâche choisie dans le diagramme.
 3. Pour voir un contrôle dans le temps, allez à **Trend across updates** (Tendance au fil des mises
    à jour), cliquez sur **Compute the trend on the N updates** (Calculer la tendance sur les N mises
    à jour), puis choisissez le contrôle dans **Check** (Contrôle).

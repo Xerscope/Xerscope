@@ -141,9 +141,9 @@ def _bei_notes(params: dict) -> list[str]:
             "baseline: a task added since is never due, one deleted since still is."
         )
     else:
-        missing = "counted as due" if params.get("missing_baseline", "due") == "due" else "left out"
+        missing = "counted as due" if params.get("missing_baseline", "due") == "due" else "left out, completed or not"
         due_text = f"Tasks without a baseline finish are {missing}."
-    return [due_text + " Completed = all completed tasks in the population, early ones included."]
+    return [due_text + " Completed = the completed tasks of the population, early ones included."]
 
 
 def _limit_note(measure: str, key: str, unit: str) -> Callable[[dict], list[str]]:

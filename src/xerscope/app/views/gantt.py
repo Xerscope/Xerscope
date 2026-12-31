@@ -26,7 +26,15 @@ from xerscope.analysis.updates.relationship_changes import (
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_activity_code
-from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
+from xerscope.app.base.session import (
+    COMPARE_BL,
+    COMPARE_FIRST,
+    COMPARE_NONE,
+    COMPARE_PREV,
+    GANTT_ORIGIN,
+    TRACE_ASKED,
+    counted,
+)
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks
 from xerscope.app.page.activity_details import logic, recalculated_links, show_card
 from xerscope.app.page.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort
@@ -703,6 +711,7 @@ def show_explorer(task_code: str, settings) -> None:
         "task": memo(("task_by_update", task_code), task_by_update, store, task_code),
     }
     layers = (int(st.session_state[TRAIL_LEVELS_KEY]), int(st.session_state[TRAIL_AFTER_KEY]))
+    asked_code, request = st.session_state.get(TRACE_ASKED, ("", ""))
     ui.LOGIC_GRAPH(
         data=logic_graph_data(
             graph.nodes,
@@ -712,7 +721,8 @@ def show_explorer(task_code: str, settings) -> None:
             by_update,
             layers,
             previous=trail[-2] if len(trail) > 1 else "",
-        ),
+        )
+        | {"request": request if asked_code == task_code else ""},
         key=GRAPH_KEY,
         on_layers_change=_set_layers,  # its steppers send [before, after]
         on_traced_change=partial(_open_sent, GRAPH_KEY, "traced"),  # a click on a card sends its Task ID

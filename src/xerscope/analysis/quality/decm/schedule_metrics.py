@@ -20,6 +20,7 @@ from ...schedule.populations import (
     activity_funnel,
     actual_after,
     as_flag,
+    at_grain,
     constrained_by,
     flagged_activities,
     flagged_relationships,
@@ -61,7 +62,7 @@ def decm_06a204b_dangling_logic(context) -> RuleOutput:
     Open start: a task whose predecessors are only FF / SF, or none; a milestone with no predecessor.
         Open finish: a task whose successors are only SS / SF, or none; a milestone with no successor.
     Exempt: the earliest baseline start (start test) and the latest baseline finish (finish test) of the
-        whole IMS, LOE and finished activities included, every activity tied with it too; the planned
+        whole IMS, LOE and finished activities included, every activity of the same date; the planned
         dates when no baseline is loaded or when the update is its own baseline.
 
     06A204b: open start = only FF/SF or no predecessor (milestone: none); open finish = only SS/SF or no
@@ -91,8 +92,9 @@ def decm_06a204b_dangling_logic(context) -> RuleOutput:
     if baseline is None or baseline.snapshot is context.snapshot:
         baseline = Baseline.planned(context.snapshot)
     frame = baseline.frame
-    is_first = codes.map(frame["bl_start"]) == frame["bl_start"].min()
-    is_last = codes.map(frame["bl_finish"]) == frame["bl_finish"].max()
+    start_days, finish_days = at_grain(frame["bl_start"], "day"), at_grain(frame["bl_finish"], "day")
+    is_first = codes.map(start_days) == start_days.min()
+    is_last = codes.map(finish_days) == finish_days.max()
     open_start &= ~as_flag(is_first)
     open_finish &= ~as_flag(is_last)
 

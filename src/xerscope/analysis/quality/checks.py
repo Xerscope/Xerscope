@@ -41,6 +41,7 @@ class CheckResult:
     funnel: Funnel | None = None  # the named steps that cut ``checked`` from the file
     baseline: str = ""  # the baseline the result was computed on ("none" when it needs one and has none)
     against: str = ""  # the same, short: "name (Project ID) · kind" (``measured_against``), for the results table
+    trace_task: str = ""  # RuleOutput.trace_task
 
     @property
     def note_with_baseline(self) -> str:
@@ -92,6 +93,7 @@ def run_metric(metric: Metric, context: AnalysisContext) -> CheckResult:
         out.funnel,
         baseline,
         against,
+        out.trace_task,
     )
 
 

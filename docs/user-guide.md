@@ -505,6 +505,9 @@ the activities that each check found. To read the checks in the app, follow thes
    linked to them, and **Back to …** returns to the page you left. To read the items of one trade or
    one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
    stay those of the whole schedule.
+   When a date on the task the critical path test delays absorbed part of the delay, the check's note says how much,
+   and **Trace the logic of …** opens Trace Logic on that task;
+   **Back to the Gantt** leaves the task picked in the chart.
 3. To see a check over time, go to **Trend across updates**, click **Compute the trend on the N
    updates**, then choose the check in **Check**.
 4. To keep the results, click **Summary (CSV)** or **All flagged items (CSV)**.

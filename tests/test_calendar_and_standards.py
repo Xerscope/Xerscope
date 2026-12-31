@@ -415,6 +415,47 @@ def test_a_blob_holds_nothing_without_a_week_or_exceptions():
     assert parse_clndr_data(_blob(GOOD_FRIDAY)) == (((),) * 7, {date(2026, 4, 3): ()})
 
 
+def _one_metric(rule: str, params: str, target: str = "<= 0"):
+    return loads_standard(
+        f'[standard]\nid = "X"\nname = "X"\n[[metric]]\nid = "X1"\nname = "x"\nrule = "{rule}"\n'
+        f'target = "{target}"\nparams = {{ {params} }}\n'
+    )
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "rule, target, name, refused, accepted",
+    [
+        ("dcma_12_critical_path_test", "pass", "slip_days", ["-5", "0"], ["1"]),
+        ("decm_06a504b_actual_finishes_changed", "<= 0", "status_period_days", ["-14", "0", "1e9"], ["1"]),
+        ("dcma_06_high_float", "<= 5%", "limit_days", ["-1"], ["0"]),
+        ("p6_04_large_durations", "<= 5%", "limit_hours", ["-1"], ["0"]),
+        ("late_vs_baseline", "<= 5%", "tolerance_hours", ["-1"], ["0"]),
+        ("decm_06a506c_riding_status_date", "<= 0", "riding_window_wd", ["-1"], ["0"]),
+        ("decm_06a506c_riding_status_date", "<= 0", "remaining_tolerance_wd", ["-1"], ["0"]),
+    ],
+)
+def test_a_standard_with_a_meaningless_number_of_days_or_hours_is_refused(rule, target, name, refused, accepted):
+    """Boundaries of each setting in days or hours. Below zero it means nothing; a slip of 0 delays nothing and
+    passes, a status period of 0 or less compares an update with itself or a later one, and one past the longest
+    span of time pandas holds cannot be subtracted from a date."""
+    for value in refused:
+        with pytest.raises(ValueError, match=name):
+            _one_metric(rule, f"{name} = {value}", target)
+    for value in accepted:
+        assert _one_metric(rule, f"{name} = {value}", target)["X1"].params[name] == float(value)
+
+
+@pytest.mark.oracle("property")
+def test_a_standard_with_an_upper_bound_no_rule_reads_is_refused():
+    """``value_max`` bounds a band: under another operator it was accepted and ignored. A negative value stays
+    legal where the measure can be negative (float, lag)."""
+    with pytest.raises(ValueError, match="value_max"):
+        _one_metric("float", 'op = ">", value = 7, value_max = 30')
+    assert _one_metric("float", 'op = "between", value = -5, value_max = 0')
+    assert _one_metric("lag", 'op = "<", value = -1')
+
+
 @pytest.mark.oracle("property")
 def test_a_malformed_blob_of_exceptions_alone_is_refused_as_beside_a_week():
     with pytest.raises(XerError, match="CALENDAR K .*malformed exception date"):

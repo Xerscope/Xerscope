@@ -613,6 +613,28 @@ def test_the_recalculated_finish_is_p6s_last_early_finish(corpus, set_name, case
 
 @pytest.mark.parametrize(
     "set_name, case, last_activity, p6_finish",
+    [("H4", "H4-12", "A1290", "2026-08-04 10:00"), ("H2", "H2-04", "A1090", "2026-08-24 17:30")],
+)
+def test_critical_path_test_writes_the_project_finish_of_p6(corpus, set_name, case, last_activity, p6_finish):
+    """Corpus witness: the last activity has a start-to-start successor only, so the test reads an earlier
+    finish; its note writes P6's last early finish too. Expected values: p6-results.csv, checked here."""
+    from xerscope.analysis.schedule.cpm import critical_path_test
+    from xerscope.verify.p6_corpus import _apply_p6_import
+    from xerscope.xer import build_snapshot, read_xer
+
+    set_dir = corpus / set_name
+    results = _p6_results(set_dir)
+    p6_early_finish = results[results["case"] == case].set_index("task_code")["early_finish"]
+    assert p6_early_finish[last_activity] == p6_early_finish.max() == pd.Timestamp(p6_finish)
+
+    raw = read_xer(set_dir / "cases" / f"{case}.xer")
+    _apply_p6_import(raw, set_dir / "p6-imported" / f"{case}.json")
+    note = critical_path_test(build_snapshot(raw), 600).note
+    assert f"P6's project finish is {p6_finish[:10]}" in note, note
+
+
+@pytest.mark.parametrize(
+    "set_name, case, last_activity, p6_finish",
     [("H27", "H27-05", "A1360", "2027-03-12 17:00"), ("H28", "H28-02", "A1180", "2026-10-02 17:00")],
 )
 def test_critical_path_test_starts_from_the_last_early_finish_of_p6(corpus, set_name, case, last_activity, p6_finish):

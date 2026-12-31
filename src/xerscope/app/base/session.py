@@ -209,6 +209,7 @@ def counted(number: int, word: str, plural: str | None = None) -> str:
 
 PAGE_SHOWN = "page_shown"  # {"page", "title", "keys"}: the page drawn, the widgets state.keep_picks names
 GANTT_ORIGIN = "gantt_origin"  # {"page", "title", "picks"}: the page that opened the Gantt, set as it was; or None
+TRACE_ASKED = "gantt_trace_asked"  # (Activity ID, number) of the latest request of a page to open Trace Logic
 SNAP_CHOICE = "snap_choice"  # the update picked on any page: every page's picker follows it
 
 

@@ -4084,3 +4084,24 @@ def test_the_debug_blocks_are_in_the_order_of_their_numbers(app):
     _ok(app)
     numbers = [int(found[1]) for block in app.expander if (found := re.match(r"(\d+) · ", block.label))]
     assert numbers == sorted(numbers) and {11, 12, 13} <= set(numbers)
+
+
+@pytest.mark.oracle("property")
+def test_schedule_health_leads_to_trace_logic_when_a_date_absorbs_part_of_the_critical_path_test(tmp_path, monkeypatch):
+    """A (10 wd) under a Finish On or After on 20 July 2027, FS B: the DCMA-12 result offers A's logic, and the
+    Gantt opens on A."""
+    delayed = todo("A", cstr_type="CS_MEOA", cstr_date="2027-07-20 17:00")
+    (tmp_path / "held.xer").write_text(xer_text([delayed, todo("B")], [("A", "B", "FS", 0)]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/health.py").run()
+    at.session_state["health_std"] = "DCMA"
+    at.run()
+    at.button(key="trace_DCMA-12").click().run()
+    _ok(at)
+    assert at.session_state["gantt_task"] == "A"
+    # the data of the page's second component, Trace Logic: it opens on a request it has not served
+    sent = _logic_graph(at)
+    assert [node["code"] for node in sent["nodes"] if node["level"] == 0] == ["A"] and sent["request"]
+    at.session_state["gantt_task"] = "B"  # another task picked in the Gantt: nothing is asked for it
+    at.run()
+    assert _logic_graph(at)["request"] == ""

@@ -17,7 +17,7 @@ GAO-16-89G and NDIA PASEG v6.1 are out of scope for now (notes at the end).
 | Units | hours (limit `x` in `p6.toml`) | working days of each activity's calendar | working days |
 | Activities checked | WBS summary never an activity; completed removed for logic, constraints, durations, float, late activities; LOE removed everywhere but logic, the relationship checks (P6-05, P6-07 to P6-09) and P6-15 to P6-17; completed stay in for resource / cost and BEI, and only those completed before the data date leave invalid progress dates | incomplete activities, but completed ones stay in for missed tasks (11) and BEI (14); LOE and milestones excluded (PAM 200.1 §4.0) | incomplete (no actual finish) tasks and milestones; LOE per metric |
 | Relationships checked | all except links between two finished activities; a link from another project counted only when that project is in the file (UNRESOLVED, below) | links into incomplete, non-LOE, non-milestone tasks, a predecessor in another project of the file included | 06A212a: links from an incomplete predecessor; 06A205a counts activities, not links |
-| Logic | open ends; an actual start passes the predecessor check, start and finish milestones are counted (101248 exempts start milestones, P6 Professional 26.8 and r22.12 reports do not), external links pass | open ends of incomplete non-milestone tasks (PAM 200.1 §4.1); no exemption, no dangling | 06A204b: open start = only FF/SF predecessors or none; open finish = only SS/SF successors or none; a milestone needs a link of any type on each side; started tasks count; earliest baseline start / latest baseline finish of the whole IMS (LOE included, ties share it) exempt |
+| Logic | open ends; an actual start passes the predecessor check, start and finish milestones are counted (101248 exempts start milestones, P6 Professional 26.8 and r22.12 reports do not), external links pass | open ends of incomplete non-milestone tasks (PAM 200.1 §4.1); no exemption, no dangling | 06A204b: open start = only FF/SF predecessors or none; open finish = only SS/SF successors or none; a milestone needs a link of any type on each side; started tasks count; earliest baseline start / latest baseline finish of the whole IMS (LOE included, every task of that date shares it) exempt |
 | Hard constraints | Mandatory Start, Start On, Mandatory Finish, Finish On (P6 Professional; EPPM counts the two Mandatory only) | MSO, MFO, SNLT, FNLT and mandatory | Mandatory Start, Mandatory Finish (Primavera), target 0 % |
 | Lags | links with a positive lag | links with a positive lag | activities with ≥ 1 lagged predecessor, ≤ 10 % |
 | Long durations | remaining > `x` hours, milestones out | baseline duration > 44 wd (n/a without a baseline) | n/a |
@@ -273,7 +273,7 @@ no detail planning period (DCMA-08: every baseline start qualifies).
 | 10 | Resources | duration but no hours, units or cost; n/a when the project has no assignment and no budgeted labour hours | 0 % |
 | 11 | Missed tasks | due by the data date (baseline finish, by calendar day); missed when finished, or forecast to finish, on a later calendar date or with a Finish Variance > 0 in working time (PAM's two criteria, "or") | ≤ 5 % |
 | 12 | Critical path test | +600 wd on the first open activity of the longest path moves the finish as much | pass |
-| 13 | CPLI | (CPL + TF) / CPL, in working days of the project calendar; with a Must Finish By, CPL to the last open task and TF its late finish minus its finish; without one, CPL and TF both on the open finish milestone ending last, TF being its margin to its baseline finish (with a Must Finish By, n/a when the driver has no float; without one, n/a without a baseline, an open finish milestone or its baseline finish) | ≥ 0.95 |
+| 13 | CPLI | (CPL + TF) / CPL, in working days of the project calendar; with a Must Finish By, CPL to the last open task and TF its late finish minus its finish; without one, CPL and TF both on the open finish milestone ending last, TF being its margin to its baseline finish, its constraints named in the note and not read (with a Must Finish By, n/a when the driver has no float; without one, n/a without a baseline, an open finish milestone or its baseline finish) | ≥ 0.95 |
 | 14 | BEI | completed (actual finish ≤ data date) / due (baseline finish ≤ data date), both by calendar day (PAM steps 2 and 5 use the same bound); tasks with no original duration out (PAM step 1) | ≥ 0.95 |
 
 **Dates.** The pamphlet reasons in dates ("on or before 8/1/09, not after 8/1/09", §4.9): DCMA-09 and
@@ -293,14 +293,17 @@ Unresolved: a material quantity without cost counts, and so does any of planned,
 An anonymised copy has its costs set to 0, so a task loaded by cost alone reads as not loaded in it. The PAM asks that all tasks with a duration carry dollars or hours and states no percentage:
 0 %. Population as PAM.
 
-**DCMA-12.** Method: the first open activity of the longest path is lengthened by 600 wd, and the
+**DCMA-12.** n/a, as 06A401a, when the only open activities are milestones and level of effort: PAM
+§4.12 fails a slip that was introduced and did not arrive, and none can be introduced. Method: the first open activity of the longest path is lengthened by 600 wd, and the
 finish must move by as much (PAM §4.12 names "a task of the critical path"; the first open task and the lengthening are xerscope's choice). The
 delayed activity ignores its expected finish, which would otherwise fix its early finish and absorb the
 slip. The move is read in working days of the delayed activity's calendar and, because the downstream path
 may run on calendars with other non-working days, also in calendar days against the delayed activity's own
 finish: the test passes when either reading reaches the delay, the calendar-day one only when the delayed
 activity's own finish moved (a date that holds it in place leaves both moves at zero: a fail), and the note
-gives both readings (hand case:
+gives both readings. When a Finish On, Finish On or After or Mandatory Finish date sets the delayed activity's
+own finish, the note says how many of the 600 wd that date absorbed, in place of a calendar reading, and Schedule
+health leads to the activity in Trace Logic; the verdict is read as above (hand case:
 a week off in the delayed activity's calendar between its finish and the project's reads +595 wd for a
 +600 delay that fully reached the finish). The other activities keep their expected finishes, so an expected finish downstream absorbs the slip (its activity's
 remaining duration is cut; once pushed past that date it is 0 on work without assignment in a file exported
@@ -375,7 +378,10 @@ between `%` and `count`. The shape of the file is checked first, with the same k
 `params` a table, `[standard]` a table with an `id` and a `name`, `id`, `name`, `rule` and the
 optional text keys (`description`, `unit`, `target`, `source`, `group`, `item`) strings; an `id` holds letters, digits, `.`, `_` and `-` only
 (it names the `--flagged` files); a numeric parameter is finite (`nan` and `inf` would turn
-every comparison into a silent pass); `target = "pass"` goes with a `pass/fail` rule and only
+every comparison into a silent pass); a `slip_days` or `status_period_days` of 0 or less, a status period too long to
+subtract from a date, a negative `limit_days`, `limit_hours`, `riding_window_wd`, `remaining_tolerance_wd` or
+`tolerance_hours`, and a `value_max` without `op = "between"` are refused too (the Audit page says so as well);
+`target = "pass"` goes with a `pass/fail` rule and only
 there, which takes no numeric target (`"info"` reports without judging); a TOML nested thousands of levels deep is refused as
 "too deeply nested", and a file without any `[[metric]]` as "no [[metric]] defined". Other keys of
 `[standard]` and of the top level are not checked. Every load error is a `ValueError` naming the file: the Schedule health page

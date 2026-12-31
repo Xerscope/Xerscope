@@ -234,7 +234,7 @@ the repository (real schedule), so the tests rebuild each behaviour by hand
 
 | Id | Name | Population | Found | Unit | Target | Source (TOML) | Tests (test_rules.py) |
 |---|---|---|---|---|---|---|---|
-| 06A204b | Dangling logic | incomplete, not LOE | open start: milestone with no predecessor; task with no FS/SS predecessor. Open finish: milestone with no successor; task with no FS/FF successor. A link from or to another project counts, by its type. Exempt: `bl_start == min bl_start` of the whole baseline (start side), `bl_finish == max bl_finish` (finish side), ties included; without a baseline, or when the update is its own baseline, `target_start_date` / `target_end_date` over all activities of the file | % | <= 0% | 06A204b: open start = only FF/SF or no predecessor (milestone: none); open finish = only SS/SF or no successor (milestone: none); earliest baseline start / latest baseline finish exempt | test_decm_dangling_logic, test_decm_milestone_needs_only_one_link_per_side, test_decm_project_start_exemption_does_not_move_once_work_is_done, test_decm_open_ends_on_a_progressed_schedule |
+| 06A204b | Dangling logic | incomplete, not LOE | open start: milestone with no predecessor; task with no FS/SS predecessor. Open finish: milestone with no successor; task with no FS/FF successor. A link from or to another project counts, by its type. Exempt: a `bl_start` on the calendar day of the earliest of the whole baseline (start side), a `bl_finish` on the day of the latest (finish side), whatever the hour; without a baseline, or when the update is its own baseline, `target_start_date` / `target_end_date` over all activities of the file | % | <= 0% | 06A204b: open start = only FF/SF or no predecessor (milestone: none); open finish = only SS/SF or no successor (milestone: none); earliest baseline start / latest baseline finish exempt | test_decm_dangling_logic, test_decm_milestone_needs_only_one_link_per_side, test_decm_project_start_exemption_does_not_move_once_work_is_done, test_decm_open_ends_on_a_progressed_schedule |
 | 06A205a | Lags | incomplete (LOE kept) | at least one predecessor link with `lag_hr > 0` (positive lags only) | % | <= 10% | 06A205a: X/Y <= 10%; the sheet does not say whether LOE count or whether leads (negative lags) do: LOE kept, positive lags only | test_decm_lags_summary_logic_and_loe |
 | 06A208a | Summary tasks with logic | WBS summary rows (`tasks`) | appears as predecessor or successor of any link | count | <= 0 | 06A208a: X = 0 | test_decm_lags_summary_logic_and_loe |
 | 06A209a | Hard constraints | not complete (LOE included) | `cstr_type` or `cstr_type2` in {CS_MANDSTART, CS_MANDFIN}; no started exemption | % | <= 0% | 06A209a: X/Y = 0%; Primavera P6 hard constraints = Mandatory Start, Mandatory Finish; the sheet does not say whether LOE count: kept | rule only: test_constraint_sets_differ_between_p6_and_dcma |
@@ -312,7 +312,9 @@ project_working_days(end.finish, end.late_end_date)`, negative when the late fin
 (without a stored late finish, `end.total_float_hr_cnt / project calendar hours_per_day`), n/a when
 that float is blank (a missing float is not 0). Without a Must Finish
 By (`_baseline_margin`): `end` = the open, not LOE finish milestone (`TT_FinMile`) with the latest
-`finish` (ties: highest Activity ID); `CPL` as above to its stored finish; `TF =
+`finish` (of several ending at that instant: the least margin to its baseline finish, then the
+lowest Activity ID; a tied milestone without a baseline finish gives n/a; the note names the
+others, as it does under a Must Finish By); `CPL` as above to its stored finish; `TF =
 project_working_days(end.finish, its bl_finish)`, negative when late; n/a without a baseline,
 without such a milestone or without its baseline finish; with the planned dates baseline the
 margin is 0 by construction (Oracle 47222) and the value is reported as `info`. `CPLI = (CPL +
@@ -320,20 +322,25 @@ TF) / CPL`; n/a when `CPL <= 0`. PAM 200.1 §3.1.2.3 measures the float of the c
 milestone "relative to the baselined finish date, when constrained"; reading the margin to the
 baseline finish without a Must Finish By is xerscope's (UNRESOLVED in `dcma_13_cpli`).
 
-**Critical path test** (`critical_path_output`: n/a without a data date or without open work).
+**Critical path test** (`critical_path_output`: n/a without a data date, without open work, or with no
+open activity other than milestones and level of effort: there is nothing to delay).
 `base` = recalculated schedule (cpm.py); a schedule error is a fail. Delayed activity = among
 not complete, not LOE, not milestone activities on the recalculated longest path, the earliest
 `remaining_start` (ties: lowest `task_code`); none → fail. Delay = `slip_days × hours_per_day`
 of that activity (600 wd in dcma.toml and decm.toml), added to its remaining duration (its
 expected finish dropped, `schedule(extra_hours=..., base=...)`); the schedule is recalculated.
 Finish = max early finish over the end points (activities no scheduled work other than a level of
-effort follows; a WBS summary is not scheduled; LOE left out), before and after. Shift = working
+effort follows; a WBS summary is not scheduled; LOE left out), before and after. When the plain
+schedule's latest early finish (P6's project finish, Oracle, Backward pass) is later than the finish read, the
+note writes it too; the verdict does not read it. Shift = working
 hours between the two finishes on the delayed activity's calendar. Pass when the whole delay arrived (`shift >= delay − 1e-6 h`, or the finish moved at
 least as many calendar days as the delayed activity's own finish, that own finish having moved),
 or when part of it arrived with
 nothing stopping the rest (the end points that finish the plain schedule moved and no expected
 finish downstream gave up remaining duration). The note gives the move in working days (and on
-the project calendar when it is less than the delay); on failure it names a delayed activity
+the project calendar when it is less than the delay); when a Finish On, Finish On or After or
+Mandatory Finish date sets the delayed activity's plain finish, it says the working days that
+date absorbed (the delay less the move of that finish, `_absorbed_note`); on failure it names a delayed activity
 without FS or FF successor, the open activities with a mandatory constraint, and the expected
 finishes that absorbed the delay (`_what_stops_the_delay`).
 
@@ -907,7 +914,7 @@ on a shareable synthetic project (`tests/test_p6_checksched.py`).
 - CPLI takes the schedule's total float, i.e. P6's distance to the Must Finish By date, when
   the project has one; without it, the margin of the last open finish milestone to its baseline
   finish (xerscope's reading). A contract finish kept elsewhere (a contract milestone, a
-  constraint) is not read.
+  constraint) is not read; the note names the constraints of the milestone measured.
 - DCMA-13 CPLI (`dcma_13_cpli`) under a Must Finish By reads the float of the latest-finishing open
   non-LOE activity (`finish_driver`), which may differ from `finish_date` (max over all activities);
   `critical_path_test` excludes milestones from the delayed candidates, CPLI does not.
