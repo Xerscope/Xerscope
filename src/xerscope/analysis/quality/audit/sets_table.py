@@ -20,6 +20,8 @@ def sets_long(results: list[CheckResult], snapshot: Snapshot) -> pd.DataFrame:
     ``PREFIXED_FIELDS`` of its two activities as ``pred_*`` and ``succ_*``. A check with no row to list
     (a test, or nothing in any set) has one row with its note and an empty ``set``.
     """
+    if not results:
+        return pd.DataFrame(columns=FRONT)
     activities = snapshot.activities.drop_duplicates("task_code").set_index("task_code")
     parts = [_check_rows(result, snapshot, activities) for result in results]
     table = pd.concat(parts, ignore_index=True)

@@ -31,6 +31,8 @@ from test_cpm_properties import random_network
 from xerkit import CONSTRAINT_TYPES, snap
 
 from xerscope.analysis import AnalysisContext, Baseline, run_metric
+from xerscope.analysis.quality.audit import sets_long
+from xerscope.analysis.quality.checks import results_frame, summary_frame
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -115,3 +117,13 @@ def test_every_result_keeps_its_contracts(seed):
         for standard in STANDARDS.values():
             for metric in standard.metrics:
                 _check(run_metric(metric, context), (seed, kind, metric.id))
+
+
+def test_the_tables_of_no_result_are_empty_and_keep_their_columns():
+    """A standard with no check run: each table has no row, and the columns it has with rows."""
+    snapshot = snap([{"task_code": "A"}])
+    results = [run_metric(STANDARDS["P6"].metrics[0], AnalysisContext(snapshot))]
+    for table_of in (results_frame, summary_frame):
+        assert table_of([]).empty and list(table_of([]).columns) == list(table_of(results).columns)
+    empty_sets = sets_long([], snapshot)
+    assert empty_sets.empty and list(empty_sets.columns) == ["check_id", "set", "note"]

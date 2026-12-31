@@ -7,13 +7,28 @@ import pandas as pd
 from .result import CheckResult
 from .value_text import fmt_value
 
+RESULT_COLUMNS = [
+    "id",
+    "group",
+    "check",
+    "description",
+    "target",
+    "result",
+    "count",
+    "actual",
+    "found",
+    "total",
+    "status",
+    "note",
+]
+
 
 def results_frame(results: list[CheckResult]) -> pd.DataFrame:
     """Return one row per result: its numbers and the text shown for them.
 
     The numbers are ``actual``, ``found``, ``total``; the text ``target``, ``result``, ``count``.
     """
-    frame = pd.DataFrame([_result_row(result) for result in results])
+    frame = pd.DataFrame([_result_row(result) for result in results], columns=RESULT_COLUMNS)
     frame[["found", "total"]] = frame[["found", "total"]].astype("Int64")
     return frame
 

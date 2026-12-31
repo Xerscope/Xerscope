@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- The result, summary and set tables of no check are empty tables, not an error.
 - INT-08 no longer errors on a file whose only activities are WBS summaries.
 - A calendar that works through exceptions only, more than a week after each day off, is no longer refused as closed.
 - A calendar with no working time up to April 2262 is reported as a date out of range, not laid out past that date.
