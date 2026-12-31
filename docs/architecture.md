@@ -382,7 +382,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the scale in the chart itself, so in full screen too (`TIMESCALES`: Project, Quarter, Month, Week); the
   density of each, in px per day, and the units of its header are one table of `gantt_time.js`
   (`SCALES`). The timeline scrolls sideways with its header, under the grid, which stays; the date
-  under its middle is kept across a change of scale. Project fits the window in the width, and
+  under its middle is kept across a change of scale. At 640 px and below the Gantt's columns stand under each name, and
+  the grid alone scrolls sideways beside its names (`gantt.css`; WCAG 2.2 SC 1.4.10). Project fits the window in the width, and
   "Whole project" is that scale with every branch open. Schedule text reaches the browser only as the
   component's data and is never parsed as HTML (`textContent` only; the scripts hold no
   network call, checked by a test). Page colours and font come from the theme's `--st-*`

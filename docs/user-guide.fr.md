@@ -899,7 +899,9 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    tireté sinon (voir [Liens directeurs](#liens-directeurs-driving)). **Changes** (Modifications)
    liste ce qui a changé dans les relations. Pour redimensionner une colonne, faites glisser le bord
    gauche de son titre, ou atteignez ce bord avec `Tab` et utilisez les flèches ; un double-clic lui
-   rend sa première largeur.
+   rend sa première largeur. Sur une page étroite (640 px et moins, un téléphone ou un écran agrandi à 400 %),
+   **Float (wd)** et **Finish** sont écrits sous chaque nom ; sur la page **Tasks** (Tâches), les colonnes défilent
+   de côté à droite des noms, qui restent en place (du doigt, ou `Tab` jusqu'au cadre des lignes puis les flèches).
    Au clavier, `Tab` atteint les lignes : les flèches haut et bas, `Home` et `End` (Origine, Fin) les
    parcourent, la flèche droite ouvre une ligne WBS, la flèche gauche la ferme ou remonte à la ligne parente dans
    la WBS, `Enter` ou `Space` (Entrée, Espace) fait ce que fait un clic. Un clic sur un nom donne aussi les
