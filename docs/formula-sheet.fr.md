@@ -2034,12 +2034,15 @@ flowchart TD
   `baseline_changed`) ; `moving_window` ; `gain_ratio` ; cartes **Pace (4 weeks)** (Rythme sur 4 semaines) et **Pace (all updates)** (Rythme sur
   toutes les mises à jour).
 - **Affichage** : page **Earned value**, section **Earned Schedule**, volet dépliable
-  **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines).
+  **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; sous les cartes de rythme, le nombre de
+  semaines chargées que **Pace (all updates)** lit.
 - **Formule** : une semaine est une paire de mises à jour consécutives. Ses gains sont l'EV, la PV,
   l'ES et l'AT de la mise à jour de clôture moins ceux de la mise à jour d'ouverture, tous lus sur
-  la Baseline de la mise à jour d'ouverture ; l'AT gagné est le temps entre les deux instants
+  la Baseline de la mise à jour d'ouverture et sur ses tâches que les deux mises à jour contiennent et que le code de tâche
+  garde dans les deux (une tâche supprimée ou recodée dans la semaine n'est à aucune des deux bornes) ; l'AT gagné est le temps entre les deux instants
   auxquels AT est lu : une semaine ouverte après l'achèvement n'en gagne aucun et n'a pas de rythme. La fenêtre contient les semaines à partir de la mise à
-  jour la plus récente datée d'au moins 28 jours avant la Data Date. Pace (4 weeks) = Σ ES gagné / Σ AT gagné sur la fenêtre. Pace (all
+  jour la plus récente datée d'au moins 28 jours calendaires avant la Data Date (les jours sont
+  comparés, pas les heures). Pace (4 weeks) = Σ ES gagné / Σ AT gagné sur la fenêtre. Pace (all
   updates) est le même ratio sur toutes les semaines qui contiennent les quatre gains.
 - **Entonnoir** : mises à jour (8) → paires consécutives : semaines (7) → à partir de la mise à jour
   du 2026-09-21 : fenêtre (4). La démonstration donne un rythme de 0.66
@@ -2243,7 +2246,8 @@ flowchart TD
 - **Affichage** : page **PPC & progress**, sections **Milestones committed** (Jalons engagés) et
   **Unplanned work** (Travail non planifié).
 - **Formule** : un jalon de début engage son Start et un jalon de fin son Finish, lus comme les
-  engagements des autres activités. Ils sont listés et restent hors des décomptes du PPC. Le travail
+  engagements des autres activités. Ils sont listés et restent hors des décomptes du PPC. Leur propre
+  décompte de jalons tenus écarte un jalon supprimé depuis, comme le PPC. Le travail
   non planifié correspond aux activités de W qui ne sont pas dans W−1, hors jalons et hors Level of
   Effort, avec un début réel antérieur ou égal à la Data Date de W.
 - **Entonnoir** : activités de W−1 (30) → jalons (4) → dus au plus tard à la Data Date de W (0) ;

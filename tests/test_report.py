@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pandas as pd
 import pytest
-from conftest import baseline_box, read_folder
+from conftest import baseline_box, file_boxes, files_done, open_files, read_folder
 from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from xerkit import active, hours, snap, todo, xer_text
@@ -517,3 +517,43 @@ def test_every_help_of_spi_says_that_it_climbs_back_to_1_at_the_end_of_a_late_pr
     )
     assert all("climbs back to 1.00" in words and "late or not" in words for words in helps)
     assert "SV is the same gap in hours." not in KPI_HELP["Time gap"] and "SV shrinks to 0" in KPI_HELP["Time gap"]
+
+
+@pytest.mark.oracle("property")
+def test_a_text_typed_stays_with_its_project(tmp_path, monkeypatch):
+    """ADR-0034: the anonymous export knows the names of the files loaded only, so a text written on ALPHA is not
+    carried to BETA's report. It is back with ALPHA, and stays when ALPHA's next update is added."""
+    weeks = ("2026-03-02 08:00", "2026-03-09 08:00", "2026-03-16 08:00")
+    for code, names in (("ALPHA", ("a1", "a2", "a3")), ("BETA", ("b1", "b2"))):
+        for name, data_date in zip(names, weeks, strict=False):
+            text = xer_text([todo("A")], data_date=data_date, project={"proj_short_name": code})
+            (tmp_path / f"{name}.xer").write_text(text, encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    for name in ("XERSCOPE_BASELINE", "XERSCOPE_DATA_LOCKED"):
+        monkeypatch.delenv(name, raising=False)
+    app = read_folder(AppTest.from_file(APP, default_timeout=120).run(), count=2)
+    ran(app.switch_page("views/report.py"))
+
+    def texts() -> tuple[str, str]:
+        return labelled(app.text_input, "Report title").value, labelled(app.text_area, "Your summary").value
+
+    def tick(*names: str) -> None:
+        open_files(app)
+        labelled(app.button, "Clear").click()  # the window offers one project at a time
+        app.run()
+        for box in file_boxes(app):
+            if box.label.replace("\\", "").split(".xer")[0] in names:
+                box.check()
+        app.run()
+        files_done(app)
+
+    untouched = texts()
+    ran(labelled(app.text_input, "Report title").set_value("ALPHA week 10"))
+    ran(labelled(app.text_area, "Your summary").set_value("AL100 is late."))
+    tick("b1", "b2")
+    assert texts() == untouched
+    ran(labelled(app.text_area, "Your summary").set_value("BE100 is late."))
+    tick("a1", "a2", "a3")
+    assert texts() == ("ALPHA week 10", "AL100 is late.")
+    tick("b1", "b2")
+    assert texts()[1] == "BE100 is late."

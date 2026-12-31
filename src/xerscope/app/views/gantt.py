@@ -290,13 +290,18 @@ hide_loe = filters.toggle(
     "Hide LOE",
     value=True,
     help="Leaves out Level of Effort tasks, whose bars span their predecessors and successors and carry "
-    "no float of their own. Switch it off to see hammocks and management tasks.",
+    "no float of their own. Switch it off to see hammocks and management tasks. Level of effort tasks another "
+    "page sent here are drawn anyway.",
 )
 # st.selectbox types its value as None-able for an empty option list; nodes always holds the ROOT row
 branch_ids = set(nodes["wbs_id"]) if current == ROOT else subtree_ids(nodes, current)  # type: ignore[arg-type]
 branch = nodes[nodes["wbs_id"].isin(branch_ids)]
 # "LOE" in the sentence overrides the toggle
 hide_loe = hide_loe and not asks_for_level_of_effort(asked, snapshot, nodes)
+focus = st.session_state.get(FOCUS_KEY)
+# so do the tasks another page sent: a check of level of effort tasks would open an empty chart
+if focus and (snapshot.by_code["is_loe"] & snapshot.by_code.index.isin(focus.tasks)).any():
+    hide_loe = False
 in_branch = branch_tasks(snapshot, None if current == ROOT else branch_ids, hide_loe=hide_loe)
 in_branch = in_branch.assign(category=categorise(in_branch))
 
@@ -353,7 +358,6 @@ if origin and st.button(
     help="Returns to the page that opened the Gantt, on the same standard, check or week.",
 ):
     go_to(origin["page"], **origin["picks"], **{GANTT_ORIGIN: None})
-focus = st.session_state.get(FOCUS_KEY)
 if focus:
     tasks = tasks[tasks["task_code"].isin(focus.shown)]
     with st.container(horizontal=True, gap="small", vertical_alignment="center"):

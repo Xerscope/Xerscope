@@ -866,8 +866,8 @@ def build_slip_trend(series: pd.DataFrame) -> go.Figure:
     """Finish shown and finish before replanning per update (analysis/updates/forensics.py ``half_step_series``).
 
     Two lines, as ``build_activity_dates`` draws an activity's: the recalculated finish of each update,
-    and where the previous update's plan lands with that update's progress alone. A gap between them,
-    week after week, is the delay the replanning absorbs.
+    and where the previous update's plan lands with that update's progress alone. The gap of a week is what
+    that week's replanning did: the second line later, a delay absorbed; earlier, a delay added.
     """
     rows = series.dropna(subset=["finish"])
     figure = go.Figure(

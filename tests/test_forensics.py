@@ -897,3 +897,56 @@ def test_changelog_lists_a_calendar_whose_working_time_changed():
     rows = changelog(before, after).query("category == 'Calendars'")
     assert rows["change"].tolist() == ["working time changed"] and rows["field"].tolist() == ["Site"]
     assert changelog(before, before).query("category == 'Calendars'").empty
+
+
+def compressed_weekly(left_of_a_hr: list[int], b_hr: list[int]) -> pd.DataFrame:
+    """``half_step_series`` of five weekly updates of A -FS-> B, from Monday 2 March: A with ``left_of_a_hr``
+    left, started after the first, and B not started, ``b_hr`` long."""
+    updates = []
+    for index, (left_hr, long_hr) in enumerate(zip(left_of_a_hr, b_hr, strict=True)):
+        a = todo("A", **week(200))
+        if index:
+            a = active(
+                "A", act_start_date="2026-03-02 08:00", target_drtn_hr_cnt="200", remain_drtn_hr_cnt=str(left_hr)
+            )
+        data_date = f"{pd.Timestamp('2026-03-02 08:00') + pd.Timedelta(weeks=index):%Y-%m-%d %H:%M}"
+        updates.append(snap([a, todo("B", **week(long_hr))], chain("A", "B"), data_date=data_date))
+    return half_step_series(SnapshotStore(updates))
+
+
+@pytest.mark.oracle("standard")
+def test_a_delay_absorbed_every_week_draws_two_flat_lines():
+    """Each week A gets 24 h done in 40 h (2 wd lost) and B is cut by 16 h (2 wd). A ends after 25 + 2k working
+    days from 2 March and B lasts 25 - 2k: 50 in all, Monday 11 May (Good Friday 3 April is off). Without that
+    week's cut, 2 working days later: Wednesday 13 May, every week. The slips add up to -8 wd."""
+    series = compressed_weekly([200, 176, 152, 128, 104], [200, 184, 168, 152, 136])
+    assert series["finish"].tolist() == [pd.Timestamp("2026-05-11 17:00")] * 4
+    assert series["finish_before_replanning"].tolist() == [pd.Timestamp("2026-05-13 17:00")] * 4
+    assert series["slip_wd"].tolist() == [-2.0] * 4 and series["replanning_wd"].tolist() == [2.0] * 4
+    assert series["residual_wd"].tolist() == [0.0] * 4
+
+
+@pytest.mark.oracle("standard")
+def test_replanning_that_adds_delay_puts_the_finish_before_it_earlier_than_shown():
+    """A on plan (40 h done each week), B 16 h longer each week: no slip, 2 wd added by each replanning."""
+    series = compressed_weekly([200, 160, 120, 80, 40], [200, 216, 232, 248, 264])
+    assert series["slip_wd"].tolist() == [0.0] * 4 and series["replanning_wd"].tolist() == [-2.0] * 4
+    assert (series["finish_before_replanning"] < series["finish"]).all()
+
+
+@pytest.mark.oracle("property")
+def test_the_split_between_kinds_of_revision_depends_on_their_order(monkeypatch):
+    """A 80 h -FS-> B 80 h, then the link deleted and B cut to 40 h. Durations first: 20, 15, 10 working days.
+    Logic first: 20, 10, 10. The total of the revisions and the slip do not change."""
+    earlier = snap([todo("A", **week(80)), todo("B", **week(80))], chain("A", "B"))
+    later = snap([todo("A", **week(80)), todo("B", **week(40))])
+    shipped = half_step(earlier, later)
+    assert (shifts(shipped)["durations"], shifts(shipped)["logic"]) == (5.0, 5.0)
+    by_name = {step.name: step for step in STEPS}
+    order = ["progress", "scope", "logic", "durations", "constraints", "calendars and options"]
+    monkeypatch.setattr(forensics, "STEPS", [by_name[name] for name in order])
+    monkeypatch.setattr(forensics, "STEP_NAMES", order)
+    permuted = half_step(earlier, later)
+    assert (shifts(permuted)["logic"], shifts(permuted)["durations"]) == (10.0, 0.0)
+    for read in (shipped, permuted):
+        assert (read.slip_wd, read.replanning_wd, read.residual_wd) == (0.0, 10.0, 0.0)

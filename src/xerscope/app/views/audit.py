@@ -1,8 +1,8 @@
 """Audit one check: the sets behind its count, and the check re-run with other settings.
 
 The settings changed here (target, x threshold, populations) apply to this page only and to
-this session: Schedule health keeps reporting the loaded standards. The block under
-"Calculation sheet" is how a change becomes permanent, in a standard file.
+this session, until the standard writes the check otherwise: Schedule health keeps reporting the loaded
+standards. The block under "Calculation sheet" is how a change becomes permanent, in a standard file.
 """
 
 from functools import partial
@@ -50,6 +50,7 @@ from xerscope.app.page.state import (
 # Streamlit drops a widget's value once its page is left: the audit settings are kept here,
 # in the session only, so they survive a visit to another page until Reset.
 SAVED = "audit_settings"
+SAVED_FOR = "audit_settings_of"  # prefix -> the metric as the standard wrote it when its settings were kept
 PARAMETERS_BLOCK, TARGET_BLOCK = "Rule parameters", "Target"
 
 
@@ -140,12 +141,28 @@ def settings_form(metric, prefix: str) -> tuple[str, dict]:
     return target, kept_params(metric, values)
 
 
+def forget_settings(prefix: str) -> None:
+    """Drop what the session kept for this check and give its widgets new keys."""
+    for key in [key for key in st.session_state.get(SAVED, {}) if str(key).startswith(f"{prefix}:")]:
+        del st.session_state[SAVED][key]
+    ui.start_afresh(prefix)
+
+
+def forget_settings_of_another_metric(metric, prefix: str) -> None:
+    """Forget the settings kept for this check when its standard now writes it otherwise.
+
+    A file uploaded again under the same id is another standard.
+    """
+    kept_for = st.session_state.setdefault(SAVED_FOR, {})
+    if kept_for.get(prefix, repr(metric)) != repr(metric):
+        forget_settings(prefix)
+    kept_for[prefix] = repr(metric)
+
+
 def reset_button(prefix: str) -> None:
     """Put every setting of this check back to the standard's: forget what the session kept, new widget keys."""
     if st.button("Reset", icon=":material/restart_alt:", key=f"{prefix}:reset", help="Back to the standard's values"):
-        for key in [key for key in st.session_state.get(SAVED, {}) if str(key).startswith(f"{prefix}:")]:
-            del st.session_state[SAVED][key]
-        ui.start_afresh(prefix)
+        forget_settings(prefix)
         st.rerun()
 
 
@@ -256,6 +273,7 @@ if metric_id is None:
 metric = standard[metric_id]
 prefix = f"audit:{standard_id}:{metric_id}"
 SOURCES = sources_of(snapshot, baseline=baseline)  # the files a download of this page comes from
+forget_settings_of_another_metric(metric, prefix)
 
 title_column, reset_column = st.columns([5, 1], vertical_alignment="bottom")
 with title_column:

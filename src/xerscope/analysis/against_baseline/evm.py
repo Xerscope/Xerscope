@@ -58,7 +58,7 @@ from ...xer import Snapshot
 from ...xer.calendar import TimeAxis, WorkCalendar, union_of
 from ..quality.checks import AnalysisContext, CheckResult, run_metric
 from ..quality.standards import Metric
-from ..schedule.baseline import Baseline, is_same_plan, relinked, restricted
+from ..schedule.baseline import Baseline, held_by_both, is_same_plan, relinked, restricted
 from ..schedule.ev_techniques import NOT_MODELLED_TECHNIQUES, ev_technique, performance_pct
 from ..schedule.task_filters import CodeFilter
 
@@ -1052,6 +1052,17 @@ def _measured(
     return ev_point(update, its_baseline), earned_schedule(update, its_baseline)
 
 
+def _of_the_week(
+    opening: Snapshot, closing: Snapshot, baseline: Baseline, link_by_guid: bool, code_filter: CodeFilter | None
+) -> tuple[Baseline, Baseline]:
+    """``baseline`` as each end of the week reads it: linked to that update, on the tasks of both (``held_by_both``)."""
+    ends = []
+    for update in (opening, closing):
+        codes = code_filter.tasks(update) if code_filter else set(update.activities["task_code"])
+        ends += [relinked(baseline, update) if link_by_guid else baseline, codes]
+    return held_by_both(*ends)
+
+
 def weekly_gains(
     store: SnapshotStore,
     baseline_for: BaselineOf,
@@ -1060,7 +1071,8 @@ def weekly_gains(
 ) -> pd.DataFrame:
     """One row per update after the first: what the week since the previous update earned and what the
     plan asked for, in hours and in plan time, both ends read on the baseline of the previous update,
-    the plan in force during the week. A baseline made again thus adds no jump to the series.
+    the plan in force during the week, and on the tasks of it that both updates hold (and ``code_filter``
+    keeps in both). A baseline made again, or a task deleted or recoded, thus adds no jump to the series.
 
     ``baseline_changed``: the update that closes the week names another plan than the one it is read
     on. ``baseline``: where the plan the week is read on comes from (its ``source``, else its label),
@@ -1074,8 +1086,9 @@ def weekly_gains(
         row: dict = {"data_date": closing.data_date, "week_start": opening.data_date}
         baseline, next_baseline = baseline_for(opening), baseline_for(closing)
         if baseline is not None:
-            point, schedule = _measured(opening, baseline, link_by_guid, code_filter)
-            next_point, next_schedule = _measured(closing, baseline, link_by_guid, code_filter)
+            opening_plan, closing_plan = _of_the_week(opening, closing, baseline, link_by_guid, code_filter)
+            point, schedule = _measured(opening, opening_plan, False, code_filter)
+            next_point, next_schedule = _measured(closing, closing_plan, False, code_filter)
             row["ev_gain_hr"] = next_point.ev_hr - point.ev_hr
             row["pv_gain_hr"] = next_point.pv_hr - point.pv_hr
             row["es_gain_min"], row["at_gain_min"] = time_gains(schedule, next_schedule)
@@ -1146,14 +1159,15 @@ def baseline_changes(
 
 def weeks_in_window(weeks: pd.DataFrame, data_date: pd.Timestamp, days: int = 28) -> pd.DataFrame:
     """The rows of ``weeks`` (one per week, ``week_start`` to ``data_date``) from the last update dated at least
-    ``days`` before ``data_date`` up to it. Empty without such an update."""
+    ``days`` calendar days before ``data_date`` up to it: days are compared, not hours. Empty without such an update."""
     upto = weeks[weeks["data_date"] <= data_date]
-    starts = upto.loc[upto["week_start"] <= data_date - pd.Timedelta(days=days), "week_start"]
+    too_recent_from = data_date.normalize() - pd.Timedelta(days=days - 1)
+    starts = upto.loc[upto["week_start"] < too_recent_from, "week_start"]
     return upto[upto["week_start"] >= starts.max()]
 
 
 def moving_window(gains: pd.DataFrame, data_date: pd.Timestamp, days: int = 28) -> pd.Series | None:
-    """The weeks of ``weekly_gains`` summed from the last update dated at least ``days`` before
+    """The weeks of ``weekly_gains`` summed from the last update dated at least ``days`` calendar days before
     ``data_date`` up to it: the four gains (missing when one week misses it), ``window_start``,
     ``weeks`` and ``baseline_changes``. None without such an update.
 
@@ -1225,9 +1239,11 @@ def gain_ratio(sums: pd.Series | None, gained: str, asked: str) -> float | None:
 
 def gains_since_first(gains: pd.DataFrame, data_date: pd.Timestamp) -> pd.Series:
     """``GAIN_COLUMNS`` summed over the weeks of ``weekly_gains`` up to ``data_date`` that hold all four:
-    a week read before the plan starts has no ES and is left out."""
+    a week read before the plan starts has no ES and is left out. ``weeks`` of them are loaded, ``weeks_read``
+    are summed."""
     upto = gains[gains["data_date"] <= data_date]
-    return upto.dropna(subset=GAIN_COLUMNS)[GAIN_COLUMNS].astype(float).sum()
+    read = upto.dropna(subset=GAIN_COLUMNS)
+    return pd.Series({**read[GAIN_COLUMNS].astype(float).sum(), "weeks": len(upto), "weeks_read": len(read)})
 
 
 def spi_of_weeks(weeks: pd.DataFrame) -> float | None:

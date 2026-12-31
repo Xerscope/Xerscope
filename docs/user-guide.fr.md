@@ -616,7 +616,8 @@ l'application. Procédez comme suit sur la page **Audit** :
    **Target** (Cible) sous **Settings for this audit** (Réglages de cet audit). Les cartes **Audit**
    et **Audit status** (Statut de l'audit) affichent le résultat à côté de celui du standard.
    **Reset** (Réinitialiser) revient aux valeurs du standard. Les modifications restent sur cette
-   page.
+   page ; elles sont abandonnées quand le standard est importé de
+   nouveau avec le contrôle écrit autrement.
 5. Pour rendre un réglage permanent, ouvrez **Settings: how to change this check for good**
    (Réglages : comment modifier ce contrôle durablement) et copiez le bloc `[[metric]]` dans votre
    propre standard.
@@ -696,6 +697,8 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    **Tasks matched** (Tâches rapprochées).
 3. Dans la section **Step by step** (Étape par étape), lisez l'effet de chaque type de modification
    sur la fin : avancement, périmètre, durées, logique, contraintes, puis calendriers et options.
+   Chaque barre est le déplacement de la fin quand ce type est ajouté après les précédents ; dans un
+   autre ordre, les barres des révisions peuvent changer.
 4. Dans la section **Longest path**, lisez quelles activités sont restées sur le Longest Path, y
    sont entrées ou en sont sorties, ainsi que les engagements de la semaine sur ce chemin.
 5. Dans la section **Slip by task code** (Glissement par code de tâche), choisissez un code
@@ -703,8 +706,9 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    l'avancement par valeur de ce code.
 6. Dans la section **Every update** (Chaque mise à jour), cliquez sur
    **Compute the series on the N updates** (Calculer la série), puis lisez la série : une fin affichée qui ne
-   bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par la
-   replanification.
+   bouge pas alors que la fin avant replanification reste plus tardive est un retard absorbé par la
+   replanification, même quand les deux courbes sont plates. Additionnez les colonnes de glissement et de
+   replanification pour les totaux.
 
 Si la page dit que la fin recalculée n'est pas celle de P6 (« The recalculated finish is not P6's »), ne
 lisez les déplacements qu'à titre indicatif.
@@ -825,6 +829,9 @@ l'application suivie de `/report`. La commande `xerscope report` est inchangée.
 6. Cliquez sur **Build the report**, puis sur **Download the report (HTML)**. Imprimez-le en PDF depuis le
    navigateur.
 
+Vos textes appartiennent au projet des fichiers lus : avec un autre projet chargé, son rapport commence sans eux,
+et ils reviennent quand le premier est relu. Un projet est reconnu au code de sa dernière mise à jour.
+
 Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
 de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
 
@@ -861,6 +868,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    graphique et les chiffres suivent. Restreignez-y les lignes avec **Status** (Statut), **Float** et
    **Search**. Désactivez **Logic links** (Liens logiques) pour ne lire que les barres, et **Hide LOE**
    (Masquer les LOE) pour afficher les activités Level of Effort.
+   Les activités Level of Effort qu'une autre page a envoyées au Gantt sont tracées même avec
+   **Hide LOE** activé.
 3. Lisez les barres : la partie pleine est le travail réalisé ; un filet ambre sous une barre marque
    le Longest Path ; une barre hachurée est terminée ; un cadre rouge signale un Total Float
    négatif. Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en
