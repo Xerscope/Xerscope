@@ -132,7 +132,7 @@ def _between_versions(project_id: str, export: Export) -> Resolution:
         return Resolution(NOT_FOUND, note="no project of the export names a baseline it holds")
     before, after = versions_around(project_id, export.project_baselines)
     if not before and not after:
-        return Resolution(NOT_FOUND, note="the project id is not a number: no order of creation to read")
+        return Resolution(NOT_FOUND, note=_no_order_note(project_id))
     if not before or not after:
         side = "before" if not before else "after"
         return Resolution(UNDECIDED, "", before, after, f"no version of the export {side} it")
@@ -141,6 +141,13 @@ def _between_versions(project_id: str, export: Export) -> Resolution:
     if not export.same_content(baseline_before, baseline_after):
         return Resolution(UNDECIDED, "", before, after, "the versions around it hold different baselines")
     return Resolution(SAME_GENERATION, baseline_before, before, after)
+
+
+def _no_order_note(project_id: str) -> str:
+    """Say which id the order of creation lacks: the project's, or that of another version."""
+    if project_id.isdecimal():
+        return "the export holds no other version with a numeric id: no order of creation to read"
+    return "the project id is not a number: no order of creation to read"
 
 
 def versions_around(project_id: str, version_ids: Iterable[str]) -> tuple[str, str]:

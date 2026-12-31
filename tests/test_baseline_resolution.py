@@ -103,6 +103,21 @@ def test_nothing_is_found_without_a_pointer_an_export_or_a_version():
     )
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("project_id", "version", "note"),
+    [
+        ("150", "150", "the export holds no other version with a numeric id: no order of creation to read"),
+        ("150", "june copy", "the export holds no other version with a numeric id: no order of creation to read"),
+        ("P-150", "100", "the project id is not a number: no order of creation to read"),
+    ],
+)
+def test_without_a_version_around_it_the_note_says_which_id_is_missing(project_id, version, note):
+    """Versions are ordered by ObjectId read as a number: project 150 is one, and lacks only another."""
+    export = Export(frozenset({"101"}), {version: "101"}, lambda one, other: True)
+    assert resolve("151", project_id, export=export) == Resolution(NOT_FOUND, note=note)
+
+
 def test_versions_are_ordered_by_object_id_as_numbers():
     versions = ["100", "200", "1000", "90"]
     assert versions_around("150", versions) == ("100", "200")
