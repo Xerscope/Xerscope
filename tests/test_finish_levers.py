@@ -21,15 +21,18 @@ before and after the change.
 from __future__ import annotations
 
 import random
+from pathlib import Path
 
 import pandas as pd
 import pytest
+from conftest import P6_CORPUS_HINT, missing
 from xerkit import FM, active, clndr_data, done, hours, labour_assignment, snap, todo
 
 from xerscope.analysis.schedule.cpm import Recalculation, schedule
 from xerscope.analysis.schedule.recovery.driving_network import driving_network, is_only_way
-from xerscope.analysis.schedule.recovery.finish_levers import finish_levers
-from xerscope.analysis.schedule.recovery.replay import plain_run
+from xerscope.analysis.schedule.recovery.finish_levers import critical_path_drags_wd, finish_levers
+from xerscope.analysis.schedule.recovery.replay import days_won, plain_run, without_work
+from xerscope.xer import load_snapshot
 
 T = pd.Timestamp
 COLUMNS = ["kind", "task_code", "task_name", "what", "pred_code", "size_d", "won_wd"]
@@ -1042,3 +1045,72 @@ def test_a_finish_link_that_ends_on_the_expected_finish_does_not_hold_it():
     assert levers.finish == T("2026-03-20 17:00")
     assert won_days(levers) == {("duration", "C"): 5}
     assert levers.driving["duration"] == 2
+
+
+# --- the critical path drag of given tasks, 0 included ---
+
+HELD_OUT = Path(__file__).parent / "reference" / "data" / "p6-heldout" / "validation" / "held-out"
+
+
+@pytest.mark.oracle("property")
+def test_the_drag_of_a_task_before_an_expected_finish_put_aside_is_recalculated():
+    """The A and B of the count above: A at 0, B is expected on day 3 again, 17 March to 4 March: 9 won. B at 0: A's
+    day 10, 2 won. ``finish_levers`` has no row for A; its drag is not 0 for all that."""
+    tasks = [work("A", 10), work("B", 12, expect_end_date="2026-03-04 17:00")]
+    snapshot = snap(tasks, [link("A", "B", "FF")], sched=EXPECTED_FINISH_ON)
+    assert critical_path_drags_wd(snapshot, ["A", "B"]) == {"A": 9, "B": 2}
+
+
+@pytest.mark.oracle("property")
+def test_the_drag_of_a_task_with_an_expected_and_a_mandatory_finish_is_recalculated_off_the_network():
+    """P 0-10, A after it, expected on 20 March = day 15 and a Mandatory Finish on 4 March = day 3; C (10 d) starts with
+    A (SS): 10-20, finish 27 March. The network goes P, start of A, C: it leaves out the finish of A. A at 0: its
+    expected finish goes, the mandatory date applies and replaces the link from P: day 3, C 3-13, 7 won. P at 0: A
+    starts on day 0 and is expected on day 15, 5 won. C at 0: day 15 is A's, 5 won."""
+    dates = {"expect_end_date": "2026-03-20 17:00", "cstr_type": "CS_MANDFIN", "cstr_date": "2026-03-04 17:00"}
+    links = [link("P", "A"), link("A", "C", "SS")]
+    snapshot = snap([work("P", 10), work("A", 2, **dates), work("C", 10)], links, sched=EXPECTED_FINISH_ON)
+    assert plain_run(snapshot).finish == T("2026-03-27 17:00")
+    assert critical_path_drags_wd(snapshot, ["P", "A", "C"]) == {"P": 5, "A": 7, "C": 5}
+
+
+@pytest.mark.oracle("property")
+def test_a_task_the_update_does_not_hold_or_has_no_work_left_has_no_drag():
+    """Partitions of the Activity IDs given: A 0-5, its finish milestone M, D complete, X in no table. A alone has a
+    remaining duration to take away: 5 won."""
+    snapshot = snap([work("A", 5), todo("M", **FM), done("D")], [link("A", "M")])
+    assert critical_path_drags_wd(snapshot, ["A", "M", "D", "X"]) == {"A": 5}
+
+
+@pytest.mark.oracle("property")
+def test_a_task_beside_an_equal_chain_is_0_without_being_recalculated(monkeypatch):
+    """Operation count, in place of a time limit. A 0-5, then B and C side by side, both 5-10, then D 10-15. A at 0: 10,
+    D at 0: 10, 5 won each; B or C at 0 leaves the other. Forward passes: the plain schedule, the uncut run, then A
+    and D = 4, not 6."""
+    snapshot = seven_day_network({"A": 5, "B": 5, "C": 5, "D": 5}, ["AB", "AC", "BD", "CD"])
+    passes = []
+    forward = Recalculation.forward
+    monkeypatch.setattr(Recalculation, "forward", lambda run: passes.append(run) or forward(run))
+    assert critical_path_drags_wd(snapshot, "ABCD") == {"A": 5, "B": 0, "C": 0, "D": 5}
+    assert len(passes) == 4
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("name", "off_the_network"),
+    [("H25-05", {"A1290", "A1340"}), ("H29-03", {"A1020"}), ("H30-05", {"A1230", "A1410"})],
+)
+def test_the_drags_are_those_of_each_task_typed_at_zero_where_the_network_misses_some(name, off_the_network):
+    """Metamorphic relation on the held-out P6 files where a task wins days although one way through the network avoids
+    it (docs/backlog.md, Delay analysis): resource-dependent work, an expected finish beside a Mandatory Finish. Each
+    open task is taken away in turn, the network not used; a finish that goes later is no day won, 0."""
+    path = HELD_OUT / name[:3] / "cases" / f"{name}.xer"
+    if not path.is_file():
+        missing("p6-corpus", P6_CORPUS_HINT)
+    snapshot = load_snapshot(path)
+    run = plain_run(snapshot)
+    drags = critical_path_drags_wd(snapshot, run.open_)
+    typed_at_zero = {code: days_won(snapshot, run.finish, without_work(run, code).finish) for code in drags}
+    assert drags == {code: max(0.0, days) for code, days in typed_at_zero.items()}
+    listed = {code for kind, code in won_days(finish_levers(snapshot)) if kind == "duration"}
+    assert {code for code, days in drags.items() if days > 0} - listed == off_the_network

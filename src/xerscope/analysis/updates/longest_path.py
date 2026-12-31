@@ -187,6 +187,18 @@ def change_counts(changes: pd.DataFrame) -> dict[str, int]:
     return {change: int(counted.get(change, 0)) for change in CHANGES}
 
 
+def with_drags(changes: pd.DataFrame, drags_wd: dict[str, float]) -> pd.DataFrame:
+    """Return the rows of ``path_changes`` with ``drag_wd``, the critical path drag of each task, largest first.
+
+    ``drags_wd``: Activity ID -> working days (``finish_levers.critical_path_drags_wd``). A task it does not hold is
+    blank, not 0, and comes last. Equal rows keep their order.
+    """
+    drags = changes["task_code"].map(drags_wd).astype(float)
+    rows = changes.copy()
+    rows.insert(rows.columns.get_loc("wbs_code"), "drag_wd", drags)
+    return rows.sort_values("drag_wd", ascending=False, na_position="last", kind="stable", ignore_index=True)
+
+
 def _stability(counts: dict[str, int]) -> float | None:
     """Share of the earlier path's still-open activities that stayed on the path.
 

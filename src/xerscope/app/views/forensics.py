@@ -6,6 +6,7 @@ import streamlit as st
 
 from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.schedule.cpm import ScheduleError
+from xerscope.analysis.schedule.recovery.finish_levers import critical_path_drags_wd
 from xerscope.analysis.updates.delay_by_code import delay_by_code
 from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
@@ -26,6 +27,7 @@ from xerscope.analysis.updates.longest_path import (
     path_changes,
     path_churn,
     path_commitments,
+    with_drags,
 )
 from xerscope.analysis.updates.progress import kept_count
 from xerscope.app.base import ui
@@ -226,7 +228,50 @@ def show_path_commitments(old, new) -> None:
         )
 
 
-def show_longest_path(old, new) -> None:
+def drags_asked_for(old, new, task_codes) -> dict[str, float] | None:
+    """Return the critical path drag of the tasks by Activity ID, None until its button is pressed.
+
+    The project is recalculated once per task that can bring the finish forward: the page opens without it.
+    """
+    key = ("forensics_drag", old.label, new.label)
+    drags_wd = memo(key, lambda: None, keep=False, baseline=False)  # None until computed for these files
+    if drags_wd is None and st.button(
+        "Compute the critical path drag",
+        icon=":material/timer:",
+        key="forensics_drag_btn",
+        help="Adds to the table the working days the finish comes forward if the remaining duration of this task "
+        "alone were 0, largest first. The project is recalculated once per task that can bring the finish "
+        "forward: from less than a second to a minute on large files.",
+    ):
+        drags_wd = memo(key, critical_path_drags_wd, new, task_codes, baseline=False)
+    return drags_wd
+
+
+def rows_with_drag(changes, read, old, new):
+    """Return the rows of the table with their critical path drag once asked for, and say which are blank and why.
+
+    All are, with nothing to ask for, when the recalculation does not give P6's finish: the caption gives both
+    finishes with their time, as they may fall on the same day.
+    """
+    if changes.empty:
+        return changes
+    if read.new_engine_gap_wd != 0.0:
+        st.caption(
+            f"Critical path drag is blank: the recalculated finish ({ui.fmt_date_time(read.new_finish)}) is not "
+            f"P6's ({ui.fmt_date_time(new.finish_date)})."
+        )
+        return with_drags(changes, {})
+    drags_wd = drags_asked_for(old, new, changes["task_code"])
+    if drags_wd is None:
+        return changes
+    st.caption(
+        "Critical path drag is blank for a task with no remaining duration to bring to 0: level of effort, milestone, "
+        "complete or deleted task."
+    )
+    return with_drags(changes, drags_wd)
+
+
+def show_longest_path(read, old, new) -> None:
     """Tasks that entered or left the longest path since the previous update, then the table."""
     changes = path_changes(old, new)
     counts = change_counts(changes)
@@ -238,7 +283,7 @@ def show_longest_path(old, new) -> None:
     )
     show_funnel_steps(longest_path_funnel(new)[0], key="forensics_path_funnel")
     ui.table(
-        changes,
+        rows_with_drag(changes, read, old, new),
         key="forensics_path",
         reading="forensics_path",
         max_height=ui.TABLE_SHORT,
@@ -321,7 +366,7 @@ show_kpis(read, new)
 show_steps(read, old, new)
 show_by_code(old, new)
 show_horizon(old, new)
-show_longest_path(old, new)
+show_longest_path(read, old, new)
 show_path_commitments(old, new)
 show_series(store)
 show_path_series(store)

@@ -411,6 +411,7 @@ the `[[metric]]` table to paste here.
 | Ballard and Tommelein, "2020 Current Process Benchmark for the Last Planner System of Project Planning and Control", Lean Construction Journal, 2021, pp. 53-155 | — | lookahead planning as where work is made ready: the split of a week's revisions within and beyond the lookahead ([formulas.md](formulas.md) 5.1). The split and its 6-week default are xerscope's; the benchmark's text was not read beyond its summary |
 | Hamzeh and Emdanat, "Last Planner System: the need for new metrics", IGLC | — | PPC does not account for the criticality of a task: the commitments on the longest path ([formulas.md](formulas.md) 5.2). Abstract read only; a conference paper |
 | SCL Delay and Disruption Protocol | 2nd ed., February 2017 (supersedes the 1st ed. and Rider 1) | 11.5 table of the six methods; 11.6(c) time slice windows analysis: the contemporaneous critical path and the critical delay of each time slice, read after the fact; it does not split progress from revisions, the half-step does. Core Principles 15 (mitigation) and 16 (acceleration) are why the slip and the replanning are shown apart; 8 (float) and 10 (concurrent delay, 10.3 true concurrency) are not modelled |
+| J. van den Berg, "Drag and Drag Cost: What Your Schedule Isn't Telling You"; Wikipedia, "Critical path drag" | 2026; read December 2026 | the critical path drag, a term of S. Devaux: the days each remaining duration, lag or constraint holds the finish ([formulas.md](formulas.md) 5.7), `xerscope recovery` and the Longest path table of the Delay analysis page. Devaux's own book was not read |
 
 ## Sources
 
@@ -446,6 +447,8 @@ the `[[metric]]` table to paste here.
 - [Ballesteros-Pérez et al., "Earned Schedule min-max: Two new EVM metrics for monitoring and controlling projects", Automation in Construction 103 (2019) 279-290](https://doi.org/10.1016/j.autcon.2019.03.016)
   (the Earned Schedule min and max of the Earned value page, [formulas.md](formulas.md) 3.1; not a check)
 - [NDIA PASEG v6.1](https://www.humphreys-assoc.com/?p=13023)
+- [J. van den Berg, "Drag and Drag Cost: What Your Schedule Isn't Telling You"](https://janvandenberg.substack.com/p/drag-and-drag-cost-what-your-schedule),
+  [Wikipedia, "Critical path drag"](https://en.wikipedia.org/wiki/Critical_path_drag)
 - [xerlock (reference results)](https://github.com/joaompfp/xerlock)
 - **R1**: a P6 Professional Check Schedule report on a real schedule, with the matching XER.
   Confidential: kept by the maintainer outside the repository; the repository cites it by

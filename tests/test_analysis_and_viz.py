@@ -172,6 +172,13 @@ def test_fmt_date_shows_a_dash_for_missing_dates():
     assert ui.stamp(pd.Timestamp("2026-11-02")) == "2026-11-02"
 
 
+@pytest.mark.oracle("property")
+def test_fmt_date_time_shows_the_time_and_a_dash_for_missing_dates():
+    """Partitions: a date with its time (24 h clock), no date."""
+    assert ui.fmt_date_time(pd.Timestamp("2026-11-02 16:05")) == "02 Nov 2026 16:05"
+    assert ui.fmt_date_time(pd.NaT) == ui.fmt_date_time(None) == "–"
+
+
 def _themes() -> dict:
     config = Path(xerscope.__file__).parent / "app" / ".streamlit" / "config.toml"
     theme = tomllib.loads(config.read_text(encoding="utf-8"))["theme"]

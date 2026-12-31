@@ -600,7 +600,11 @@ steps on the **Delay analysis** page:
 3. In the **Step by step** section, read what each kind of change did to the finish: progress,
    scope, durations, logic, constraints, then calendars and options.
 4. In the **Longest path** section, read which activities stayed on the longest path, entered it
-   or left it, and the week's commitments on that path.
+   or left it, and the week's commitments on that path. Click **Compute the critical path drag** to see
+   which task is worth a second crew: **Critical path drag (wd)** is the working days the finish comes
+   forward if this task's remaining duration were 0, largest first. It is a maximum, and the days of two
+   tasks do not add up. It is blank for a level of effort, a milestone, a complete or deleted task, and
+   for every task when the recalculated finish is not P6's. For lags and constraints, use `xerscope recovery`.
 5. In the **Slip by task code** section, pick an activity code, such as a discipline or a
    contractor, to read the slip due to progress by value of that code.
 6. In the **Every update** section, click **Compute the series on the N updates**, then read the
@@ -1210,7 +1214,7 @@ that have one; it starts on the latest update.
 | Schedule | **Tasks** | Shared | **Ask the schedule**; the WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Ask the schedule**; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
+| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**, with the **Critical path drag** of its tasks computed on request; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Finishes to come** | Shared | A sentence on the next 4 weeks; **The whole project**: the finishes asked in the next 4, 8 and 13 weeks, the last window, the average and the best so far in as much working time, the busiest window of the baseline, and **Reading**; **By part of the work**: the same over one window, by WBS level 1 or by a task code (**Read by**, **Window**), the parts asked for more than they ever did first; **What past updates promised**: for the project or one part (**Part of the work**), what each earlier update asked for in its next weeks, over what the site then finished, in a chart and a table; **The tasks asked for**: the tasks of the same part, step by step; **What this page does not say**. |

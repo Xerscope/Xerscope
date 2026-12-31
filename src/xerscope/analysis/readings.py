@@ -985,9 +985,10 @@ READINGS: dict[str, Reading] = {
         how=(
             "One row per open task on the longest path of either update: its change (stayed, entered, left: "
             "finished, left: still open, left: deleted), its total float in the earlier update, then the task as "
-            "the later update holds it."
+            "the later update holds it. Once asked for, the critical path drag: the working days the finish comes "
+            "forward with the remaining duration of this task alone at 0, largest first."
         ),
-        source="AACE RP 29R-03 3.4.E.9 and SVP 2.3.B.6; docs/formulas.md §5.2",
+        source="AACE RP 29R-03 3.4.E.9 and SVP 2.3.B.6; S. Devaux for the drag; docs/formulas.md §5.2 and §5.7",
     ),
     "forensics_path_commitments": Reading(
         how=(
