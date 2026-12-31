@@ -417,7 +417,7 @@ def test_no_pace_is_needed_once_the_planned_finish_is_passed_or_every_hour_earne
 @pytest.mark.oracle("standard")
 def test_a_baseline_task_whose_finish_is_before_its_start_still_opens_the_plan_on_its_earliest_date():
     """A is baselined with its finish (Fri 03-06 17:00) before its start (Mon 03-02 08:00), B as above.
-    The plan runs from the earliest of the dates (evm.py, "a finish before its start: _Spread"), Monday
+    The plan runs from the earliest of the dates (evm/, "a finish before its start: WorkSpread"), Monday
     03-02 08:00, to Friday 03-13 17:00: PD = AT = 10 wd. A's 40 h are spread over week 1 as when its dates
     are in order, so as in the first test EV = 40 + 20 = 60 h is reached Wednesday 03-11 12:00: ES = 7.5 wd.
     Read from the finish as the plan start, the plan would start on 03-06 17:00 and ES would be 2.5 wd."""

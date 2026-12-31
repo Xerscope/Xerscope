@@ -32,7 +32,7 @@ TWO_FILE_JOINS_ON_TASK_ID = {
 MAX_BARE_DIVISIONS = {
     "analysis/schedule/cpm/critical_path_test.py": 1,
     "analysis/quality/dcma/fourteen_point.py": 1,
-    "analysis/against_baseline/evm.py": 1,
+    "analysis/against_baseline/evm/plan_reached.py": 1,
     "analysis/updates/forensics/finish_holder.py": 1,
 }
 CALCULATIONS = {"groupby", "agg", "cumsum", "pivot_table"}

@@ -194,7 +194,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/formulas.md` | (introduction) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 1. Conventions | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 2. Standards | planner, developer | reference | `docs/reference/formulas.md` | move |
-| `docs/formulas.md` | 3. Earned value (analysis/schedule/baseline/, analysis/against_baseline/evm.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
+| `docs/formulas.md` | 3. Earned value (analysis/schedule/baseline/, analysis/against_baseline/evm/) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 4. Progress (analysis/updates/progress/, store.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 5. Changelog (analysis/updates/changelog.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 6. CPM output compared with P6 (analysis/schedule/cpm/ `compare_with_stored`, `compare_assignments`) | planner, developer | reference | `docs/reference/formulas.md` | move |

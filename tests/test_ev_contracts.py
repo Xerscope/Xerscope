@@ -1,7 +1,7 @@
 """Earned value contracts on random schedules (seeded, so a failure always reproduces).
 
 No P6 output exists for these schedules: they check what the labour-unit earned value must
-satisfy whatever the schedule, from its definitions (``analysis/against_baseline/evm.py``): PV = baseline hours x
+satisfy whatever the schedule, from its definitions (``analysis/against_baseline/evm/``): PV = baseline hours x
 Schedule % Complete and EV = baseline hours x Performance % Complete, each percentage between 0
 and 100, summed over the baseline activities the update holds.
 

@@ -172,7 +172,7 @@ def test_calendar_time_switch(monkeypatch):
     baseline = Baseline.from_snapshot(snap([todo("A", **dates)], assign=[_assignment("A", 700)]))
     update = _update(todo("A", **dates))
     assert ev_point(update, baseline).pv_cost == pytest.approx(280)
-    monkeypatch.setattr(evm, "PV_COST_WORKING_TIME", False)
+    monkeypatch.setattr(evm.activity_values, "PV_COST_WORKING_TIME", False)
     assert ev_point(update, baseline).pv_cost == pytest.approx(200)
 
 

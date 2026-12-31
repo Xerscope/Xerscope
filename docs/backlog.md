@@ -144,7 +144,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       - PV: Labor Units: per activity (P6 Professional 26 glossary); Cost: per assignment
         (P6 Professional 26 glossary), implemented for the cost SPI (`planned_value_cost`).
         The date difference of that formula is taken in working time (assumed, unverified);
-        `PV_COST_WORKING_TIME` switches to calendar time if a P6 Professional report contradicts it.
+        `evm.activity_values.PV_COST_WORKING_TIME` switches to calendar time if a P6 Professional report contradicts it.
       - Manual future-period buckets are not modelled.
       - Schedule % Complete: which finish? The P6 Professional 26 help (G57535-02, glossary)
         gives two. Planned Value Labor Units: "how much of the activity's baseline duration has
@@ -311,7 +311,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       `_assignment_changes`, `_relationship_change`).
 - [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog.py`
       (`_duration_changes`, `total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
-      `forensics/finish_holder.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm.py`, and the messages of
+      `forensics/finish_holder.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm/plan_reached.py`, and the messages of
       `cpm/critical_path_test.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
       a value, so each is switched with its golden values compared.
 - [ ] Two pickers of an earlier update: Changelog (From, one update back) and the Gantt's logic explorer

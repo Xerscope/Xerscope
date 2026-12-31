@@ -43,7 +43,8 @@ def test_no_surface_recomputes_the_set():
     """The set difference with ``baseline.frame.index`` is written once, in Baseline.unbaselined."""
     src = Path(xerscope.__file__).parent
     found = []
-    for path in sorted([*src.joinpath("app").rglob("*.py"), src / "analysis" / "against_baseline" / "evm.py"]):
+    evm = src / "analysis" / "against_baseline" / "evm"
+    for path in sorted([*src.joinpath("app").rglob("*.py"), *evm.glob("*.py")]):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         owner = {
             id(inner): function.name
@@ -64,8 +65,8 @@ def test_no_surface_recomputes_the_set():
                 and any(ast.unparse(arg) == "baseline.frame.index" for arg in node.args)
             ):
                 found.append(f"{path.name}:{owner.get(id(node), '<module>')}")
-    # evm.compare_p6_export flags each row of the union of both sides: a per-row flag, not the count
-    assert found == ["evm.py:pv_p6_comparison"], found
+    # evm.pv_p6_comparison flags each row of the union of both sides: a per-row flag, not the count
+    assert found == ["p6_checks.py:_our_side"], found
 
 
 @pytest.fixture(scope="module")

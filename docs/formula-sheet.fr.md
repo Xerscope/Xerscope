@@ -358,7 +358,7 @@ Tableau 9. Documents associés
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
-| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevmpy) |
+| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevm) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) |
@@ -1765,7 +1765,7 @@ flowchart TD
 - **Source** : P6 totalise ses champs de valeur acquise sur les activités du projet courant (P6
   Professional 25, How data is summarized) ; la base de valeur acquise suit l'onglet Earned Value
   des préférences d'administration de P6.
-- **Code** : `analysis/against_baseline/evm.py`, `earned`, `ev_point` ; `analysis/schedule/baseline/`, `Baseline`.
+- **Code** : `analysis/against_baseline/evm/`, `earned`, `ev_point` ; `analysis/schedule/baseline/`, `Baseline`.
 - **Pour approfondir** : Formules 3.
 
 ### Schedule % Complete et valeur planifiée
@@ -1788,7 +1788,7 @@ flowchart TD
 - **Prérequis** : une Baseline et une Data Date.
 - **Source** : P6, Planned Value Labor Units = unités de main-d'œuvre de la Baseline × Schedule %
   Complete.
-- **Code** : `analysis/against_baseline/evm.py`, `schedule_pct`, `earned`.
+- **Code** : `analysis/against_baseline/evm/`, `schedule_pct`, `earned`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : le Schedule % court jusqu'à la fin de Baseline, là où l'aide de P6 Professional
   26 nomme la fin planifiée courante pour le coût de la valeur planifiée (`UNRESOLVED` dans
@@ -1810,7 +1810,7 @@ flowchart TD
 - **Prérequis** : une Baseline.
 - **Source** : P6, Earned Value Labor Units = unités de main-d'œuvre de la Baseline × Performance %
   Complete ; `PROJWBS.ev_compute_type`.
-- **Code** : `analysis/schedule/ev_techniques.py`, `performance_pct` ; `analysis/against_baseline/evm.py`, `earned`.
+- **Code** : `analysis/schedule/ev_techniques.py`, `performance_pct` ; `analysis/against_baseline/evm/`, `earned`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la technique des jalons WBS et tout code inconnu se rabattent sur le
   pourcentage d'avancement de l'activité et sont listés. Seul `EC_Cmp_pct` a été lu dans des exports
@@ -1846,7 +1846,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline pour la VAC.
 - **Source** : P6, Actual Labor Units et Remaining Labor Units ; EAC = ACWP + ETC dans le
   vocabulaire EVMS.
-- **Code** : `analysis/against_baseline/evm.py`, `ev_point`, `EvPoint`.
+- **Code** : `analysis/against_baseline/evm/`, `ev_point`, `EvPoint`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la technique d'ETC de chaque élément WBS (`PROJWBS.ev_etc_compute_type`) est
   signalée, pas appliquée : l'ETC reste égal aux heures restantes (Formules 7 ; Backlog, contrôles).
@@ -1865,7 +1865,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline et une Data Date.
 - **Source** : colonne P6 Schedule Performance Index - Labor Units ; SPI = BCWP / BCWS dans le
   vocabulaire EVMS.
-- **Code** : `analysis/against_baseline/evm.py`, `EvPoint.spi`, `EvPoint.as_row`.
+- **Code** : `analysis/against_baseline/evm/`, `EvPoint.spi`, `EvPoint.as_row`.
 - **Pour approfondir** : Formules 3.
 
 ### Écart par groupe
@@ -1918,7 +1918,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline.
 - **Source** : colonne P6 Cost Performance Index - Labor Units (aide d'Oracle P6 EPPM, page 47224) ;
   xerscope pour la productivité.
-- **Code** : `analysis/against_baseline/evm.py`, `EvPoint.cpi`, `EvPoint.productivity`.
+- **Code** : `analysis/against_baseline/evm/`, `EvPoint.cpi`, `EvPoint.productivity`.
 - **Pour approfondir** : Formules 3.
 
 ### Chiffres de coût
@@ -1940,11 +1940,11 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Prérequis** : une Baseline dont les affectations ou les dépenses portent `target_cost`.
 - **Source** : aide de P6 Professional 26, glossaire : Budget At Completion, Planned Value Cost,
   Earned Value Cost, Schedule Performance Index.
-- **Code** : `analysis/against_baseline/evm.py`, `planned_value_cost`, `earned`, `EvPoint.spi_cost` ;
+- **Code** : `analysis/against_baseline/evm/`, `planned_value_cost`, `earned`, `EvPoint.spi_cost` ;
   `analysis/schedule/baseline/costs.py`, `budgeted_cost`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la différence de dates du coût de la valeur planifiée est prise en temps de
-  travail, ce qui est supposé et non vérifié (`evm.PV_COST_WORKING_TIME`) ; les courbes de
+  travail, ce qui est supposé et non vérifié (`evm.activity_values.PV_COST_WORKING_TIME`) ; les courbes de
   ressources ne sont pas modélisées et les activités qui en portent une sont listées (Backlog,
   contrôles).
 
@@ -1967,7 +1967,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Cible et statut** : aucune.
 - **Prérequis** : une Baseline pour la courbe de PV ; une Data Date pour les deux.
 - **Source** : xerscope ; la répartition est celle du Schedule %.
-- **Code** : `analysis/against_baseline/evm.py`, `pv_curve`, `forecast_curve`.
+- **Code** : `analysis/against_baseline/evm/`, `pv_curve`, `forecast_curve`.
 - **Pour approfondir** : Formules 3.
 
 ### Baseline Execution Index par mise à jour
@@ -1980,7 +1980,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Cible et statut** : aucune sur cette page ; les deux contrôles portent les cibles.
 - **Prérequis** : une Baseline ; sans Baseline les deux sont vides.
 - **Source** : les sources de P6-13 et de DCMA-14.
-- **Code** : `analysis/against_baseline/evm.py`, `bei_series`.
+- **Code** : `analysis/against_baseline/evm/`, `bei_series`.
 - **Pour approfondir** : Formules 3.
 
 ### Earned Schedule
@@ -2045,7 +2045,7 @@ flowchart TD
 - **Prérequis** : un fichier de Baseline et une Data Date.
 - **Source** : Lipke, « Schedule is Different » (2003) ; xerscope pour la lecture à l'intérieur d'un
   intervalle sans heures planifiées.
-- **Code** : `analysis/against_baseline/evm.py`, `earned_schedule`, `EarnedSchedule`.
+- **Code** : `analysis/against_baseline/evm/`, `earned_schedule`, `EarnedSchedule`.
 - **Pour approfondir** : Formules 3.
 
 ### Écart en temps, indice en temps et indice restant à réaliser
@@ -2065,7 +2065,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : un fichier de Baseline et une Data Date.
 - **Source** : Lipke : SV(t), SPI(t), et TSPI avec la durée totale voulue prise égale à PD.
-- **Code** : `analysis/against_baseline/evm.py`, `EarnedSchedule.sv_min`, `spi_t`, `gap_calendar_d`, `tspi`.
+- **Code** : `analysis/against_baseline/evm/`, `EarnedSchedule.sv_min`, `spi_t`, `gap_calendar_d`, `tspi`.
 - **Pour approfondir** : Formules 3.
 
 ### SPI sur quatre semaines
@@ -2082,7 +2082,7 @@ flowchart TD
 - **Cible et statut** : aucune ; vide sans mise à jour datée de 28 jours avant, ou quand rien n'était demandé.
 - **Prérequis** : la série.
 - **Source** : xerscope, sur les heures budgétées, les dates et le Performance % de P6.
-- **Code** : `analysis/against_baseline/week_by_week.py` ; `analysis/against_baseline/evm.py`, `weeks_in_window`, `spi_by_window`.
+- **Code** : `analysis/against_baseline/week_by_week.py` ; `analysis/against_baseline/evm/`, `weeks_in_window`, `spi_by_window`.
 - **Pour approfondir** : Formules 3.
 
 ### Confiance dans le SPI
@@ -2128,7 +2128,7 @@ flowchart TD
 - **Prérequis** : la série, et la Baseline de chaque mise à jour d'ouverture.
 - **Source** : xerscope pour la fenêtre et le ratio des sommes ; le rythme est le facteur de
   performance de Lipke, ES gagné sur temps écoulé.
-- **Code** : `analysis/against_baseline/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`.
+- **Code** : `analysis/against_baseline/evm/`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`.
 - **Pour approfondir** : Formules 3.
 
 ### Fins prévisionnelles de l'Earned Schedule
@@ -2149,7 +2149,7 @@ flowchart TD
   activités mesurées, et nomme la fin plus tardive de la mise à jour quand d'autres travaux finissent
   après elles.
 - **Source** : Lipke, IEAC(t) = AT + (PD − ES) / PF(t).
-- **Code** : `analysis/against_baseline/evm.py`, `EarnedSchedule.finish_at`, `EarnedSchedule.measured_finish`.
+- **Code** : `analysis/against_baseline/evm/`, `EarnedSchedule.finish_at`, `EarnedSchedule.measured_finish`.
 - **Pour approfondir** : Formules 3.
 
 ### Earned Schedule min et max
@@ -2201,7 +2201,7 @@ flowchart TD
 - **Prérequis** : un fichier de Baseline ; la série pour les changements de Baseline.
 - **Source** : xerscope ; P6 cesse de déplacer les dates planifiées d'une activité une fois qu'elle
   a commencé (guide utilisateur d'Oracle P6 EPPM, Planned Dates).
-- **Code** : `analysis/against_baseline/evm.py`, `baseline_changes`, `copied_lag`, `schedule_gap_by_status`.
+- **Code** : `analysis/against_baseline/evm/`, `baseline_changes`, `copied_lag`, `schedule_gap_by_status`.
 - **Pour approfondir** : Formules 3.
 
 ### SPI et SPI(t) depuis la Baseline
@@ -2265,7 +2265,7 @@ d'une mise à jour à la suivante.
 - **Prérequis** : la série.
 - **Source** : xerscope.
 - **Code** : `analysis/updates/progress/`, `milestone_slips`, `milestones_against_baseline` ;
-  `analysis/against_baseline/evm.py`, `plan_before`.
+  `analysis/against_baseline/evm/`, `plan_before`.
 - **Pour approfondir** : Formules 4.
 
 ## PPC et avancement
@@ -2633,7 +2633,7 @@ Les chiffres suivants sont affichés par l'application et ont leur formule aille
   WBS, les unités de main-d'œuvre de la valeur planifiée par affectation (`evm.pv_labor_check`) et
   la comparaison avec un export Activities de P6 (`evm.pv_p6_comparison`, aussi
   `xerscope pv-compare`). Ces deux comparaisons sont des diagnostics qu'aucun chiffre des autres
-  pages ne lit. Formules 3 et les docstrings de `analysis/against_baseline/evm.py` contiennent leurs définitions.
+  pages ne lit. Formules 3 et les docstrings de `analysis/against_baseline/evm/` contiennent leurs définitions.
 - Page **Debug**, blocs 2, 4, 5, 6, 11, 13 et 14 : ce que contient le fichier et ce que
   l'application lui a appliqué, sans formule qui leur soit propre. Ils listent les activités ayant
   une Expected Finish à côté de leurs dates enregistrées et recalculées, les cibles et les options

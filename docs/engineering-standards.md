@@ -50,7 +50,7 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 | DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/quality/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
 | DOM-06 | Every number is traced: named population, formula, explanation. | ADR-0010 | analyses, pages | `tests/test_explain.py` |
 | DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/schedule/cpm/`, `xer/calendar/` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
-| DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/against_baseline/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
+| DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/against_baseline/evm/` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
 
 Open questions (2026-12-14), each to be settled by the reading named:
 

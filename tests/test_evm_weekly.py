@@ -462,6 +462,6 @@ def test_each_end_of_a_week_computes_its_earned_value_once(monkeypatch):
     store = SnapshotStore([snap([todo("A")], data_date=date) for date in ("2026-03-02", "2026-03-09", "2026-03-16")])
     baseline = Baseline.from_snapshot(store.first)
     computed = []
-    monkeypatch.setattr(evm, "earned", lambda *both: computed.append(1) or earned(*both))
+    monkeypatch.setattr(evm.weekly, "earned", lambda *both: computed.append(1) or earned(*both))
     weekly_gains(store, lambda update: baseline)
     assert len(computed) == 4
