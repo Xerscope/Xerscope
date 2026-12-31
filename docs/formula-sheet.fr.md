@@ -2246,6 +2246,23 @@ flowchart TD
 - **Code** : `analysis/updates/progress.py`, `committed`.
 - **Pour approfondir** : Formules 4.
 
+### Marge totale des engagements non tenus
+
+- **Identifiant** : `missed_first` : colonne `total_float_d` ; `missed_float_reading`.
+- **Affichage** : page **PPC & progress**, section **Commitments** (Engagements), colonne
+  **Total float (wd)** (Marge totale) et phrase au-dessus du tableau.
+- **Formule** : `total_float_hr_cnt / hours_per_day` de la tâche engagée, dans W. Non tenu : encore
+  dans W et pas tenu. La phrase compte les engagements non tenus, puis ceux dont la marge totale est
+  de 0 ou moins, et nomme leurs tâches, cinq au plus.
+- **Ordre** : non tenus, supprimés, tenus ; dans chaque groupe la marge la plus faible d'abord, les
+  vides à la fin, puis le Task ID.
+- **Cible et statut** : aucune ; vide, et non 0, quand la tâche est terminée ou supprimée dans W, ou
+  quand le fichier ne contient pas de marge.
+- **Prérequis** : deux mises à jour consécutives.
+- **Source** : Oracle, aide de P6 Professional, View activity float values.
+- **Code** : `analysis/updates/progress.py`, `missed_first`, `missed_float_reading`.
+- **Pour approfondir** : Formules 4.
+
 ### Pourcentage du plan réalisé
 
 - **Identifiant** : `ppc_series` : `ppc_start`, `ppc_finish`, `ppc_week`, avec `starts_committed`,

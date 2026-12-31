@@ -34,6 +34,12 @@ HELP_LATE_START_DATE = (
     "(TASK.late_start_date, late_end_date)."
 )
 
+HELP_TOTAL_FLOAT_D = (
+    "How long the task can be delayed without delaying the project's finish (P6 Total Float, "
+    "TASK.total_float_hr_cnt), in days of its own calendar, in the update the table reads (W on PPC & progress). "
+    "Blank, not 0, when the task is complete or deleted, or when the file holds no float."
+)
+
 HELP_CONSTRAINT = (
     "P6 primary / secondary constraint (TASK.cstr_type, cstr_type2) with its date. Hard: Mandatory "
     "Start/Finish (DCMA adds Start/Finish On and On or Before); soft: On or After, As Late As Possible "
@@ -127,7 +133,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "early_end_date": ("Early finish", "datetime", HELP_EARLY_START_DATE),
     "late_start_date": ("Late start", "datetime", HELP_LATE_START_DATE),
     "late_end_date": ("Late finish", "datetime", HELP_LATE_START_DATE),
-    "total_float_d": ("Total float (wd)", "d1", ""),
+    "total_float_d": ("Total float (wd)", "d1", HELP_TOTAL_FLOAT_D),
     "free_float_d": ("Free float (wd)", "d1", ""),
     "remaining_d": ("Remaining duration (wd)", "d1", ""),
     "original_d": ("Original duration (wd)", "d1", ""),

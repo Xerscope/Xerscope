@@ -418,6 +418,7 @@ the `[[metric]]` table to paste here.
 - [Oracle P6 Professional 24 client help 101248: Check Schedule dialog box](https://docs.oracle.com/cd/F88968_01/client_help/en_US/101248.htm)
   (the source of the P6 populations)
 - [Oracle P6 Professional 24: Schedule Options, General tab](https://docs.oracle.com/cd/F88968_01/client_help/en_US/general_tab_-_schedule_options_dialog_box.htm)
+- [Oracle P6 Professional 24: View activity float values](https://docs.oracle.com/cd/F88968_01/client_help/en_US/view_activity_float_values.htm)
 - [Oracle P6 help: Report tab of the Check Schedule dialog (section index)](https://docs.oracle.com/cd/G18294_01/p6help/en/101231.htm)
 - [Oracle P6 help: Logic section](https://docs.oracle.com/cd/G18294_01/p6help/en/46291.htm),
   [Long lags](https://docs.oracle.com/cd/G18294_01/p6help/en/46288.htm),

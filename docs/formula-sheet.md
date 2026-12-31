@@ -2088,6 +2088,22 @@ flowchart TD
 - **Code**: `analysis/updates/progress.py`, `committed`.
 - **Deeper reading**: Formulas 4.
 
+### Total float of the missed commitments
+
+- **Identifier**: `missed_first`: column `total_float_d`; `missed_float_reading`.
+- **Shown**: **PPC & progress** page, section **Commitments**, column **Total float (wd)** and the
+  sentence above the table.
+- **Formula**: `total_float_hr_cnt / hours_per_day` of the committed task in W. Missed: still in W and
+  not kept. The sentence counts the missed commitments, then those with a total float of 0 or less, and
+  names their tasks, five at most.
+- **Order**: missed, deleted, kept; within each the lowest float first, blank last, then the Task ID.
+- **Target and status**: none; blank, not 0, when the task is complete or deleted in W, or when the
+  file holds no float.
+- **Needs**: two consecutive updates.
+- **Source**: Oracle, P6 Professional help, View activity float values.
+- **Code**: `analysis/updates/progress.py`, `missed_first`, `missed_float_reading`.
+- **Deeper reading**: Formulas 4.
+
 ### Percent plan complete
 
 - **Identifier**: `ppc_series`: `ppc_start`, `ppc_finish`, `ppc_week`, with `starts_committed`,

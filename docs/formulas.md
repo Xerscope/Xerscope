@@ -545,6 +545,17 @@ test_ppc_counts_only_commitments_still_in_the_update, test_ppc_series_one_row_pe
 test_ppc_notes_a_point_that_spans_a_missing_update, test_ppc_regular_weekly_series_has_no_note,
 test_ppc_week_at_another_hour_has_no_note; `tests/test_time_semantics.py`, `tests/test_ppc_code_filter.py`.
 
+**Total float of the missed commitments** (`missed_first`, `missed_float_reading`): beside each commitment, the
+`total_float_d` (section 1) of its task in W, the update that judges it, in days of the task's own calendar.
+Oracle, P6 Professional 24 help, "View activity float values": "The Total Float field displays the amount of time
+the selected activity can be delayed without delaying the project's finish date". Blank, never 0, when the task is
+complete or deleted in W, or when the file holds no float. Rows: missed (still in W, not kept), then deleted, then
+kept; within each the lowest float first, blank last, then the Activity ID. The sentence counts the missed
+commitments and those whose float is 0 or less, a blank left out, and names their tasks once each, the first five
+(`TASKS_NAMED`). The PPC counts do not read the float. Milestones, listed apart, do not show it. The commitments made
+on the longest path of W-1 are another list, on Delay analysis (5.2): a task may miss its date without float and
+without having been on that path. Pinned by `tests/test_ppc_missed_float_blind.py`, `tests/test_ppc_missed_float.py`.
+
 **Lookahead reliability** (`planned_for_week`, `lookahead_series`): for the week W-1 → W and a
 horizon of n updates, the plan of W-1-n for the week is its commitments due by W's data date,
 read as `committed` reads W-1's (with `include_overdue` false, only the dates after W-1's data

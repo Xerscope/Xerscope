@@ -688,7 +688,11 @@ progress** page:
    apply the filters. The figures of the week and its lists then count those tasks only, read in W−1, where the
    commitments were made, beside the PPC without them. The chart of the weeks, the lookahead and the unplanned work do
    not follow.
-6. In the **Commitments** section, read each commitment and its outcome;
+6. In the **Commitments** section, read the sentence: how many commitments were missed, and which of their
+   tasks have a total float of 0 or less. Ask for a recovery date on those first. The table lists the missed
+   first, the lowest **Total float (wd)** first, as the update that closes the week gives it; it is blank, not 0,
+   when the task is complete or deleted, or when the file holds no float. The link under the table opens
+   **Delay analysis**, which lists the commitments made on the previous update's longest path.
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.

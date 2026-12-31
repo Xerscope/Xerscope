@@ -797,7 +797,12 @@ page **PPC & progress** (PPC et avancement) :
    works », et appliquez les filtres. Les chiffres de la semaine et ses listes ne comptent alors que ces tâches, lues dans
    W−1, où les engagements ont été pris, à côté du PPC sans filtre. Le graphique des semaines, le lookahead et le
    travail non planifié ne suivent pas.
-6. Dans la section **Commitments** (Engagements), lisez chaque engagement et son issue.
+6. Dans la section **Commitments** (Engagements), lisez la phrase : combien d'engagements n'ont pas été tenus, et
+   lesquelles de leurs tâches ont une marge totale de 0 ou moins. Demandez d'abord une date de rattrapage pour
+   celles-là. Le tableau donne les engagements non tenus d'abord, la plus faible **Total float (wd)** (Marge totale)
+   en tête, telle que la donne la mise à jour qui clôt la semaine ; elle est vide, et non 0, quand la tâche est
+   terminée ou supprimée, ou quand le fichier ne contient pas de marge. Le lien sous le tableau ouvre
+   **Delay analysis**, qui liste les engagements pris sur le Longest Path de la mise à jour précédente.
    **Milestones committed** (Jalons engagés) et **Unplanned work** (Travail non planifié) sont
    listés à part, hors décomptes. Dans la section **Start and finish variance** (Écart de début et
    de fin), lisez comment les dates de chaque activité se sont déplacées par rapport à W−1 et W−2.

@@ -22,6 +22,8 @@ from xerscope.analysis.updates.progress import (
     kept_count,
     lookahead_of_week,
     lookahead_series,
+    missed_first,
+    missed_float_reading,
     moved_variances,
     ppc_counts,
     ppc_of_week,
@@ -49,6 +51,7 @@ COMMITMENT_COLUMNS = [
     "task_name",
     "commitment",
     "kept",
+    "total_float_d",  # of the commitments only: the milestones' rows hold none, the table leaves it out
     "planned_date",
     "actual_date",
     "forecast_now",
@@ -160,7 +163,20 @@ def show_kpis(week: pd.Series, project_progress: pd.Series) -> None:
     )
 
 
-def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFrame, week: pd.Series) -> None:
+def show_commitments(commitments: pd.DataFrame, current) -> None:
+    """Show what was missed and has no float left, then every commitment, those to act on first."""
+    rows = missed_first(commitments, current)
+    st.markdown(ui.md_text(missed_float_reading(rows)))
+    ui.table(rows, columns=COMMITMENT_COLUMNS, key="ppc_commitments", reading="ppc_commitments")
+    st.caption("Those made on the previous update's longest path are listed in Delay analysis, under Longest path.")
+    st.page_link(
+        "views/forensics.py",
+        label="See Delay analysis",
+        help="The page opens on the update last picked on the other pages: pick there the one read here.",
+    )
+
+
+def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFrame, week: pd.Series, current) -> None:
     left, right = st.columns(2, gap="large")
     with left:
         formula = (
@@ -174,12 +190,7 @@ def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFra
         if commitments.empty:
             st.caption("Nothing was forecast to start or finish this week.")
         else:
-            ui.table(
-                commitments.sort_values(["kept", "commitment"]),
-                columns=COMMITMENT_COLUMNS,
-                key="ppc_commitments",
-                reading="ppc_commitments",
-            )
+            show_commitments(commitments, current)
     with right:
         ui.section("Progress by WBS")
         ui.table(
@@ -454,7 +465,7 @@ lookahead = memo(
 show_lookahead(lookahead_of_week(lookahead, week_index), lookahead)
 show_asked_by_baseline(store, current, code_filter)
 show_renumbered(renumbered_tasks)
-show_commitments_and_wbs(commitments, wbs_progress, week_ppc)
+show_commitments_and_wbs(commitments, wbs_progress, week_ppc, current)
 show_milestones_and_unplanned(milestones, unplanned)
 show_progress_by_activity(progress, previous, current)
 variances = memo(("date_variances", week), date_variances, store, week_index, baseline=False)

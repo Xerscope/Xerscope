@@ -196,6 +196,65 @@ def committed(previous: Snapshot, current: Snapshot, include_overdue: bool = Tru
     return _commitments(finishes, starts, current)
 
 
+def _is_missed(commitments: pd.DataFrame) -> pd.Series:
+    """Say which rows of `committed` were missed: a task deleted since is a scope change, not a miss."""
+    return commitments["in_update"].astype(bool) & ~commitments["kept"].astype(bool)
+
+
+def missed_first(commitments: pd.DataFrame, current: Snapshot) -> pd.DataFrame:
+    """Return the rows of `committed` with the total float of their task in ``current``, the missed ones first.
+
+    ``total_float_d``: P6's Total Float in W, the update that judges the commitment, in days of the task's own
+    calendar; blank when the task is complete or deleted, or when the file holds none. After the missed come the
+    deleted, then the kept; within each the lowest float first, blank last, then the Activity ID.
+    """
+    rows = commitments.assign(
+        total_float_d=commitments["task_code"].map(current.by_code["total_float_d"]),
+        is_missed=_is_missed(commitments),
+    )
+    order = ["is_missed", "kept", "total_float_d", "task_code"]
+    return rows.sort_values(order, ascending=[False, True, True, True], kind="stable").drop(columns="is_missed")
+
+
+def missed_float_reading(commitments: pd.DataFrame) -> str:
+    """Say how many commitments were missed, and name the tasks of those with a total float of 0 or less.
+
+    ``commitments``: rows of `missed_first`, whose order the names keep.
+    """
+    missed = commitments[_is_missed(commitments)]
+    if missed.empty:
+        return "No commitment missed."
+    counted = "1 commitment missed" if len(missed) == 1 else f"{len(missed)} commitments missed"
+    return f"{counted}; {_without_float_left(missed)}."
+
+
+def _without_float_left(missed: pd.DataFrame) -> str:
+    """Say how many of the ``missed`` have a total float of 0 or less, and their tasks; a blank float is not 0."""
+    if missed["total_float_d"].isna().all():
+        return "none has a total float to read"
+    late = missed[missed["total_float_d"] <= 0]
+    if late.empty:
+        return "none has a total float of 0 or less"
+    have = "has" if len(late) == 1 else "have"
+    return f"{len(late)} {have} a total float of 0 or less: {_tasks_with_float(late)}"
+
+
+TASKS_NAMED = 5  # in the sentence; the table under it holds them all
+
+
+def _tasks_with_float(commitments: pd.DataFrame) -> str:
+    """Name each task once with its total float, the first ``TASKS_NAMED``, then how many tasks are left."""
+    tasks = commitments.drop_duplicates("task_code")
+    # + 0.0: a float just under 0 rounds to -0.0, which would read "-0 wd"
+    named = [
+        f"{task.task_code} ({round(task.total_float_d, 1) + 0.0:g} wd)" for task in tasks.head(TASKS_NAMED).itertuples()
+    ]
+    left = len(tasks) - len(named)
+    if left == 0:
+        return ", ".join(named)
+    return f"{', '.join(named)} and {left} more {'task' if left == 1 else 'tasks'}"
+
+
 def missed_commitments(store: SnapshotStore) -> pd.DataFrame:
     """Return the commitments missed over the updates of ``store``, one row per task and end.
 

@@ -1136,7 +1136,13 @@ READINGS: dict[str, Reading] = {
         how="Per week: starts / finishes kept and committed, the three PPC, kept and committed together, note.",
         source="Last Planner System (PPC); docs/formulas.md §4",
     ),
-    "ppc_commitments": PPC_COMMITMENTS_READING,
+    "ppc_commitments": Reading(
+        how="Per commitment: kind, kept, total float of the task in W, forecast at W−1, actual, forecast now, status "
+        "now, in update. The missed first, the lowest float first: a missed task with a float of 0 or less is the one "
+        "to ask a recovery date for. The float is blank, not 0, when the task is complete or deleted, or when the file "
+        "holds none.",
+        source="Last Planner System (PPC); Oracle, P6 help, View activity float values; docs/formulas.md §4",
+    ),
     "ppc_milestones": PPC_COMMITMENTS_READING,
     "ppc_wbs": Reading(
         how="Per WBS level 1: progress points, earned and actual hours this week, budget, tasks progressed.",

@@ -77,6 +77,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   CSV. The share done / asked compares two counts and is no PPC; a finish reported late lowers it, and a part renamed
   since an update reads as asked of nothing by it (NDIA PASEG v6.1, 10.4.8, for the cumulative forecast; the past
   forecasts kept beside it are xerscope's).
+- PPC & progress: the total float of each commitment's task, as the update that closes the week gives it, in days of
+  the task's calendar (Oracle, P6 help, View activity float values). The missed come first, the lowest float first, and
+  a sentence names those with a total float of 0 or less: the ones to ask a recovery date for. Blank, not 0, when the
+  task is complete or deleted, or when the file holds no float. A link leads to the commitments made on the previous
+  longest path, on Delay analysis. The PPC figures do not change.
 
 ### Changed
 
