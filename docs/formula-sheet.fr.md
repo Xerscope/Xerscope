@@ -350,8 +350,8 @@ Tableau 9. Documents associés
 | Libellé | Document et section |
 |---|---|
 | Formules 1.1 à 1.4 | [Formules, conventions](formulas.md#1-conventions) (en anglais) |
-| Formules 1.5 | [Formules, cibles et statuts](formulas.md#15-targets-and-statuses-analysisqualitystandardspy-analysisqualitycheckspy) |
-| Formules 1.6 | [Formules, score d'un standard](formulas.md#16-standard-score-analysisqualitycheckspy-standard_score) |
+| Formules 1.5 | [Formules, cibles et statuts](formulas.md#15-targets-and-statuses-analysisqualitystandardspy-analysisqualitychecks) |
+| Formules 1.6 | [Formules, score d'un standard](formulas.md#16-standard-score-analysisqualitychecks-standard_score) |
 | Formules 2.1 | [Formules, P6 Check Schedule](formulas.md#21-p6-check-schedule-standardsp6toml-standard-id-p6) |
 | Formules 2.2 | [Formules, DCMA DECM v8.0](formulas.md#22-dcma-decm-v80-guideline-6-standardsdecmtoml-standard-id-decm) |
 | Formules 2.3 | [Formules, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
@@ -1211,7 +1211,7 @@ flowchart LR
 - **Prérequis** : les résultats des contrôles. Un contrôle qui est `n/a` faute de Baseline sort des
   deux termes. Deux scores calculés avec et sans Baseline ne se comparent donc pas.
 - **Source** : xerscope. Aucun standard publié ne définit de score pour un planning.
-- **Code** : `analysis/quality/checks.py`, `standard_score`.
+- **Code** : `analysis/quality/checks/score.py`, `standard_score`.
 - **Pour approfondir** : Formules 1.6.
 
 ### Décomptes des contrôles par statut
@@ -1227,7 +1227,7 @@ flowchart LR
 - **Cible et statut** : aucune.
 - **Prérequis** : les résultats des contrôles.
 - **Source** : xerscope.
-- **Code** : `analysis/quality/checks.py`, `status_counts`.
+- **Code** : `analysis/quality/checks/score.py`, `status_counts`.
 - **Pour approfondir** : Formules 1.5.
 
 ## Recalcul
@@ -2518,7 +2518,7 @@ mise à jour de comparaison.
 - **Prérequis** : une mise à jour.
 - **Source** : P6, la définition des activités critiques du projet (`PROJECT.critical_path_type`,
   `critical_drtn_hr_cnt`).
-- **Code** : `xer/model/content/activities.py`, `activity_table` ; `analysis/quality/explain.py`, `critical_definition`.
+- **Code** : `xer/model/content/activities.py`, `activity_table` ; `analysis/quality/explain/critical.py`, `critical_definition`.
 - **Pour approfondir** : Formules 1.1 à 1.4.
 
 ### Consolidation par WBS

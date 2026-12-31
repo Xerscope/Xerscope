@@ -102,7 +102,7 @@ def show_engine_gap(read, old, new) -> None:
 
 
 def show_kpis(read, new) -> None:
-    """Readout of the week; the formulas are those of analysis/quality/explain.py."""
+    """Readout of the week; the formulas are those of analysis/quality/explain/."""
     float_d = longest_path_float_d(new)
     # without a finish there is no shift: no change is drawn, rather than "+nan wd"
     slip = None if pd.isna(read.slip_wd) else ui.SHIFT_WD_FORMAT.format(read.slip_wd)

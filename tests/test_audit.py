@@ -192,7 +192,8 @@ NO_EXCLUDED_LIST = {"INT-03"}  # counts assignments, which have no list of the e
 def test_sets_partition_the_file(store):
     """Counted in the checked set + checked-not-counted = checked, and checked + excluded = the file's activities
     (or relationships)."""
-    from xerscope.analysis.quality.audit import _key, split
+    from xerscope.analysis.quality.audit import split
+    from xerscope.analysis.quality.audit.sets import item_keys
 
     snapshot = store.latest
     for standard in builtin_standards().values():
@@ -203,7 +204,7 @@ def test_sets_partition_the_file(store):
                 assert sets is None, name
                 continue
             assert sets is not None, name
-            counted = set(_key(sets.counted, sets.subject)) if not sets.counted.empty else set()
+            counted = set(item_keys(sets.counted, sets.subject)) if not sets.counted.empty else set()
             assert len(counted) - sets.counted_outside + len(sets.not_counted) == result.denominator, name
             if result.metric.id in NO_EXCLUDED_LIST:
                 assert sets.excluded is None, name
@@ -303,7 +304,8 @@ def test_the_long_table_counts_each_check_as_the_check_does(store):
 
 def test_the_long_table_is_the_audit_page_sets(store):
     """Same items as `split` gives the Audit page, set by set; nothing rebuilt."""
-    from xerscope.analysis.quality.audit import _key, split
+    from xerscope.analysis.quality.audit import split
+    from xerscope.analysis.quality.audit.sets import item_keys
 
     for sid, results, table in _long_cases(store):
         for result in results:
@@ -313,8 +315,8 @@ def test_the_long_table_is_the_audit_page_sets(store):
             rows = table[table["check_id"] == result.metric.id]
             for name, frame in (("counted", sets.counted), ("checked", sets.not_counted), ("excluded", sets.excluded)):
                 shown = rows[rows["set"] == name]
-                expected = [] if frame is None or frame.empty else sorted(_key(frame, sets.subject))
-                got = [] if shown.empty else sorted(_key(shown, sets.subject))
+                expected = [] if frame is None or frame.empty else sorted(item_keys(frame, sets.subject))
+                got = [] if shown.empty else sorted(item_keys(shown, sets.subject))
                 assert got == expected, f"{sid} {result.metric.id} {name}"
 
 
@@ -550,7 +552,8 @@ def test_the_settings_are_said_in_sentences_the_parameters_then_the_target():
 
 
 def test_every_built_in_metric_has_its_settings_in_sentences():
-    from xerscope.analysis.quality.explain import _population, settings_lines
+    from xerscope.analysis.quality.explain import settings_lines
+    from xerscope.analysis.quality.explain.settings import population_lines
     from xerscope.analysis.quality.rules import RULES
 
     for standard in builtin_standards().values():
@@ -558,5 +561,7 @@ def test_every_built_in_metric_has_its_settings_in_sentences():
             lines = settings_lines(metric)
             rule = RULES[metric.rule]
             # the sentences of the parameters are those the Calculation block lists under "Population"
-            assert [*rule.population, *lines[:-1]] == _population(rule, {**rule.params, **metric.params}), metric.id
+            assert [*rule.population, *lines[:-1]] == population_lines(rule, {**rule.params, **metric.params}), (
+                metric.id
+            )
             assert lines[-1].endswith("."), metric.id

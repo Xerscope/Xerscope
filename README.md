@@ -158,7 +158,7 @@ src/xerscope/
 │                   with another: changelog/, forensics/, longest_path.py, progress/…),
 │                   quality/ (an update with a standard: p6/ dcma/ decm/ integrity.py, one function
 │                   per check; rules/, the registry and the rules for your own standard;
-│                   standards.py, checks.py, explain.py, audit.py), against_baseline/ (an update
+│                   standards.py, checks/, explain/, audit/), against_baseline/ (an update
 │                   with its baseline: evm/, variance_by_group.py, confidence.py…), site/ (an
 │                   update with the site's Dalux items), query.py + ask/ (the Ask field)
 ├── standards/      p6, decm, dcma, integrity, custom-template (.toml)

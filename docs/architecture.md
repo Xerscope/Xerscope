@@ -165,8 +165,8 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `schedule/populations/` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
 | `quality/rules/` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
 | `quality/standards.py` | TOML → `Standard(metrics)` (`load_standard`, `builtin_standards`, `discover_standards`, `template_text`) | validated on load (rule, parameter names, population keywords, target syntax) |
-| `quality/checks.py` | standard + `AnalysisContext` (defined in `rules/registry.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
-| `quality/audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
+| `quality/checks/` | standard + `AnalysisContext` (defined in `rules/registry.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
+| `quality/audit/` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
 | `schedule/baseline/` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `against_baseline/ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
 | `against_baseline/baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
@@ -267,7 +267,7 @@ carry no pointer logic of their own.
 | `schedule/task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `site/site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
 | `site/site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
-| `quality/explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
+| `quality/explain/` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
 | `readings.py` | `KPI_FORMULAS`: how the figure of each card is computed, by standard; `KPI_HELP`: what a card says, by its label; `SECTION_CAPTIONS`: the line under a section heading, by its title; `READINGS`: the "How to read" text of each chart and table; the figures of a section put into one paragraph: `schedule_reading` and `p6_finish_reading` (Earned Schedule), `es_min_max_reading` (Earned Schedule min-max), `baseline_change_text` (a new baseline) | texts only, nothing computed, no import from the package; the formulas and the help of `ui.kpis`, the captions of `ui.section`, the popover of `ui.chart` and `ui.table`, the Earned value page |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Asked`: for each word, the filters it may mean in this schedule (`propose`), the likeliest ones (`likeliest`), and the funnel of those the reader picks (`funnel_of`) | proposes filters and lets the reader pick, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
 
@@ -662,7 +662,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `ask_field.asked_of_update` puts the Ask field on the pages that list tasks without redrawing them (`changelog`,
   `milestones`, `health`); `task_filters.rows_of_tasks` keeps their rows, a relationship by either end.
 - **Schedule health:** a summary row per check, then one panel per check: what it measures,
-  the calculation with its numbers (`analysis/quality/explain.py`), the population (exclusions),
+  the calculation with its numbers (`analysis/quality/explain/`), the population (exclusions),
   the effective parameters (standard or default), the source, and the flagged items.
   All flagged items of all checks export as one CSV, the audit trail behind the scores; the
   summary export adds each check's note. Under the results, "Show the sets of" (a fragment,
@@ -673,7 +673,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   CSV per check in a zip. Both read the sets `audit.split` cuts; `app/page/sets.py` is the display
   shared with the Audit page.
 - **Audit:** one check at a time: the standard's result beside the same check re-run with
-  the target and parameters set on the page (`analysis/quality/audit.py` `with_settings`, validated
+  the target and parameters set on the page (`analysis/quality/audit/` `with_settings`, validated
   as a standard file is), the three sets behind the count (counted, checked but not counted,
   excluded from the file; `audit.split` cuts them from `CheckResult.checked` / `counted`,
   nothing is recomputed), and the population step by step for every check with a row population (`populations.Funnel`: each

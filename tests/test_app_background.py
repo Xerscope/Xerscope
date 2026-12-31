@@ -412,7 +412,7 @@ def test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks(m
         checks_run.append(metric)
         job.cancelled = True  # replaced while this check runs
 
-    monkeypatch.setattr("xerscope.analysis.quality.checks.run_metric", run_metric)
+    monkeypatch.setattr("xerscope.analysis.quality.checks.running.run_metric", run_metric)
     job.run()
     assert len(checks_run) == 1
     assert job.results == {}

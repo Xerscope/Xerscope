@@ -3,7 +3,7 @@
 A rule is a function ``rule_name(context, parameter=default, ...) -> RuleOutput``. ``@rule``
 files it in ``RULES`` under the name a standard's TOML writes.
 
-Docstring convention. ``explain.py`` words a result from the rule's docstring:
+Docstring convention. ``explain`` words a result from the rule's docstring:
 
     Constrained tasks.                    <- title (label of the flagged list)
 
@@ -16,7 +16,7 @@ Docstring convention. ``explain.py`` words a result from the rule's docstring:
 
 The blank line above ``Counts:`` may be left out. A docstring without ``Counts:`` is all method
 text. Rules whose population depends on their parameters (the generic ones) leave out the
-population lines: ``explain.py`` writes those from the parameters.
+population lines: ``explain`` writes those from the parameters.
 """
 
 from __future__ import annotations

@@ -334,8 +334,8 @@ Table 9. Related documents
 | Label | Document and section |
 |---|---|
 | Formulas 1.1 to 1.4 | [Formulas, conventions](formulas.md#1-conventions) |
-| Formulas 1.5 | [Formulas, targets and statuses](formulas.md#15-targets-and-statuses-analysisqualitystandardspy-analysisqualitycheckspy) |
-| Formulas 1.6 | [Formulas, standard score](formulas.md#16-standard-score-analysisqualitycheckspy-standard_score) |
+| Formulas 1.5 | [Formulas, targets and statuses](formulas.md#15-targets-and-statuses-analysisqualitystandardspy-analysisqualitychecks) |
+| Formulas 1.6 | [Formulas, standard score](formulas.md#16-standard-score-analysisqualitychecks-standard_score) |
 | Formulas 2.1 | [Formulas, P6 Check Schedule](formulas.md#21-p6-check-schedule-standardsp6toml-standard-id-p6) |
 | Formulas 2.2 | [Formulas, DCMA DECM v8.0](formulas.md#22-dcma-decm-v80-guideline-6-standardsdecmtoml-standard-id-decm) |
 | Formulas 2.3 | [Formulas, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
@@ -1128,7 +1128,7 @@ flowchart LR
 - **Needs**: the results of the checks. A check that is `n/a` without a baseline leaves both
   terms, so two scores computed with and without a baseline do not compare.
 - **Source**: xerscope. No published standard defines a score for a schedule.
-- **Code**: `analysis/quality/checks.py`, `standard_score`.
+- **Code**: `analysis/quality/checks/score.py`, `standard_score`.
 - **Deeper reading**: Formulas 1.6.
 
 ### Counts of checks by status
@@ -1143,7 +1143,7 @@ flowchart LR
 - **Target and status**: none.
 - **Needs**: the results of the checks.
 - **Source**: xerscope.
-- **Code**: `analysis/quality/checks.py`, `status_counts`.
+- **Code**: `analysis/quality/checks/score.py`, `status_counts`.
 - **Deeper reading**: Formulas 1.5.
 
 ## Recalculation
@@ -2335,7 +2335,7 @@ a comparison update.
 - **Needs**: one update.
 - **Source**: P6, the project's definition of critical activities (`PROJECT.critical_path_type`,
   `critical_drtn_hr_cnt`).
-- **Code**: `xer/model/content/activities.py`, `activity_table`; `analysis/quality/explain.py`, `critical_definition`.
+- **Code**: `xer/model/content/activities.py`, `activity_table`; `analysis/quality/explain/critical.py`, `critical_definition`.
 - **Deeper reading**: Formulas 1.1 to 1.4.
 
 ### WBS roll-up

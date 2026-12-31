@@ -25,13 +25,13 @@ CEILINGS = {
     # Reading 2 (CONTRIBUTING.md line 80): "One level of nesting, two at most."
     "functions nested deeper than two levels": 30,
     # Names 1 (line 96): "Whole words, not letters"; `i` and `_` are let through.
-    "bindings of a one-letter name": 96,
+    "bindings of a one-letter name": 95,
     # Names 6 (line 103): "A table is named after its rows, never `df`."
     "bindings of the name df": 5,
     # pyproject.toml, ruff rule A (line 109): "a name never hides a Python built-in".
     "names hiding a Python builtin": 3,
     # Reading 5 (line 87): "No nested comprehension".
-    "comprehensions holding a comprehension": 15,
+    "comprehensions holding a comprehension": 14,
     # Reading 5 (line 87): "no chained conditional expression".
     "chained conditional expressions": 7,
     # Names 5 (line 102): "A yes/no function starts with `is_`, `has_` or `can_`."

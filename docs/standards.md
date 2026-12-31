@@ -200,7 +200,7 @@ Late Activities and BEI (101248, P6 Professional 25 help). A file without a usab
 On the Schedule health page, "Compare with a P6 Check Schedule report" does the same on the
 update and baseline picked there: type the report's counts or upload that CSV, whose ids are read in
 any letter case; a line whose id is no check of the standard is named as not compared; lines left empty are
-not compared (`compare_counts` in `analysis/quality/checks.py`, shared with `check --expect`). Nothing typed
+not compared (`compare_counts` in `analysis/quality/checks/typed_report.py`, shared with `check --expect`). Nothing typed
 or uploaded is kept on the server.
 
 The Schedule health page shows the same results as `xerscope check` when both read the same

@@ -17,7 +17,7 @@ A schedule has 200 tasks: 40 are completed and 10 more are levels of effort, so 
 numerator 12 and denominator 150 (the rows, and each exclusion step, come with it). The unit is
 "%", so the result is 12 / 150 = 8 %, which passes the target.
 
-A rule only counts: the target turns the count into pass or fail (``checks.py``). Populations
+A rule only counts: the target turns the count into pass or fail (``checks``). Populations
 never include WBS-summary rows.
 
 Reading order:

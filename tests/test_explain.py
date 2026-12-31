@@ -38,7 +38,7 @@ def test_verdict_follows_status(results):
     for r in results:
         v = explain(r).verdict
         if r.metric.unit == "pass/fail" and r.status in ("pass", "fail"):
-            # explain.py _verdict: a pass/fail metric reads exactly "Passed." or "Failed."
+            # explain/arithmetic.py verdict_text: a pass/fail metric reads exactly "Passed." or "Failed."
             assert v == {"pass": "Passed.", "fail": "Failed."}[r.status], (r.metric.id, r.status, v)
             continue
         expected = {
@@ -113,10 +113,10 @@ def test_changed_actual_dates_say_the_tasks_checked_are_those_of_the_earlier_upd
 
 
 def test_link_rules_word_exclusions_on_the_successor():
-    from xerscope.analysis.quality.explain import _population
+    from xerscope.analysis.quality.explain.settings import population_lines
     from xerscope.analysis.quality.rules import RULES
 
-    lines = _population(RULES["lag"], {"exclude": ["loe", "milestones"], "links": "succ_incomplete"})
+    lines = population_lines(RULES["lag"], {"exclude": ["loe", "milestones"], "links": "succ_incomplete"})
     assert "Relationships whose successor is excluded: level of effort, milestones." in lines
 
 

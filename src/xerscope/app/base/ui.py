@@ -284,7 +284,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "bool",
         (
             "P6 critical flag: total float ≤ the project's critical threshold, or on the longest path when the "
-            "project's critical path type says so (`explain.critical_definition`, `explain.py`)."
+            "project's critical path type says so (`explain.critical_definition`, `explain/`)."
         ),
     ),
     "in_snapshot": (
@@ -464,11 +464,11 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "text",
         ("The value found, in the check's unit; n/a when the population is empty or an input (baseline) is missing."),
     ),
-    "count": ("Found / checked", "text", "Numerator / denominator behind the result (`checks.py`)."),
+    "count": ("Found / checked", "text", "Numerator / denominator behind the result (`checks/`)."),
     "note": (
         "Note",
         "wide",
-        "What the check could not count or read, and the baseline it was computed on (`checks.py`).",
+        "What the check could not count or read, and the baseline it was computed on (`checks/`).",
     ),
     "flagged": ("Items listed", "int", "Number of tasks or links the check lists."),
     "found_exp": ("Found (report)", "int", "The found count typed from the P6 Check Schedule report."),

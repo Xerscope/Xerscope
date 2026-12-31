@@ -509,7 +509,7 @@ READINGS: dict[str, Reading] = {
         conclude=f"SV < 0 is behind plan in hours; the gap EV–PV read along x is the time behind. {OWN_BASELINE}",
         source=(
             "Oracle P6 glossary definitions quoted in docs/formulas.md §3 (PV, EV, BAC, SPI); EVMS EIA-748 / PMI "
-            "Practice Standard for EVM for the names (explain.py `EVMS`)."
+            "Practice Standard for EVM for the names (readings.py `EVMS`)."
         ),
     ),
     "index_trend": Reading(

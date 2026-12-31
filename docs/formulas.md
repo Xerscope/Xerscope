@@ -122,7 +122,7 @@ its float (late finish minus finish) and its margin without a Must Finish By in 
 (PAM 200.1 §3.1.2.3 gives "days" without a calendar): a convention that does not follow the end
 activity's own calendar.
 
-### 1.5 Targets and statuses (analysis/quality/standards.py, analysis/quality/checks.py)
+### 1.5 Targets and statuses (analysis/quality/standards.py, analysis/quality/checks/)
 
 | Target text | Comparator | Threshold | Metric unit |
 |---|---|---|---|
@@ -155,7 +155,7 @@ for review (`RuleOutput.status`, DCMA-13 on the planned dates baseline); else `p
 only when the numerator is 0. The text of a `%` or a ratio has as many decimals (six at most) as
 it takes to be judged as the value is (`checks.fmt_value`).
 
-### 1.6 Standard score (analysis/quality/checks.py `standard_score`)
+### 1.6 Standard score (analysis/quality/checks/ `standard_score`)
 
 `score = criteria in pass / (criteria in pass + criteria in fail)`, with the number of fail and their
 ids: card `67 %`, detail `3 evaluated · 1 fail: T-02` (`StandardScore.value`, `.detail`). A criterion is one metric, or the metrics that share an
