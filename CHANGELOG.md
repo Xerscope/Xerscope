@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- INT-07 and INT-08 reasons write every date to the minute.
 - The result, summary and set tables of no check are empty tables, not an error.
 - INT-08 no longer errors on a file whose only activities are WBS summaries.
 - A calendar that works through exceptions only, more than a week after each day off, is no longer refused as closed.

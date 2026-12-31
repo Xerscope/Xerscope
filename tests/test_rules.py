@@ -1878,10 +1878,7 @@ def test_unsatisfied_relationship_is_a_link_the_successor_dates_break():
     )
     r = run(INTEGRITY, "INT-08", s)
     assert links(r) == [("A", "B")] and counts(r) == (1, 2) and r.status == "info"
-    assert (
-        r.flagged.iloc[0]["reason"]
-        == "successor start 2026-03-02 08:00:00 before predecessor finish 2026-03-13 17:00:00"
-    )
+    assert r.flagged.iloc[0]["reason"] == "successor start 2026-03-02 08:00 before predecessor finish 2026-03-13 17:00"
 
 
 @pytest.mark.oracle("standard")
@@ -1897,10 +1894,7 @@ def test_unsatisfied_relationship_reads_a_start_to_finish_link_against_the_prede
     )
     r = run(INTEGRITY, "INT-08", broken)
     assert links(r) == [("A", "B1")] and counts(r) == (1, 1)
-    assert (
-        r.flagged.iloc[0]["reason"]
-        == "successor finish 2026-03-02 17:00:00 before predecessor start 2026-03-16 08:00:00"
-    )
+    assert r.flagged.iloc[0]["reason"] == "successor finish 2026-03-02 17:00 before predecessor start 2026-03-16 08:00"
     met = snap(
         [a, todo("B2", cstr_type="CS_MANDFIN", cstr_date="2026-03-16 12:00", **hours(8))], [("A", "B2", "SF", 0)]
     )
@@ -3474,3 +3468,23 @@ def test_a_file_of_wbs_summaries_alone_has_no_relationship_to_judge():
     s = snap([todo("A", task_type="TT_WBS"), todo("B", task_type="TT_WBS")], [("A", "B", "FS", 0)])
     r = run(INTEGRITY, "INT-08", s)
     assert counts(r) == (0, 0) and r.status == "info", r.note
+
+
+@pytest.mark.oracle("property")
+def test_the_reasons_of_int_07_and_int_08_write_dates_to_the_minute():
+    """B must start Mon 2026-03-02 08:00 (mandatory) and follows A (8 h, FS), which finishes Mon 17:00: the link
+    is broken. C (Start on or before Mon 08:00, after A) starts Tue 08:00."""
+    s = snap(
+        [
+            todo("A", **hours(8)),
+            todo("B", cstr_type="CS_MANDSTART", cstr_date="2026-03-02 08:00", **hours(8)),
+            todo("C", cstr_type="CS_MSOB", cstr_date="2026-03-02 08:00", **hours(8)),
+        ],
+        [("A", "B", "FS", 0), ("A", "C", "FS", 0)],
+    )
+    constraints = run(INTEGRITY, "INT-07", s).flagged
+    assert list(constraints["unsatisfied"]) == ["Start on or before 2026-03-02 08:00: early start 2026-03-03 08:00"]
+    relationships = run(INTEGRITY, "INT-08", s).flagged
+    assert list(relationships["reason"]) == [
+        "successor start 2026-03-02 08:00 before predecessor finish 2026-03-02 17:00"
+    ]

@@ -349,7 +349,7 @@ def _record_unmet(findings: _ConstraintFindings, codes: pd.Series, asked: _Dates
     """Write, for each activity of ``codes``, the constraint it does not meet and its early date."""
     label, side = asked.constraint.label, asked.constraint.side
     for index, code in codes.items():
-        reason = f"{label} {asked.wanted[index]:%Y-%m-%d %H:%M}: early {side} {asked.early[index]}"
+        reason = f"{label} {asked.wanted[index]:%Y-%m-%d %H:%M}: early {side} {asked.early[index]:%Y-%m-%d %H:%M}"
         findings.reasons.setdefault(code, []).append(reason)
 
 
@@ -450,7 +450,10 @@ def _broken_reason(link_type: str, predecessor: str, successor: str, read: _Read
     successor_end, predecessor_end = SUCCESSOR_END[link_type], PREDECESSOR_END[link_type]
     successor_date = getattr(read, successor_end)[successor]
     predecessor_date = getattr(read, predecessor_end)[predecessor]
-    return f"successor {successor_end} {successor_date} before predecessor {predecessor_end} {predecessor_date}"
+    return (
+        f"successor {successor_end} {successor_date:%Y-%m-%d %H:%M} "
+        f"before predecessor {predecessor_end} {predecessor_date:%Y-%m-%d %H:%M}"
+    )
 
 
 # --- INT-03: stored assignment dates against the recalculation ----------------------------------
