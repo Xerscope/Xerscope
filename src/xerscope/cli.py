@@ -1040,7 +1040,7 @@ def _args_dalux(parser: argparse.ArgumentParser) -> None:
     limit = DEFAULT_SETTINGS.site_item_max_open_days
     parser.add_argument("--max-open-days", type=int, default=limit, help=f"for the alert DX-02 (default {limit})")
     _add_project(parser)
-    _add_out(parser, "with --xer, write each item and task, with the alert, to this CSV (no subject, no description)")
+    _add_out(parser, "with --xer, write each item and task, with the alert, to this CSV (no subject)")
 
 
 def _cmd_dalux(args: argparse.Namespace) -> int:
@@ -1111,7 +1111,7 @@ def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
 
 
 def _print_dalux_counts(export) -> None:
-    """Print counts, statuses and lots only: a subject or a description can name people."""
+    """Print counts, statuses and lots only: a subject can name people."""
     is_open = export.items["is_open"]
     opened, closed, unknown = int(is_open.sum()), int((~is_open).sum()), int(is_open.isna().sum())
     print(f"{export.source}  export date {_when(export.export_date)}")

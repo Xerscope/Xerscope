@@ -160,7 +160,7 @@ def show_by_code(old, new) -> None:
         placeholder="Pick a task code",
         help="Picks the task code (ACTVTYPE in the file) that says who carries each task, such as a discipline or a "
         "contractor. Nothing is calculated until one is picked.",
-        key="forensics_code_type",
+        **ui.kept("forensics_code_type"),
     )
     if code_type is not None:
         show_code_values(old, new, code_type)

@@ -23,7 +23,7 @@ from .columns import OPTIONAL, REQUIRED, DaluxColumns, DaluxError, matching_text
 
 HEADER_SEARCH_ROWS = 20  # a title block may stand above the header
 LISTED = 5  # how many rows or statuses a warning names
-ITEM_COLUMNS = ["row", "number", "subject", "description", "room", "lot", "status", "is_open", "created"]
+ITEM_COLUMNS = ["row", "number", "subject", "room", "lot", "status", "is_open", "created"]
 _ISO_DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 
 

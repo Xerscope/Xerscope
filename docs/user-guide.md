@@ -813,7 +813,11 @@ To filter the Gantt with a sentence, follow these steps on the same page; the **
 1. In **Ask the schedule**, enter a sentence, for example `critical not started in civil works`, and press
    `Enter`. Each word opens a list of the filters it may mean in this schedule, each with the number of tasks it
    gives. On the last update of the demo, `civil works` offers the WBS branch **Civil works** first, then the
-   tasks and the branches whose name holds these words.
+   tasks and the branches whose name holds these words. A word read in the task names keeps the tasks whose ID or
+   name holds it as a whole word, singular or plural: `test` keeps "Leak tests", not "Latest review". The plurals read
+   are the regular ones of words of three letters or more (box/boxes, facility/facilities, bureau/bureaux,
+   local/locaux, travail/travaux); another irregular one is not. **Search**, in
+   **Filters**, keeps any part of a word.
 2. Pick another reading where the first one is not what you meant, or **(left out)** to ignore the word. Type in
    a list to search it. The line under the lists follows your picks: "29 → Critical 17 → Not started 14 → WBS:
    Civil works 2" (30 and 18 on the **Tasks** page, or with **Hide LOE** off).
@@ -886,6 +890,9 @@ download the Power BI tables from the app, follow these steps:
    again for the anonymiser.
 4. Click the download button. The zip holds four tables: `dim_snapshot`, `fact_activity`,
    `fact_relationship` and `fact_assignment`.
+5. In Power BI, relate `dim_snapshot` to each fact table on `snapshot_idx`, and `fact_activity` to
+   `fact_assignment` on `activity_key`, one value per task and update. A relation on `task_code` adds up the
+   assignments of every update.
 
 The same toggle and the same two steps apply to the downloads of the other pages. To download an
 anonymised copy of the XER files themselves, click **Build anonymized extract** under
@@ -1095,7 +1102,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `dalux` | `--template FILE` | None | Write the column file to edit to this path. |
 | `dalux` | `--xer UPDATE` | None | Set the items against this XER file, or the latest one of a folder. |
 | `dalux` | `--max-open-days N` | `14` | Days after which an open item on the longest path is an alert. |
-| `dalux` | `--out OUT` | None | With `--xer`, write each item and task to this CSV, without subject or description. |
+| `dalux` | `--out OUT` | None | With `--xer`, write each item and task to this CSV, without subject. |
 | `sample` | `--out OUT` | `data/sample` | Folder to write to, created with its parents. |
 | `sample` | `--weeks WEEKS` | `8` | Number of weekly files. With 0 or less, no file is written and the folder is still created. |
 | `sample` | `--units UNITS` | `1` | Number of process units in the project. With 120, more than 3,000 activities. |
@@ -1206,6 +1213,11 @@ The following table lists the pages in the order of the menu. The update column 
 page reads. *Shared* means the **Update** list, whose choice carries over to the other pages
 that have one; it starts on the latest update.
 
+The choices made on a page (updates compared, week, filters, **Ask the schedule** sentence, toggles) are kept while
+you read other pages, until the files read change: another selection of files, or a ticked file of the folder removed
+or replaced; a file added to the folder changes nothing until it is ticked. Each page then starts again on its defaults and on the latest update. The milestones followed, the texts of
+the report and the files and age limit of **Site items** are kept for the session.
+
 | Menu | Page | Update | Content |
 |---|---|---|---|
 | Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, a finish that went later in this update, the PPC and the SPI under their thresholds and the P6 criteria that fail, once computed, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
@@ -1216,7 +1228,7 @@ that have one; it starts on the latest update.
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. The **Link** column says when a task was found by the room alone, and a warning when the column file names no activity code for the lots. |
+| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. The description of an item is not read; a `description` line in your column file is passed over. The **Link** column says when a task was found by the room alone. When two rooms share a name or a description and only one of them holds a task, the item is *to confirm* and raises no alert: a `[rooms]` line that names the values settles it. A warning when the column file names no activity code for the lots. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
@@ -1304,7 +1316,8 @@ and in the report; `(no value)` and `(project level)` stay. The words xerscope a
 constraint type) are kept, and any other text of the file is emptied. In the changelog file, a row that
 compares names says which kind of change it is, and leaves `before` and `after` empty; `field` does not
 name the resource of an assignment, nor the two tasks of a relationship. Dates, durations, units and
-logic are kept. Costs are written as 0. The new codes are the same in every download of one session and
+logic are kept. The units of measure of material resources are renamed `Unit 1`, `Unit 2`: their names are typed
+in P6, so a quantity loses its "m3" or "t". Costs are written as 0. The new codes are the same in every download of one session and
 change with the session.
 
 #### Sidebar
@@ -1397,7 +1410,7 @@ variable is on for `1`, `true` or `yes` in any letter case, and off for any othe
 | `XERSCOPE_DATA` | Not set | Folder of weekly `.xer` files that the **Files** window opens on. Set by `app --data`. |
 | `XERSCOPE_BASELINE` | Not set | Baseline `.xer`, or a P6 XML export holding the baselines. Set by `app --baseline`. |
 | `XERSCOPE_STANDARDS` | Not set | Folder of standard `.toml` files, read again at each run of a page. A file that reuses the id of a built-in standard replaces it. A folder that does not exist is ignored without a message. Set by `app --standards`. |
-| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files** window must lie under. The value `/` accepts no folder but `/`. |
+| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files** window must lie under, and every file read from it: a link to a file outside is refused, with the reason. The value `/` accepts no folder but `/`. |
 | `XERSCOPE_DATA_LOCKED` | Off | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
 | `XERSCOPE_SIGN_IN` | Not set | `required` on a server behind the sign-in proxy: no page without a signed-in reader. Any other value shows no page. |
 | `XERSCOPE_DEBUG_PAGE` | Off | Yes or no. On: the **Debug** page is shown even when the data is locked. The page describes the reading of every file to whoever can open the app. |

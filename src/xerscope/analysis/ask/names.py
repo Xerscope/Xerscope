@@ -18,7 +18,7 @@ from .glossary import GLOSSARY
 from .grammar import And, Atom, Expr, Or
 from .labels import resource_name, say_label
 from .lexicon import Lexicon
-from .text import STOP, closest, is_written, parts_of, plain
+from .text import STOP, closest, is_written, number_forms, parts_of, plain
 from .vocab import CODE_COLUMNS, NAME_COLUMN, RESOURCE_COLUMNS, WBS_COLUMNS, Vocabulary
 
 DRIVING = "driving"  # on the longest path, but also a trade word ("pile driving"): the names of the file come first
@@ -42,7 +42,7 @@ class Names:
         self.lexicon = _words_read_as_one(vocab.lexicon, GLOSSARY)
         self.parents = dict(zip(nodes["wbs_id"], nodes["parent"], strict=True))
         self.branches = {wbs_id: _code_and_name(label) for wbs_id, label in vocab.wbs.items() if wbs_id in self.parents}
-        # the shorter of a word and its plural comes last and stays: the search inside the names finds both with it
+        # the shorter of a word and its plural comes last and stays: the filter keeps the tasks of both with it
         self.words = {_stem(word): word for word in sorted(vocab.words, reverse=True)}
         # stem -> what it names, drawn once: a sentence looks its words up, it never reads every label
         self.nodes_called = _index((i, called) for i, (code, name) in self.branches.items() for called in (code, name))
@@ -207,8 +207,13 @@ class Names:
 
     def _words_held(self, said: str) -> list[str | None]:
         """Return the word of the task names ``said`` is; else that of each of its parts, None when not held."""
-        held = self.words.get(_stem(said))
-        return [held] if held else [self.words.get(_stem(part)) for part in parts_of(said)]
+        held = self._word_held(said)
+        return [held] if held else [self._word_held(part) for part in parts_of(said)]
+
+    def _word_held(self, said: str) -> str | None:
+        """Return the word of the task names that is ``said``, else its singular or plural; None when none is."""
+        forms = [said, *number_forms(plain(said))]
+        return next((self.words[_stem(form)] for form in forms if _stem(form) in self.words), None)
 
     def _task_names(self, spelling: str) -> Iterator[Reading]:
         words = [word for said in spelling.split() for word in self._words_held(said)]

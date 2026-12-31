@@ -61,7 +61,7 @@ present = [category for category in CATEGORIES if category in categories_said]
 picked = st.multiselect(
     "Categories",
     present,
-    key="messages_categories",
+    **ui.kept("messages_categories"),
     placeholder="all",
     help=f"Shows the messages of the categories picked; none picked shows all. {HELP_MESSAGE_CATEGORY}",
 )

@@ -645,7 +645,7 @@ with st.expander("15 · Fields of a source file (every %T table and %F field, as
     picked = st.selectbox(
         "File",
         sorted(held),
-        key="debug_15_file",
+        **ui.kept("debug_15_file"),
         help="One of the files held in this session. Its fields are read again from the file itself, not from "
         "what xerscope built of it.",
     )

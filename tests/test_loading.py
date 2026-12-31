@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 from xerkit import todo, xer_text
 
 import xerscope
+from xerscope.app.base import session as app_session
 from xerscope.app.baseline.baseline_file import folder_baseline_names
 from xerscope.app.files.loading import load_series
 from xerscope.store import SnapshotStore
@@ -95,6 +96,14 @@ def _refuse(monkeypatch, *refused: Path) -> list[Path]:
 
     for method in ("open", "read_bytes", "iterdir"):
         guarded(method)
+    real_below = app_session._descriptor_below  # a file of a folder is opened name by name, not through Path
+
+    def below(root, names):
+        if root.joinpath(*names) in held:
+            raise PermissionError(13, "Permission denied", str(root.joinpath(*names)))
+        return real_below(root, names)
+
+    monkeypatch.setattr(app_session, "_descriptor_below", below)
     return held
 
 

@@ -146,6 +146,22 @@ def test_debug_keeps_its_six_empty_grids_and_says_under_each_why_it_is_empty(pag
     assert [grid.value.columns for grid, following in empty_grids if not is_caption(following)] == []
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("page", "columns"),
+    [
+        ("gantt", ["total_float_d", "remaining_d"]),
+        ("earned_value", ["spi", "spi_4w", "productivity", "bei_p6", "bei_dcma"]),
+    ],
+)
+def test_the_floats_durations_and_indices_of_a_table_are_numbers(pages, page, columns):
+    """A number column takes a number filter (``<=5``) and sorts 2, 9, 10; a text column would keep the rows
+    containing "<=5" and sort 10, 2, 9."""
+    visited, _ = pages
+    table = next(element.value for element in dataframes(visited[page]) if set(columns) <= set(element.value.columns))
+    assert {column: ui.filter_kind(column, table[column]) for column in columns} == dict.fromkeys(columns, "number")
+
+
 def _empty_table_script():
     import pandas as pd
 

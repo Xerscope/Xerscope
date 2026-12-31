@@ -358,8 +358,9 @@ SECTION_CAPTIONS: dict[str, str] = {
     # export
     "Anonymized XER extract": (
         "Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an "
-        "XER), with new Task IDs, WBS, project, resource and calendar names; no user, free text or cost. "
-        "Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same dates, floats and "
+        "XER), with new Task IDs, WBS, project, resource, calendar and unit of measure names; no user, free text "
+        "or cost. Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same dates, "
+        "floats and "
         "checks on it, save DCMA-10 on a task loaded by cost alone; costs are 0. The new IDs match the anonymized "
         "lists of Schedule health."
     ),

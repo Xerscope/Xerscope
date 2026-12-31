@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO
 
 import streamlit as st
 
 from xerscope.app.base import ui
 from xerscope.store import SnapshotStore
 from xerscope.xer import XER_SUFFIXES, Snapshot, is_pmxml, load_snapshot
-from xerscope.xer.pmxml import DiskFile, PmxmlIndex, index_pmxml
+from xerscope.xer.pmxml import DiskFile, PmxmlIndex, index_pmxml, open_read_only
 
 # Streamlit wants extensions without the dot.
 UPLOAD_TYPES = [suffix.lstrip(".") for suffix in XER_SUFFIXES]
@@ -34,7 +37,7 @@ def content_sha256(data: bytes | DiskFile) -> str:
     (``window_draft.apply``): the memo asks for it on every call.
     """
     if isinstance(data, DiskFile):
-        return disk_file_sha256(data.path)
+        return disk_file_sha256(data.path, data.opener)
     held, held_digest = st.session_state.get("bl_file_digest", (None, ""))
     return held_digest if data is held else hashlib.sha256(data).hexdigest()
 
@@ -95,7 +98,7 @@ def close_window() -> None:
     st.session_state.pop(DRAFT_KEY, None)
 
 
-def disk_file_sha256(path: Path) -> str:
+def disk_file_sha256(path: Path, opener: Callable[[Path], BinaryIO] = open_read_only) -> str:
     """Return the sha256 of a folder's file, keyed on content as an upload.
 
     Read and digested again only when its inode, size, modification or change time moved: a file replaced
@@ -107,7 +110,7 @@ def disk_file_sha256(path: Path) -> str:
     stamp = (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
     kept = cache.get(str(path))
     if kept is None or kept[0] != stamp:
-        with path.open("rb") as file:  # in pieces: a P6 XML export runs to gigabytes
+        with opener(path) as file:  # in pieces: a P6 XML export runs to gigabytes
             kept = (stamp, hashlib.file_digest(file, "sha256").hexdigest())
         cache[str(path)] = kept
     return kept[1]
@@ -142,6 +145,69 @@ def folder_root() -> Path:
     """
     root = os.environ.get("XERSCOPE_FOLDER_ROOT") or os.environ.get("XERSCOPE_DATA") or str(Path.home())
     return Path(os.path.realpath(os.path.expanduser(root)))
+
+
+REFUSED_LINK = "links to a file outside the folder xerscope may read"
+
+
+class LinkOutsideRoot(OSError):
+    """A file of a folder that leads outside ``folder_root()``."""
+
+    def __init__(self) -> None:
+        """Say why, never the path."""
+        super().__init__(errno.EACCES, f"it {REFUSED_LINK}")
+
+
+def is_outside_root(path: Path) -> bool:
+    """Return whether the file ``path`` leads to, links resolved, lies outside ``folder_root()``."""
+    return not Path(os.path.realpath(path)).is_relative_to(folder_root())
+
+
+def open_in_root(path: Path) -> BinaryIO:
+    """Open a file of a folder to read, only when what it leads to lies under ``folder_root()`` (CWE-59).
+
+    The resolved path is what is opened, following no link, so that a link put there after the check is not
+    followed either (CWE-367). Raises ``LinkOutsideRoot``, or ``OSError`` as ``open`` does.
+    """
+    root = folder_root()
+    resolved = Path(os.path.realpath(path))
+    if not resolved.is_relative_to(root):
+        raise LinkOutsideRoot
+    if os.open not in os.supports_dir_fd:  # Windows
+        return _open_then_compare(resolved)
+    names = resolved.relative_to(root).parts
+    # opened under its path, so that the file says its name, as one ``open`` returns
+    return open(resolved, "rb", opener=lambda *_: _descriptor_below(root, names))
+
+
+def _descriptor_below(root: Path, names: tuple[str, ...]) -> int:
+    """Return a read descriptor of the file ``names`` lead to from ``root``.
+
+    Each name is opened from the folder above it, and none followed when it is a link. A folder is opened as a
+    path alone where the system can (``O_PATH``, Linux): one that may only be crossed (mode ``--x``) then serves,
+    as it serves ``open``.
+    """
+    folder = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.open(root, folder)
+    for index, name in enumerate(names, start=1):
+        # O_NONBLOCK: a pipe put in the file's place does not hold the reading
+        flags = folder if index < len(names) else os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        try:
+            below = os.open(name, flags, dir_fd=descriptor)
+        finally:
+            os.close(descriptor)
+        descriptor = below
+    return descriptor
+
+
+def _open_then_compare(resolved: Path) -> BinaryIO:
+    """Open ``resolved``, then refuse it unless the path still holds no link and names the file opened."""
+    file = resolved.open("rb")
+    is_same = os.path.samestat(os.fstat(file.fileno()), os.lstat(resolved))
+    if is_same and os.path.realpath(resolved) == str(resolved):
+        return file
+    file.close()
+    raise LinkOutsideRoot
 
 
 def folder_under_root(folder: str) -> Path | None:
@@ -207,8 +273,8 @@ def counted(number: int, word: str, plural: str | None = None) -> str:
     return f"{number} {plural}"
 
 
-PAGE_SHOWN = "page_shown"  # {"page", "title", "keys"}: the page drawn, the widgets state.keep_picks names
-GANTT_ORIGIN = "gantt_origin"  # {"page", "title", "picks"}: the page that opened the Gantt, set as it was; or None
+PAGE_SHOWN = "page_shown"  # {"page", "title"}: the page drawn
+GANTT_ORIGIN = "gantt_origin"  # {"page", "title"}: the page that opened the Gantt; or None
 TRACE_ASKED = "gantt_trace_asked"  # (Activity ID, number) of the latest request of a page to open Trace Logic
 SNAP_CHOICE = "snap_choice"  # the update picked on any page: every page's picker follows it
 
@@ -232,12 +298,8 @@ PREPARE_LABEL = "Prepare anonymized downloads"
 
 
 def set_page_shown(page: str, title: str) -> None:
-    """Record the page drawn in this run, before it is; its picks are named again by ``state.keep_picks``."""
-    st.session_state[PAGE_SHOWN] = {
-        "page": page or "overview",
-        "title": title,
-        "keys": (),
-    }  # the default page has no path
+    """Record the page drawn in this run, before it is."""
+    st.session_state[PAGE_SHOWN] = {"page": page or "overview", "title": title}  # the default page has no path
 
 
 def session_cache(slot: str, identity: tuple) -> dict:

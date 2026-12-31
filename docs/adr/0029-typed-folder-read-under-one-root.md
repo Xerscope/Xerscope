@@ -59,6 +59,16 @@ widget keys by a SHA-256 of that path (the path never appears in the page's CSS 
 `loading._chosen_items` reads nothing outside the root and keys the series' signature on the
 resolved path.
 
+**The files of the folder.** A file is opened only when the path it resolves to lies under the root
+(`session.open_in_root`, `is_outside_root`): a link to a file outside is listed as refused in the Files window,
+skipped with a message when it was ticked, and not offered as a baseline; the same for the `baselines`
+subfolder (CWE-59). The resolved path is opened one name at a time, following no link (`os.open` with
+`O_NOFOLLOW` and `dir_fd`), so that a link put there after the check is not followed (CWE-367). On Linux a folder
+is opened with `O_PATH`, which asks for search permission alone, as `open` does; where Python has no `O_PATH`
+(macOS), each folder from the root down to the file must also be readable. Windows takes no
+`dir_fd`: the file opened is compared with what the path then names. `XERSCOPE_BASELINE` is set by whoever runs
+the server and is not concerned; nor is the command line, which reads the paths it is given.
+
 ## Consequences
 
 Positive:
@@ -72,6 +82,8 @@ Negative:
 
 - A folder on another drive or outside the home directory needs `XERSCOPE_FOLDER_ROOT`; the
   refusal says so.
+- Exports linked into the folder from a tree outside the root are refused: the root is widened, or the files
+  are copied.
 - Uploads are not concerned: they are held in the session's memory and never written to disk.
 
 ## Verification
@@ -84,6 +96,8 @@ Negative:
 - `tests/test_folder_root.py::test_the_files_window_refuses_a_folder_outside_the_root`
   (`AppTest`: a demo folder outside the root typed in `files_folder` gives the "Folder outside"
   error and no file box).
+- `tests/test_folder_root.py`: a link outside is refused and said (updates, baselines, `baselines` folder);
+  a link put in place between the check and the opening is not followed.
 - CodeQL (`.github/workflows/codeql.yml`, `security-and-quality`) on every pull request and push
   to `main`.
 

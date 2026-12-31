@@ -10,8 +10,8 @@ import pandas as pd
 from ...xer import Snapshot
 from ..schedule.baseline import Baseline
 from ..schedule.populations import Funnel
-from ..schedule.task_filters import fold
 from .grammar import Atom
+from .text import is_same_word, parts_of, words_of
 
 
 @dataclass(frozen=True)
@@ -36,13 +36,21 @@ def mask(atom: Atom, rows: pd.DataFrame, context: Context) -> pd.Series:
     return ATOMS[atom.kind](rows, atom.value, context).fillna(False).astype(bool)
 
 
-def all_words(rows: pd.DataFrame, words: list[str]) -> pd.Series:
-    """Rows whose Activity ID or name holds every word, accents and case ignored, in any order."""
-    text = rows["task_code"].map(fold) + " " + rows["task_name"].map(fold)
-    kept = pd.Series(True, index=rows.index)
-    for word in words:
-        kept &= text.str.contains(fold(word), regex=False)
-    return kept
+def whole_words(rows: pd.DataFrame, phrase: str) -> pd.Series:
+    """Rows whose Activity ID or name writes ``phrase`` in whole words, in a row, each singular or plural
+    (``text.is_same_word``); a word alone may also be the part of one alphabet of a mixed one ("泵P101")."""
+    wanted = words_of(phrase)
+    held = [rows[column].map(lambda written: _is_written_in(written, wanted)) for column in ("task_code", "task_name")]
+    return held[0] | held[1]
+
+
+def _is_written_in(written: str, wanted: list[str]) -> bool:
+    """Return whether the text ``written`` holds the words ``wanted``."""
+    words = words_of(written)
+    if len(wanted) == 1:
+        words += [part for word in words for part in parts_of(word)]
+    starts = range(len(words) - len(wanted) + 1)
+    return any(all(map(is_same_word, wanted, words[start : start + len(wanted)])) for start in starts)
 
 
 def _wbs(rows: pd.DataFrame, value, context: Context) -> pd.Series:
@@ -144,7 +152,7 @@ ATOMS = {  # atom kind -> the rows it names
     "resource": _resource,
     "milestone": lambda rows, value, context: rows["is_milestone"],
     "loe": lambda rows, value, context: rows["is_loe"],
-    "word": lambda rows, value, context: all_words(rows, [value]),
+    "word": lambda rows, value, context: whole_words(rows, value),
     "late": _late,  # finish later than the baseline finish (P6-12); "negative float" is a tf comparison
     "id": lambda rows, value, context: rows["task_code"] == value,
     "cmp": _compare,

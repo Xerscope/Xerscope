@@ -17,7 +17,8 @@ Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map G
   Without the key the original cannot be found back. Hex digits can spell an original value
   ("XA69C305070C59" holds the Activity ID "C3050"): such a code is drawn again (HMAC of
   "<kind>:<original>:<n>"), so it then depends on the files read.
-- ``LABELS``: names rebuilt from the row's new code ("Activity XA1F09C3B2D471").
+- ``LABELS``: names rebuilt from the row's new code ("Activity XA1F09C3B2D471"); a unit of measure,
+  typed by the administrator, is numbered ("Unit 1"), and its own name is not looked for (``NOT_SEARCHED``).
 - Project ids: ``proj_id`` and every column naming a project by its id (``sum_base_proj_id``,
   ``orig_proj_id``, ``pred_proj_id``…, ``PROJECT_ID_COLUMN``) get a new 9-digit id drawn as the
   codes are (HMAC under the session key, drawn again when it equals an original id), in the XER
@@ -121,7 +122,7 @@ _KEEP_COLUMNS = {
         schedoptions_id use_total_float_multiple_longest_paths""",
     "CURRTYPE": """base_exch_rate curr_id curr_short_name curr_symbol curr_type decimal_digit_cnt decimal_symbol
         digit_group_symbol group_digit_cnt neg_curr_fmt_type pos_curr_fmt_type""",
-    "UMEASURE": "seq_num unit_abbrev unit_id unit_name",
+    "UMEASURE": "seq_num unit_id",
     "OBS": "obs_id parent_obs_id seq_num",
     # table_name is a P6 table name ("TASK"), the words block 09 of the diagnostic lists; the field's
     # name and label stay secrets
@@ -142,6 +143,9 @@ LABELS = {  # (table, column) -> (prefix, column holding the row's code)
     ("RSRC", "rsrc_name"): ("Resource", "rsrc_short_name"),
     ("ROLES", "role_name"): ("Role", "role_short_name"),
     ("CALENDAR", "clndr_name"): ("Calendar", "clndr_id"),
+    # units of measure are typed by the administrator: "Unit 1", numbered in the order of unit_id
+    ("UMEASURE", "unit_name"): ("Unit", "unit_id"),
+    ("UMEASURE", "unit_abbrev"): ("Unit", "unit_id"),
 }
 MONEY = {
     "PROJECT": {"def_cost_per_qty"},
@@ -179,7 +183,6 @@ TEXT_COLUMNS = {
     "SCHEDOPTIONS": {"LevelPriorityList"},
     "CURRTYPE": {"curr_short_name", "curr_symbol", "curr_type", "decimal_symbol", "digit_group_symbol",
                  "neg_curr_fmt_type", "pos_curr_fmt_type"},
-    "UMEASURE": {"unit_abbrev", "unit_name"},
     "UDFTYPE": {"table_name"},
 }  # fmt: skip
 # Columns holding a P6 project id (PROJECT.proj_id, sum_base_proj_id, orig_proj_id, source_proj_id,
@@ -207,6 +210,9 @@ GENERIC_HEADER = frozenset({"Project", "Project Management", "dbxDatabaseNoName"
 # Words the anonymiser writes itself (label prefixes, header): a file value equal to one (a financial
 # period template named "Calendar") is still refused whole, not searched inside "Calendar 638".
 OWN_WORDS = frozenset({prefix for prefix, _ in LABELS.values()} | {"Project", "ANON", "file"})
+# Columns written anew from a key (LABELS) and read by nothing else: their values are not looked for, since a
+# unit "day" or "count" is also a part of a column name P6 or xerscope writes.
+NOT_SEARCHED = frozenset({("UMEASURE", "unit_name"), ("UMEASURE", "unit_abbrev")})
 HIDDEN = "[hidden]"  # what replaces a value of the originals found inside a note
 
 
@@ -295,6 +301,7 @@ class Anonymizer:
     file_names: set[str] = field(default_factory=set)  # source file names and their stems, found anywhere in a field
     original_codes: set[str] = field(default_factory=set)  # values of the CODES columns, found anywhere in a field
     project_ids: dict[str, str] = field(default_factory=dict)  # original proj_id -> new
+    units: dict[str, str] = field(default_factory=dict)  # unit_id of a unit of measure -> the number of its label
     original_project_ids: set[str] = field(default_factory=set)  # never given as a new id
     kept: set[str] = field(default_factory=set)  # values of the kept columns: written as they are
     report: Report = field(default_factory=Report)
@@ -309,6 +316,7 @@ class Anonymizer:
         anonymizer = cls() if key is None else cls(key=key)
         found: dict[str, set[str]] = {kind: set() for kind in WIDTH}
         wbs_tables: list[pd.DataFrame] = []
+        raws = list(raws)
         for raw in raws:
             anonymizer._collect_secrets(raw)
             anonymizer.original_project_ids.update(_project_ids_in(raw))
@@ -318,7 +326,15 @@ class Anonymizer:
         anonymizer._draw_codes(found)
         for wbs in wbs_tables:
             anonymizer._map_wbs_paths(wbs)
+        anonymizer._number_units(raws)
         return anonymizer
+
+    def _number_units(self, raws: Iterable[RawXer]) -> None:
+        """Number the units of measure of the files, in the order of their keys."""
+        frames = [raw.table("UMEASURE") for raw in raws]
+        keys = {key for frame in frames if "unit_id" in frame.columns for key in frame["unit_id"] if key}
+        for key in sorted(keys, key=lambda key: (len(key), key)):
+            self.units[key] = str(len(self.units) + 1)
 
     def _draw_codes(self, found: dict[str, set[str]]) -> None:
         """A new code for every code read, then a new id for every project: in sorted order, so that
@@ -364,7 +380,7 @@ class Anonymizer:
                 texts = {value.strip() for value in frame[column] if _is_text(value.strip())}
                 if column in kept_columns:
                     kept_values |= texts
-                else:
+                elif (table, column) not in NOT_SEARCHED:
                     self._remember(texts, f"{table}.{column}")
         # a value also written in a kept column (an enumeration, a unit) is not a secret of the file
         self.kept |= kept_values
@@ -563,6 +579,8 @@ class Anonymizer:
         for column in frame.columns:  # the codes first: the labels below are built from them
             if (name, column) in CODES:
                 out[column] = new_codes[column] = self._code_column(name, column, frame)
+        if name == "UMEASURE" and "unit_id" in frame.columns:  # the key is kept, its label is numbered
+            new_codes["unit_id"] = [self.units.get(key, "") for key in frame["unit_id"]]
         for column in frame.columns:
             if (name, column) in CODES:
                 continue
@@ -660,9 +678,12 @@ class Anonymizer:
                 searched[column] = [label.removeprefix(f"{prefix} ") for label in out[column]]
         return searched
 
-    def xer_name(self, raw: RawXer, data_date: pd.Timestamp | None) -> str:
+    def xer_name(self, raw: RawXer, data_date: pd.Timestamp | None, project_code: str | None = None) -> str:
+        """Return "<new project code>_<date>.xer"; ``project_code``: the project read, else PROJECT's first."""
         project = raw.table("PROJECT")
-        code = self.code("P", project["proj_short_name"].iloc[0]) if "proj_short_name" in project.columns else "XP"
+        if project_code is None and "proj_short_name" in project.columns:
+            project_code = project["proj_short_name"].iloc[0]
+        code = self.code("P", project_code) if project_code else "XP"
         return f"{code}_{data_date:%Y-%m-%d}.xer" if data_date is not None else f"{code}.xer"
 
     # --- tables shown by the app ---------------------------------------------------------------
@@ -825,11 +846,12 @@ class Anonymizer:
     def csv(self, frame: pd.DataFrame) -> bytes:
         return csv_bytes(self.frame(frame))
 
-    def zip_xers(self, files: Iterable[tuple[RawXer, pd.Timestamp | None]]) -> bytes:
+    def zip_xers(self, files: Iterable[tuple]) -> bytes:
+        """The anonymised files, zipped; each of ``files`` is the arguments of ``xer_name``."""
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-            for raw, data_date in files:
-                archive.writestr(_free_name(self.xer_name(raw, data_date), archive), self.xer(raw))
+            for raw, *named in files:
+                archive.writestr(_free_name(self.xer_name(raw, *named), archive), self.xer(raw))
         return buffer.getvalue()
 
     # --- diagnostic tables (Debug page) -------------------------------------------------------

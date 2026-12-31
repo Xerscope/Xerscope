@@ -1865,15 +1865,18 @@ def _require_ended(raw: RawXer) -> None:
         raise XerError(f"{raw.source}: {INCOMPLETE}")
 
 
-def read_header(raw: RawXer) -> FileHeader:
-    """The default project and data date of a file, by the rules of build_snapshot, from
-    PROJECT and TASK alone (a RawXer parsed with ``keep=HEADER_TABLES`` is enough). A file cut short
-    (no %E end line) is refused, as build_snapshot refuses it."""
+def read_header(raw: RawXer, project_id: str | None = None) -> FileHeader:
+    """The project ``project_id`` of the file, else its default one, and its data date, by the rules of
+    build_snapshot, from PROJECT and TASK alone (a RawXer parsed with ``keep=HEADER_TABLES`` is enough). A file
+    cut short (no %E end line) is refused, as build_snapshot refuses it."""
     _require_ended(raw)
     warnings: list[LoadWarning] = []
     projects = _project_table(raw, warnings)
     all_tasks = _task_table(raw, projects, warnings)
-    project_row, task_counts, codes, selected_by = _select_project(raw.source, projects, all_tasks, None, warnings)
+    project_id = project_id if project_id in set(projects["proj_id"]) else None
+    project_row, task_counts, codes, selected_by = _select_project(
+        raw.source, projects, all_tasks, None, warnings, project_id
+    )
     data_date, data_date_source = _data_date(project_row)
     return FileHeader(
         raw.source, project_row["proj_short_name"], selected_by, task_counts, data_date, data_date_source, codes

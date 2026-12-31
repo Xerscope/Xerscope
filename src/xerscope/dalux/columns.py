@@ -16,9 +16,12 @@ from importlib import resources
 from pathlib import Path
 
 REQUIRED = ("room", "subject", "status")
-OPTIONAL = ("lot", "description", "number", "created")
+OPTIONAL = ("lot", "number", "created")
+# The description of an item is not read: nothing uses it and it can name people. Its key is accepted,
+# column files made from an earlier built-in one hold it.
+NOT_READ = "description"
 TABLES = {
-    "columns": {*REQUIRED, *OPTIONAL},
+    "columns": {*REQUIRED, *OPTIONAL, NOT_READ},
     "status": {"open", "closed"},
     "dates": {"formats"},
     "p6": {"room_code", "lot_code"},
@@ -154,7 +157,9 @@ def _titles(columns: dict, name: str) -> dict[str, str]:
         other = fields_by_title.setdefault(matching_text(title), field)
         if other != field:
             raise DaluxError(f"{name}: [columns] {other} and {field} both name the column {title!r}")
-    return dict(columns)
+    titles = dict(columns)
+    titles.pop(NOT_READ, None)
+    return titles
 
 
 def _p6_names(data: dict, name: str) -> P6Names:

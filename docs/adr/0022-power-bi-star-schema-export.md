@@ -43,8 +43,10 @@ dim_snapshot (snapshot_idx)  1─*  fact_activity     (snapshot_idx, task_code)
 | `fact_assignment` | `SnapshotStore.assignment_history` | (update, resource assignment): `taskrsrc_id`, `task_code`, resource, budgeted, actual and remaining units, dates (the internal `task_id` and `role_id` left out) |
 
 Every fact table carries `snapshot_idx` and `data_date` (`SnapshotStore._stack`). A BI model
-relates `dim_snapshot` to each fact table on `snapshot_idx`, and uses `task_code` to follow one
-activity across weeks and to join assignments to their activity. `fact_activity` carries
+relates `dim_snapshot` to each fact table on `snapshot_idx`, joins assignments to their activity on
+`activity_key` (`<snapshot_idx>|<task_code>`, the last column of both tables, made after anonymisation) and uses
+`task_code` to follow one activity across weeks. A Power BI relationship takes one column (Microsoft Learn,
+"Understand star schema", surrogate keys), and `task_code` repeats in each update. `fact_activity` carries
 `hours_per_day`, so days × `hours_per_day` gives back P6's hours.
 
 **Formats** (`Fmt = Literal["parquet", "csv"]`): Parquet through pandas' engine, `pyarrow`

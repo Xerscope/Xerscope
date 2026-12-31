@@ -9,7 +9,7 @@ What became of each proposal, checked against the current tree (the packages are
 |---|---|---|---|
 | A1.1 duplicate findings DF-01 to DF-13, DP-01, DP-04, DP-07, DP-09, DP-13, DP-14, VB-11 | P1, P2, P3, P4a, P5, P8, P9a, P15 | Done | `ui.fmt_number` / `ui.MISSING` everywhere, `app/explanation_panel.py`, `session.counted`, `viz/charts.DAY`, `diagnostic._differences_wide`, `downloads.built_download`, `ui.COLUMNS` with a help field, `ui.code_label` in the Gantt task picker |
 | A1.1 DF-14, DP-08 | backlog, P7b | Open | `drop_duplicates(…).set_index("task_code")` in `ui.latest_names`; `session._parse` still cleared past 64 entries |
-| A1.1 AR-04, AR-08 | P11b, P11a | Open | `views/export._data_date` reads `last_recalc_date` only; PPC help texts still in `views/ppc.py` |
+| A1.1 AR-04, AR-08 | P11b, P11a | Partial | AR-04 done (`views/export._named_baseline`, `read_header`); PPC help texts still in `views/ppc.py` |
 | A1.1 AR-10 | P4b | Done | `rowPx` / `chromePx` sent in `gantt_data`; `gantt.js` writes `--row` (option 2 of the plan, not the template of this note) |
 | R1 Panel | P2, P15 | Done | `explanation_panel.metric_panel(result, explanation, reading=None, detailed=False)` |
 | R2 Download | P8, P15 | Done | `downloads.built_download`, `downloads.download_text`, `help_text` on `show_download` |

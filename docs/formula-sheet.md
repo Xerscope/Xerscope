@@ -2344,7 +2344,8 @@ The following numbers are shown by the app and have their formula elsewhere.
   of an activity".
 - **Export for Power BI** page: the table `dim_snapshot` holds the counts of each update, and the
   tables `fact_activity`, `fact_relationship` and `fact_assignment` hold the columns of the
-  activities, relationships and assignments as the model reads them, without any other calculation
+  activities, relationships and assignments as the model reads them, without any other calculation,
+  then `activity_key` (`snapshot_idx` and `task_code`) on activities and assignments
   (`export.export_tables`).
 - **Debug** page: the scheduling options, the costs in the file, the earned value settings of the
   WBS, the planned value labour units by assignment (`evm.pv_labor_check`) and the comparison with

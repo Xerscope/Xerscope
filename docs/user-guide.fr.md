@@ -945,7 +945,11 @@ même champ :
    appuyez sur `Enter` (touche Entrée). Chaque mot ouvre une liste des filtres qu'il peut désigner dans ce
    planning, chacun avec le nombre de tâches qu'il donne. Sur la dernière mise à jour de la démonstration,
    `civil works` propose d'abord la branche WBS **Civil works**, puis les tâches et les branches dont le nom
-   contient ces mots.
+   contient ces mots. Un mot lu dans les noms de tâche garde les tâches dont l'identifiant ou le nom le contient
+   en mot entier, au singulier ou au pluriel : `test` garde « Leak tests », pas « Latest review ». Les pluriels lus
+   sont les réguliers des mots de trois lettres ou plus (box/boxes, facility/facilities, bureau/bureaux,
+   local/locaux, travail/travaux) ; un autre pluriel irrégulier ne l'est pas. **Search**, dans
+   **Filters**, garde toute partie d'un mot.
 2. Choisissez une autre lecture si la première n'est pas la bonne, ou **(left out)** (Ignoré) pour ignorer le
    mot. Tapez dans une liste pour y chercher. La ligne sous les listes suit vos choix : « 29 → Critical 17 → Not
    started 14 → WBS: Civil works 2 » (30 et 18 sur la page **Tasks**, ou avec **Hide LOE** désactivé).
@@ -1025,6 +1029,9 @@ télécharger les tables Power BI depuis l'application, procédez comme suit :
    téléchargements anonymisés). Les fichiers sont relus pour l'outil d'anonymisation.
 4. Cliquez sur le bouton de téléchargement. Le zip contient quatre tables : `dim_snapshot`,
    `fact_activity`, `fact_relationship` et `fact_assignment`.
+5. Dans Power BI, reliez `dim_snapshot` à chaque table de faits par `snapshot_idx`, et `fact_activity` à
+   `fact_assignment` par `activity_key`, une valeur par tâche et par mise à jour. Une relation sur `task_code`
+   additionne les affectations de toutes les mises à jour.
 
 Le même bouton bascule et les deux mêmes étapes s'appliquent aux téléchargements des autres pages.
 Pour télécharger une copie anonymisée des fichiers XER eux-mêmes, cliquez sur
@@ -1243,7 +1250,7 @@ ne prend pas de valeur.
 | `dalux` | `--template FILE` | Aucun | Écrit à ce chemin le fichier de colonnes à modifier. |
 | `dalux` | `--xer UPDATE` | Aucun | Compare les points à ce fichier XER, ou au dernier d'un dossier. |
 | `dalux` | `--max-open-days N` | `14` | Nombre de jours au-delà duquel un point ouvert sur le Longest Path est une alerte. |
-| `dalux` | `--out OUT` | Aucune | Avec `--xer`, écrit chaque point et chaque tâche dans ce CSV, sans objet ni description. |
+| `dalux` | `--out OUT` | Aucune | Avec `--xer`, écrit chaque point et chaque tâche dans ce CSV, sans objet. |
 | `sample` | `--out OUT` | `data/sample` | Dossier de destination, créé avec ses parents. |
 | `sample` | `--weeks WEEKS` | `8` | Nombre de fichiers hebdomadaires. Avec 0 ou moins, aucun fichier n'est écrit et le dossier est tout de même créé. |
 | `sample` | `--units UNITS` | `1` | Nombre d'unités de procédé du projet. Avec 120, plus de 3 000 activités. |
@@ -1358,6 +1365,13 @@ Le tableau suivant liste les pages dans l'ordre du menu. La colonne Mise à jour
 mise à jour lit une page. *Partagée* désigne la liste **Update**, dont le choix se reporte sur les
 autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 
+Les choix faits sur une page (mises à jour comparées, semaine, filtres, phrase d'**Ask the schedule**, options
+activées) sont gardés pendant que vous lisez les autres pages, jusqu'à ce que les fichiers lus changent : autre
+sélection de fichiers, ou fichier coché du dossier retiré ou remplacé ; un fichier ajouté au dossier ne change rien
+tant qu'il n'est pas coché. Chaque page repart alors de ses valeurs de départ et de
+la dernière mise à jour. Les jalons suivis, les textes du rapport, ainsi que les fichiers et l'ancienneté de
+**Site items** sont gardés pour la session.
+
 | Menu | Page | Mise à jour | Contenu |
 |---|---|---|---|
 | Overview | **Overview** (page d'ouverture) | La dernière | Son titre dit quand le projet finit et les jours ouvrés perdus ou gagnés depuis la première mise à jour ; dessous, ceux de cette mise à jour. **Percent complete** (% d'avancement), **SPI (labor units)**, **Tasks complete**, **Critical tasks** ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **To look at** (À regarder), une fin qui recule dans cette mise à jour, le PPC et le SPI sous leur seuil et les critères P6 en échec, une fois calculés, chacun avec la page qui l'explique ; repliés : **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan, et **Updates loaded** (Mises à jour chargées). |
@@ -1368,7 +1382,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
-| Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. La colonne **Link** dit quand une tâche a été trouvée par le seul local, et un avertissement quand le fichier de colonnes ne nomme aucun code d'activité pour les lots. |
+| Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. La description d'un point n'est pas lue ; une ligne `description` de votre fichier de colonnes est ignorée. La colonne **Link** dit quand une tâche a été trouvée par le seul local. Quand deux locaux portent le même nom ou la même description et qu'un seul a une tâche, le point est à confirmer (*to confirm*) et ne lève aucune alerte : une ligne `[rooms]` qui nomme les valeurs tranche. Un avertissement quand le fichier de colonnes ne nomme aucun code d'activité pour les lots. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
 | Quality | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
@@ -1467,7 +1481,8 @@ elle aussi un code (`XV…`), le même dans les fichiers CSV et dans le rapport 
 du fichier est vidé. Dans le fichier du journal des modifications, une ligne qui compare des noms indique
 le type de modification et laisse `before` et `after` vides ; `field` ne nomme ni la ressource d'une
 affectation, ni les deux tâches d'une relation. Les dates, les durées, les unités et la logique sont
-conservées. Les coûts sont écrits à 0. Les nouveaux codes sont les mêmes dans tous les téléchargements
+conservées. Les unités de mesure des ressources matérielles deviennent `Unit 1`, `Unit 2` : leurs noms sont saisis
+dans P6, une quantité perd donc son « m3 » ou son « t ». Les coûts sont écrits à 0. Les nouveaux codes sont les mêmes dans tous les téléchargements
 d'une session et changent avec la session.
 
 #### Barre latérale
@@ -1562,7 +1577,7 @@ désactivée pour toute autre valeur.
 | `XERSCOPE_DATA` | Non définie | Dossier des fichiers `.xer` hebdomadaires sur lequel s'ouvre la fenêtre **Files**. Définie par `app --data`. |
 | `XERSCOPE_BASELINE` | Non définie | `.xer` de Baseline, ou export P6 XML contenant les Baselines. Définie par `app --baseline`. |
 | `XERSCOPE_STANDARDS` | Non définie | Dossier de fichiers `.toml` de standards, relu à chaque exécution d'une page. Un fichier qui réutilise l'identifiant d'un standard intégré le remplace. Un dossier qui n'existe pas est ignoré sans message. Définie par `app --standards`. |
-| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files**. La valeur `/` n'accepte aucun dossier autre que `/`. |
+| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files**, ainsi que chaque fichier lu dans ce dossier : un lien vers un fichier extérieur est refusé, avec la raison. La valeur `/` n'accepte aucun dossier autre que `/`. |
 | `XERSCOPE_DATA_LOCKED` | Désactivée | Oui ou non. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
 | `XERSCOPE_SIGN_IN` | Non définie | `required` sur un serveur derrière le proxy de connexion : aucune page sans lecteur connecté. Toute autre valeur n'affiche aucune page. |
 | `XERSCOPE_DEBUG_PAGE` | Désactivée | Oui ou non. Activée : la page **Debug** est affichée même quand les données sont verrouillées. La page décrit la lecture de chaque fichier à quiconque peut ouvrir l'application. |

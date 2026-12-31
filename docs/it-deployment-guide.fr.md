@@ -131,7 +131,8 @@ HMAC-SHA256 avec une clé tirée pour la session. Les noms sont reconstruits à 
 codes, les coûts sont mis à 0, les textes autres que les mots de xerscope et de P6
 sont vidés et les champs utilisateur de l'en-tête
 deviennent `ANON`. Un fichier qui contient encore une valeur d'origine est refusé au lieu d'être
-remis. Les dates, les durées, les unités et la logique restent inchangées.
+remis. Les dates, les durées, les unités et la logique restent inchangées ; les noms des unités de mesure deviennent
+`Unit 1`, `Unit 2`.
 
 N'importe quel visiteur peut désactiver le bouton bascule pour une session, et aucun réglage ne
 l'impose. Lorsqu'il est désactivé, l'export des tables se nomme
@@ -317,7 +318,8 @@ de la machine. La requête ne transporte aucune donnée de planning, et la négo
 Rien ne sépare l'application des autres processus du poste de travail. Le champ de dossier de la
 fenêtre **Files** (Fichiers) lit n'importe quel dossier situé sous une
 racine : `XERSCOPE_FOLDER_ROOT`, sinon le dossier que désigne `XERSCOPE_DATA`, sinon le
-répertoire personnel. Cette option convient à un planificateur sur une machine et ne vous donne
+répertoire personnel. Un fichier de ce dossier qui est un lien vers un fichier hors de cette racine est refusé.
+Cette option convient à un planificateur sur une machine et ne vous donne
 aucune maîtrise centralisée.
 
 ### Option B : l'image locale sur l'interface de bouclage de l'hôte

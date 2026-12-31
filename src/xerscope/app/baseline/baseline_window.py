@@ -32,6 +32,7 @@ from xerscope.app.base.session import (
     DRAFT_KEY,
     EV_BASIS_LABEL,
     NBSP,
+    REFUSED_LINK,
     UPLOAD_TYPES,
     WINDOW_FILES,
     baseline_choice_key,
@@ -62,6 +63,7 @@ from xerscope.app.baseline.baseline_file import (
     is_server_file,
     is_xml_name,
     picked_folder_baseline,
+    refused_baseline_links,
     separate_baseline_file,
     separate_file_tag,
 )
@@ -195,12 +197,20 @@ def _baseline_file_fields(draft: WindowDraft, store: SnapshotStore, folder_files
             f"'{BL_EACH}', each update is looked for in a P6 XML one: the baseline its file names, else a copy of "
             "it (Debug, block 5). With another choice, the updates before the latest are.",
         )
+    _say_refused_links()
     if wants_file and not data_locked():
         _baseline_upload(draft)
     draft.baseline_error = ""
     if wants_file:
         _baseline_file_project(draft, store, folder_files)
         _refuse_two_baseline_files(draft, choice)
+
+
+def _say_refused_links() -> None:
+    """Name the files of the folder not offered as a baseline because they link outside it."""
+    refused = refused_baseline_links()
+    if refused:
+        st.caption(f"Not offered, {REFUSED_LINK}: {', '.join(map(ui.md_text, refused))}.")
 
 
 def _refuse_two_baseline_files(draft: WindowDraft, choice: str) -> None:

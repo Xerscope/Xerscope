@@ -222,7 +222,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "constraint2": ("Secondary constraint", "text", HELP_CONSTRAINT),
     "reason": ("Reason", "wide", "Why the check lists this row, as the rule writes it."),
     "alert": ("Alert", "text", "DX-01: open item, finished task. DX-02: old open item on the longest path."),
-    "link": ("Link", "text", "Tasks with the item's room and lot: one (linked), several (to confirm) or none."),
+    "link": ("Link", "text", "One task of the room and lot (linked); several, or a shared room name (to confirm)."),
     "row": ("Row", "int", "The row of the item in the Excel file."),
     "number": ("Item", "text", "The item's number in Dalux."),
     "subject": ("Subject", "wide", "The item's subject, as the export writes it. Not in the CSV."),
@@ -627,22 +627,6 @@ def fmt_number(value, template: str = "{:.1f}", missing: str = MISSING) -> str:
     return missing if value is None or pd.isna(value) else template.format(value)
 
 
-def numbers_as_text(frame: pd.DataFrame, columns: Iterable[str], missing: str = MISSING) -> tuple[pd.DataFrame, dict]:
-    """``columns`` written as text in their usual format, ``missing`` for NaN: st.dataframe writes
-    "None" for a missing number. Returns the frame and the column_config overrides for ``table``
-    (right-aligned text under the usual label)."""
-    frame = frame.copy()
-    overrides = {}
-    for column in columns:
-        if column not in frame.columns:
-            continue
-        label, kind, _ = COLUMNS.get(column, (str(column).replace("_", " ").capitalize(), "", ""))
-        template = PY_FORMATS.get(kind or _infer_kind(frame[column]), "{:.1f}")
-        frame[column] = [fmt_number(value, template, missing) for value in frame[column]]
-        overrides[column] = st.column_config.TextColumn(label, alignment="right", help=column_help(column, label))
-    return frame, overrides
-
-
 def blank_missing(frame: pd.DataFrame, missing: str = MISSING) -> pd.DataFrame:
     """None / NaN in the text columns written as ``missing``: st.dataframe would write "None"."""
     out = None
@@ -712,6 +696,22 @@ _LINKED_BY_ITSELF = re.compile(r"https?(?=://)|www(?=\.)|(?<=[\w.+-])@(?=[\w-])"
 
 
 GENERATIONS = "widget_generations"  # scope -> how many times its widgets started afresh
+
+
+KEPT_CHOICES = "kept_choices"  # the session keys ``forget_choices`` drops
+
+
+def kept(key: str) -> dict:
+    """Return the ``key`` and ``persist_state`` of a widget of a page: its value is kept while other pages are
+    read (Streamlit, Widget behavior), until ``forget_choices``."""
+    st.session_state.setdefault(KEPT_CHOICES, set()).add(key)
+    return {"key": key, "persist_state": "session"}
+
+
+def forget_choices() -> None:
+    """Drop every choice ``kept`` named: they were made on the files read before."""
+    for key in st.session_state.pop(KEPT_CHOICES, ()):
+        st.session_state.pop(key, None)
 
 
 def fresh_key(scope: str, name: str) -> str:
@@ -987,17 +987,6 @@ NUMBER_FORMATS = {
     "signed": "%+.1f",
     "int": "%d",
 }
-# The same formats for Python (numbers_as_text writes a column as text).
-PY_FORMATS = {
-    "d0": "{:.0f}",
-    "d1": "{:.1f}",
-    "d2": "{:.2f}",
-    "d3": "{:.3f}",
-    "h0": "{:,.0f}",
-    "pct": "{:.1f} %",
-    "signed": "{:+.1f}",
-    "int": "{:.0f}",
-}
 
 
 def column_help(column: str, label: str) -> str | None:
@@ -1124,12 +1113,12 @@ def _filter_inputs(
         if column == status:
             options = sorted({status_label(value) for value in frame[column].dropna()})
             help_text = _filter_help(label, FILTER_RULE)
-            statuses_picked = st.multiselect(label, options, key=widget_key, placeholder="any", help=help_text)
+            statuses_picked = st.multiselect(label, options, **kept(widget_key), placeholder="any", help=help_text)
         else:
             hint = FILTER_HINT[filter_kind(column, frame[column])]
             help_text = _filter_help(label, f"Operators: {hint}", FILTER_RULE)
             filters[column] = st.text_input(
-                label, key=widget_key, placeholder=hint, help=help_text, max_chars=FILTER_CHARS
+                label, **kept(widget_key), placeholder=hint, help=help_text, max_chars=FILTER_CHARS
             )
     return filters, statuses_picked
 

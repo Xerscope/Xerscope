@@ -121,7 +121,7 @@ become `X<kind><hex>` codes derived with HMAC-SHA256 under a key drawn for the s
 rebuilt from the new codes, costs are set to 0, any text but the words of xerscope and P6 is
 emptied, and the header's user fields
 become `ANON`. A file that still holds an original value is refused instead of being handed out.
-Dates, durations, units and logic are unchanged.
+Dates, durations, units and logic are unchanged; the names of the units of measure become `Unit 1`, `Unit 2`.
 
 Any reader can turn the switch off for a session, and no setting forces it. With the switch off,
 the tables export is named `<project code>_xerscope_<format>.zip`. In option C several places keep traces of
@@ -298,7 +298,8 @@ the request's host nor localhost makes Streamlit 1.67.0 request `checkip.amazona
 then 443) to compare the origin with the machine's addresses. The request carries no schedule data,
 and the handshake is refused. Nothing separates the app from the other processes of the workstation.
 The folder field of the **Files** window reads any folder under one root:
-`XERSCOPE_FOLDER_ROOT`, else the folder `XERSCOPE_DATA` names, else the home directory. This option
+`XERSCOPE_FOLDER_ROOT`, else the folder `XERSCOPE_DATA` names, else the home directory. A file there that is a
+link to a file outside that root is refused. This option
 suits one planner on one machine and gives you no central control.
 
 ### Option B: the local image on the host's loopback

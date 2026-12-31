@@ -5,9 +5,11 @@ without a browser. It checks that pages run; test_app_parity.py checks that they
 """
 
 import hashlib
+import io
 import json
 import platform
 import re
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -49,6 +51,7 @@ from xerscope.app.base.theme import font_fallback_css
 from xerscope.app.baseline.baseline_file import picked_folder_baseline
 from xerscope.app.baseline.xml_baselines import with_names
 from xerscope.app.debug.diagnostic import baseline_pointers
+from xerscope.app.files import loading
 from xerscope.app.page.downloads import anonymizers_built
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
@@ -877,6 +880,53 @@ def test_changelog_and_ppc_pick_weeks(app, store):
     assert shown["Finishes kept"] == f"{picked_week['finishes_kept']} / {picked_week['finishes_committed']}"
 
 
+def _anonymised_extract(at):
+    """Build the anonymised extract on the Export page; return its file names and the new project codes."""
+    at.switch_page("views/export.py").run()
+    at.button(key="anon_build").click().run()
+    _ok(at)
+    archive = zipfile.ZipFile(io.BytesIO(at.session_state["anon_extract"][2].data))
+    codes = next(iter(at.session_state["_anonymizers"][1].values())).codes["P"]
+    return archive.namelist(), codes
+
+
+@pytest.mark.oracle("property")
+def test_the_anonymised_baseline_is_named_after_the_project_picked_in_the_file(tmp_path, monkeypatch):
+    """Of a file of two projects, the one picked in the window is read, not the one with more tasks."""
+    data, other = tmp_path / "data", tmp_path / "baseline"
+    data.mkdir()
+    other.mkdir()
+    (data / "w1.xer").write_text(xer_text([todo("A")]), encoding="utf-8")
+    small = xer_text([todo("Z")], data_date="2026-01-05 08:00", project={"proj_short_name": "SMALL"})
+    (other / "bl.xer").write_text(
+        with_second_project(small, "BIG", ["A", "B"], data_date="2026-02-02 08:00"), encoding="utf-8"
+    )
+    at = _run(data, monkeypatch, baseline=other / "bl.xer")
+    at.session_state["bl_file_project"] = "1"
+    at.run()
+    names, codes = _anonymised_extract(at)
+    assert f"{codes['SMALL']}_2026-01-05.xer" in names
+
+
+@pytest.mark.oracle("property")
+def test_a_baseline_without_tasks_in_an_export_leaves_the_extract_built(tmp_path, monkeypatch):
+    """A P6 XML export holds every baseline ticked at the export; one with no activity has no header to read,
+    and is written without a date in its name."""
+    from file_projects import two_projects
+    from pmxmlkit import activity, baseline, pmxml_bytes
+
+    task = activity("A", "11", "2026-03-02T08:00:00", "2026-03-06T17:00:00", 40)
+    baselines = [baseline("370", "BL-1", [task]), baseline("380", "BL-2", [])]
+    data = tmp_path / "data"
+    data.mkdir()
+    update = two_projects(pointer="370", with_baseline=False, data_date="2026-03-02 08:00")
+    (data / "w1.xer").write_text(update, encoding="utf-8")
+    (tmp_path / "export.xml").write_bytes(pmxml_bytes(baselines, current_baseline="370"))
+    at = _run(data, monkeypatch, baseline=tmp_path / "export.xml")
+    names, _codes = _anonymised_extract(at)
+    assert len(names) == 3
+
+
 def test_the_app_skips_a_file_without_a_status_date(tmp_path, monkeypatch):
     """The app's boundary: such a file never reaches the weekly pages (ppc_series copes with it
     for a SnapshotStore built in code)."""
@@ -1337,6 +1387,7 @@ def test_downloads_read_the_folder_baseline_file_by_a_name_of_the_folder_only(tm
 
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", str(tmp_path))  # a file outside the root is not read
     _updates_and_a_p6_xml_export(tmp_path)
     outside = tmp_path.parent / "outside.xml"
     outside.write_bytes(b"<APIBusinessObjects/>")
@@ -1488,10 +1539,15 @@ def test_a_p6_xml_baseline_file_of_the_folder_is_never_read_whole_and_a_rerun_re
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
     whole, digests, pieces = [], [], []
     read_bytes, file_digest, read_piece = Path.read_bytes, hashlib.file_digest, DiskFile.__getitem__
+    read_in_folder = loading._read_bytes  # how a file of a folder is read whole
 
     def counted_read_bytes(path):
         whole.extend([path.name] if path.name == "export.xml" else [])
         return read_bytes(path)
+
+    def counted_read_in_folder(path):
+        whole.extend([path.name] if path.name == "export.xml" else [])
+        return read_in_folder(path)
 
     def counted_file_digest(file, *arguments):
         digests.extend([Path(file.name).name] if Path(file.name).name == "export.xml" else [])
@@ -1502,6 +1558,7 @@ def test_a_p6_xml_baseline_file_of_the_folder_is_never_read_whole_and_a_rerun_re
         return read_piece(export, span)
 
     monkeypatch.setattr(Path, "read_bytes", counted_read_bytes)
+    monkeypatch.setattr(loading, "_read_bytes", counted_read_in_folder)
     monkeypatch.setattr(hashlib, "file_digest", counted_file_digest)
     monkeypatch.setattr(DiskFile, "__getitem__", counted_read_piece)
 
@@ -3533,22 +3590,6 @@ def test_audit_opens_on_the_p6_checks_as_health_does(app):
     assert app.selectbox(key="audit_check:P6").value is None
 
 
-@pytest.mark.oracle("characterization")
-def test_the_audit_pickers_are_kept_while_another_page_is_visited():
-    """Streamlit deletes the value of a widget whose page is left unless it has persist_state="session"
-    (Widget behavior); AppTest keeps the values, so the argument is what a test can pin."""
-    source = (Path(xerscope.__file__).parent / "app" / "views" / "audit.py").read_text(encoding="utf-8")
-    for picker in ('key="audit_std",', 'key=f"audit_check:{standard_id}",'):
-        assert re.search(re.escape(picker) + r'.*\n +persist_state="session",', source)
-
-
-@pytest.mark.oracle("characterization")
-def test_the_standard_of_schedule_health_is_kept_while_another_page_is_visited():
-    """As the pickers of Audit: without persist_state="session" Streamlit drops the choice once the page is left."""
-    source = (Path(xerscope.__file__).parent / "app" / "views" / "health.py").read_text(encoding="utf-8")
-    assert re.search(re.escape('key="health_std",') + r'.*\n +persist_state="session",', source)
-
-
 @pytest.mark.oracle("property")
 def test_schedule_health_opens_when_the_standard_kept_is_gone(app):
     """A kept value can name a standard no longer offered: a file taken out of the standards folder."""
@@ -3655,15 +3696,17 @@ def test_earned_value_vac_delta_starts_with_its_sign_and_indices_read_to_two_dec
     assert re.fullmatch(r"\d\.\d\d", metrics["SPI (labor units)"].value)
     assert metrics["SPI (labor units)"].delta == ""
     series = next(d.value for d in app.dataframe if {"data_date", "spi"} <= set(d.value.columns))
-    assert series["spi"].iloc[0] == "–" and re.fullmatch(r"\d\.\d\d", series["spi"].iloc[-1])
-    assert "None" not in series.astype(str).to_numpy()
+    assert pd.isna(series["spi"].iloc[0]) and series["spi"].dtype == float  # a number, so it sorts as one
+    drawn = next(d.proto for d in app.dataframe if {"data_date", "spi"} <= set(d.value.columns))
+    assert drawn.placeholder == "–" and json.loads(drawn.columns)["spi"]["type_config"]["format"] == "%.2f"
 
 
 def test_gantt_table_view_writes_a_dash_for_a_missing_float_and_shrinks_to_its_rows(app):
     app.switch_page("views/gantt.py").run()
     _ok(app)
-    table = next(d.value for d in app.dataframe if "total_float_d" in d.value.columns)
-    assert "–" in set(table["total_float_d"]) and "None" not in table.astype(str).to_numpy()
+    drawn = next(d for d in app.dataframe if "total_float_d" in d.value.columns)
+    missing = drawn.value["total_float_d"]  # numbers, so that the column filters and sorts as numbers
+    assert missing.dtype == float and missing.isna().any() and drawn.proto.placeholder == "–"
     data = _gantt_data(app)
     opened = [r for r in data["rows"] if r["parent"] is None or r["parent"] in data["open"]]
     assert len(opened) < 20 and data["height"] < 680  # a short tree takes less than the cap
@@ -4105,3 +4148,25 @@ def test_schedule_health_leads_to_trace_logic_when_a_date_absorbs_part_of_the_cr
     at.session_state["gantt_task"] = "B"  # another task picked in the Gantt: nothing is asked for it
     at.run()
     assert _logic_graph(at)["request"] == ""
+
+
+@pytest.mark.oracle("property")
+def test_the_anonymised_baseline_is_named_by_the_date_and_project_the_model_reads(tmp_path, monkeypatch):
+    """A baseline with no last_recalc_date is dated by its plan start (formula sheet, data date); of a file of
+    two projects, the name holds the date and the code of the one with more tasks, the one read."""
+    data, other = tmp_path / "data", tmp_path / "baseline"
+    data.mkdir()
+    other.mkdir()
+    (data / "w1.xer").write_text(xer_text([todo("A")]), encoding="utf-8")
+    small = xer_text([todo("Z")], data_date="", project={"proj_short_name": "SMALL", "plan_start_date": "2026-01-05"})
+    bl = with_second_project(small, "BIG", ["A", "B"], data_date="")
+    bl = bl.replace("BIG\t\t\t", "BIG\t\t2026-02-02\t")  # no last_recalc_date, a plan start
+    (other / "bl.xer").write_text(bl, encoding="utf-8")
+    at = _run(data, monkeypatch, baseline=other / "bl.xer")
+    at.switch_page("views/export.py").run()
+    at.button(key="anon_build").click().run()
+    _ok(at)
+    archive = zipfile.ZipFile(io.BytesIO(at.session_state["anon_extract"][2].data))
+    big = at.session_state["_anonymizers"][1]
+    codes = next(iter(big.values())).codes["P"]
+    assert f"{codes['BIG']}_2026-02-02.xer" in archive.namelist()

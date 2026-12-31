@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO
 
 from .model import (
     HEADER_TABLES,
@@ -12,7 +14,7 @@ from .model import (
     read_header,
 )
 from .parser import RawXer, XerError, parse_bytes, parse_text, read_xer
-from .pmxml import DiskFile, PmxmlIndex, is_pmxml, read_pmxml_baseline
+from .pmxml import DiskFile, PmxmlIndex, is_pmxml, open_read_only, read_pmxml_baseline
 
 XER_SUFFIXES = (".xer",)  # compared case-insensitively: P6 writes .XER on some setups
 
@@ -47,10 +49,12 @@ def load_snapshot(
     return build_snapshot(raw, project_code=project_code, project_id=project_id)
 
 
-def load_header(path: str | Path) -> FileHeader:
+def load_header(path: str | Path, opener: Callable[[Path], BinaryIO] = open_read_only) -> FileHeader:
     """Default project and data date of an XER file, without building the snapshot: only the
-    PROJECT rows and the TASK identity columns are kept while reading."""
-    return read_header(read_xer(path, keep=HEADER_TABLES))
+    PROJECT rows and the TASK identity columns are kept while reading. ``opener`` opens the file."""
+    with opener(Path(path)) as file:
+        data = file.read()
+    return read_header(parse_bytes(data, source=Path(path).name, keep=HEADER_TABLES))
 
 
 def xer_files(folder: str | Path) -> list[Path]:

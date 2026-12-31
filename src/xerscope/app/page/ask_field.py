@@ -34,7 +34,7 @@ def ask_sentence(column, page: str) -> str:
     return column.text_input(
         "Ask the schedule",
         placeholder='"commissioning in May", "critical not started in civil works", "jalons en retard"…',
-        key=_field_key(page),
+        **ui.kept(_field_key(page)),
         icon=":material/search:",
         max_chars=query.MAX_CHARS,
         help='A sentence in English or French ("commissioning in May", "jalons en retard"). Each word '
@@ -92,7 +92,7 @@ def _field_key(page: str) -> str:
 
 def _held(page: str, sentence: str, snapshot: Snapshot) -> dict:
     """Return the reader's picks for this sentence on this update; another one starts afresh."""
-    key = f"{page}_ask_held"
+    key = ui.kept(f"{page}_ask_held")["key"]  # the picks of the lists, forgotten with the sentence
     about = (sentence, snapshot.source)
     if st.session_state.get(key, {}).get("about") != about:
         st.session_state[key] = {"about": about, "picks": None, "applied": False}
@@ -147,7 +147,7 @@ def _show_slot(
     column.selectbox(
         f"Not found: “{word}”. Did you mean" if slot.is_guess else word,
         options,
-        key=key,
+        **ui.kept(key),
         format_func=lambda label: (
             f"{label} · {counts[None]:,}"
             if label == LEFT_OUT

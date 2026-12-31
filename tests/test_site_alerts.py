@@ -91,6 +91,14 @@ def test_the_alert_of_an_open_item(room, created, expected):
     assert judged(room, created) == expected
 
 
+@pytest.mark.parametrize(("task", "created"), [(done("A1"), "2026-02-10"), (todo("A1", **ON_PATH), OLD)])
+def test_a_room_name_two_rooms_share_raises_no_alert(task, created):
+    """Rooms 104 of two buildings, a task in one only: the item may be about the other (ADR-0036)."""
+    codes = [("A1", "Room", "BldgA/104"), ("M1", "Room", "BldgB/104")]
+    snapshot = snap([task, todo("M1", task_type="TT_FinMile")], codes=codes, data_date=DATA_DATE)
+    assert judged("104", created, snapshot=snapshot) == ("", "several rooms have this name: confirm the room")
+
+
 @pytest.mark.parametrize(
     "created, limit, alert",
     [

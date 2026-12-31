@@ -139,7 +139,7 @@ def show_start() -> None:
             "Layout",
             options=list(names),
             format_func=names.__getitem__,
-            key=f"report_builtin_{period()}",
+            **ui.kept(f"report_builtin_{period()}"),
             help="Picks which sections the report starts with. The complete one holds everything; Management is "
             "short; Delay follows what moved the finish.",
         )
@@ -205,7 +205,7 @@ def show_code_type(opening: Snapshot) -> str | None:
         code_types,
         index=None,
         placeholder="Pick a task code",
-        key="report_code_type",
+        **ui.kept("report_code_type"),
         help="Picks the task code that says who carries each task, such as a discipline or a contractor. It fills "
         "the section Slip by task code.",
     )
@@ -231,7 +231,7 @@ def changes_shown(count: int) -> range:
     picked = st.selectbox(
         f"Changes shown, of {count}",
         list(pages),
-        key=head_key("changes_page"),
+        **ui.kept(head_key("changes_page")),
         help="Picks which changes are listed below. The reasons already typed are kept.",
     )
     return range(pages[picked], min(pages[picked] + CHANGES_SHOWN, count))
@@ -437,7 +437,7 @@ def pick_month(store: SnapshotStore) -> Span | None:
         "Month",
         list(spans)[::-1],
         format_func=lambda name: f"{spans[name].month:%B %Y}",
-        key="report_month",
+        **ui.kept("report_month"),
         help="Picks the month. It runs from the last update before the month to its last one, read week by week. A "
         "status date on the 1st closes the month before.",
     )

@@ -6,14 +6,17 @@ import os
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO
 
 import pandas as pd
 import streamlit as st
 
 from xerscope.app.base import ui
+from xerscope.app.base.session import REFUSED_LINK, is_outside_root, open_in_root
 from xerscope.xer import FileHeader, XerError, load_header
 from xerscope.xer.model import HEADER_TABLES, INCOMPLETE, read_header
 from xerscope.xer.parser import parse_bytes
+from xerscope.xer.pmxml import open_read_only
 
 HEADERS_KEPT = 4096  # per session, about 1.5 kB each: 78 years of weekly exports
 DOUBLE_OF = "same date as "  # the reason of a file that shares its status date with an earlier one
@@ -40,11 +43,13 @@ def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | s
 
 def header_of(path: Path) -> FileHeader | str:
     """Return the header (PROJECT and TASK only) of a file of the folder, or why it cannot be read."""
+    if is_outside_root(path):  # before the cache: a link may have moved without the size or the time
+        return REFUSED_LINK
     try:
         stat = path.stat()
     except OSError:  # removed since the folder was listed
         return "no longer in the folder"
-    return _cached_header((str(path), stat.st_size, stat.st_mtime_ns), lambda: load_header(path))
+    return _cached_header((str(path), stat.st_size, stat.st_mtime_ns), lambda: load_header(path, open_in_root))
 
 
 def upload_header(name: str, digest: str, data: bytes) -> FileHeader | str:
@@ -70,6 +75,8 @@ def _date_groups(headers: list[FileHeader | str]) -> dict[pd.Timestamp, list[int
 
 def _unreadable(header: str) -> str:
     """Return the refusal of a file whose header could not be read: ``header`` says why."""
+    if header == REFUSED_LINK:
+        return header
     return "truncated (no %E end line)" if INCOMPLETE in header else "unreadable"
 
 
@@ -141,10 +148,10 @@ def listed_files(folder: Path, listing: Callable[[Path], list[Path]]) -> list[Pa
         return None
 
 
-def is_openable(path: Path) -> bool:
+def is_openable(path: Path, opener: Callable[[Path], BinaryIO] = open_read_only) -> bool:
     """Return whether the app may open ``path``; nothing of it is read."""
     try:
-        with path.open("rb"):
+        with opener(path):
             return True
     except OSError:
         return False

@@ -21,6 +21,7 @@ from ...xer import Snapshot
 from ..schedule.populations import without
 
 LINKED, TO_CONFIRM, NOT_LINKED = "linked", "to confirm", "not linked"
+SHARED_ROOM_NAME = "several rooms have this name"
 NO_WORK = ("milestones", "loe")  # an item is about work done in a room, which these do not hold
 
 
@@ -87,6 +88,22 @@ class _CodeReader:
             value_ids |= self._value_ids(target)
         if not value_ids:
             return None
+        return self._tasks_under(value_ids)
+
+    def namesakes(self, name: str) -> list[set[str]]:
+        """Return the activities of each value ``name`` alone stands for.
+
+        A value below another of them is counted with it. None for a name of the user's table, which says what
+        it means.
+        """
+        if matching_text(name) in self.table:
+            return []
+        value_ids = self._value_ids(name)
+        below = set().union(*(self._with_children({value_id}) - {value_id} for value_id in value_ids))
+        return [self._tasks_under({value_id}) for value_id in value_ids - below]
+
+    def _tasks_under(self, value_ids: set[str]) -> set[str]:
+        """Return the activities of these values and of every value below them."""
         return set().union(*(self.tasks_by_value.get(value_id, set()) for value_id in self._with_children(value_ids)))
 
     def _value_ids(self, name: str) -> set[str]:
@@ -120,13 +137,29 @@ def _link(
     candidates = tuple(sorted(in_room & in_lot & work))
     if not candidates:
         return NOT_LINKED, "no activity of this lot in the room" if is_lot_read else "no activity in the room", ()
-    link = LINKED if len(candidates) == 1 else TO_CONFIRM
-    return link, _reason(len(candidates), is_lot_read), candidates
+    return _candidate_link(candidates, is_lot_read, rooms.namesakes(room))
 
 
-def _reason(candidate_count: int, is_lot_read: bool) -> str:
-    """Return what is to be said of a link: several activities to choose from, a room read without its lot."""
-    said = [f"{candidate_count} activities"] if candidate_count > 1 else []
+def _candidate_link(
+    candidates: tuple[str, ...], is_lot_read: bool, namesakes: list[set[str]]
+) -> tuple[str, str, tuple[str, ...]]:
+    """Return the link, its reason and ``candidates``, at least one.
+
+    ``namesakes``: the rooms of the item's room name (``_CodeReader.namesakes``).
+    """
+    # a room of that name holds no candidate: the item may be about it
+    is_room_shared = any(tasks.isdisjoint(candidates) for tasks in namesakes)
+    link = LINKED if len(candidates) == 1 and not is_room_shared else TO_CONFIRM
+    return link, _reason(len(candidates), is_lot_read, is_room_shared), candidates
+
+
+def _reason(candidate_count: int, is_lot_read: bool, is_room_shared: bool) -> str:
+    """Return what is to be said of a link.
+
+    Several rooms of the name, several activities to choose from, a room read without its lot.
+    """
+    said = [SHARED_ROOM_NAME] if is_room_shared else []
+    said += [f"{candidate_count} activities"] if candidate_count > 1 else []
     if not is_lot_read:
         said.append("by the room alone")
     return ", ".join(said)

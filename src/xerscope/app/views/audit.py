@@ -39,7 +39,6 @@ from xerscope.app.page.sets import show_funnel, show_sets
 from xerscope.app.page.state import (
     baseline_warnings,
     checks_rule,
-    keep_picks,
     page_header,
     require_store,
     show_in_gantt,
@@ -62,7 +61,7 @@ def parameter_widget(rule_name: str, name: str, current, key: str):
             name,
             allowed or list(current),
             default=list(current),
-            key=key,
+            **ui.kept(key),
             help="The values this parameter accepts (several at a time), starting from the standard's. "
             "Change them to see the check re-run with another population; the standard itself is not changed.",
         )
@@ -71,7 +70,7 @@ def parameter_widget(rule_name: str, name: str, current, key: str):
             name,
             allowed,
             index=allowed.index(current),
-            key=key,
+            **ui.kept(key),
             help="One of the values this parameter accepts, starting from the standard's. "
             "Change it to re-run the check with another reading; the standard itself is not changed.",
         )
@@ -79,7 +78,7 @@ def parameter_widget(rule_name: str, name: str, current, key: str):
         return st.checkbox(
             name,
             value=current,
-            key=key,
+            **ui.kept(key),
             help="Switches this parameter on or off for the audit, starting from the standard's value. "
             "The standard itself is not changed.",
         )
@@ -87,7 +86,7 @@ def parameter_widget(rule_name: str, name: str, current, key: str):
         name,
         value=float(current),
         format="%g",  # %g: 44, not 44.00
-        key=key,
+        **ui.kept(key),
         help="The threshold of this parameter, in the unit its name says (`limit_hours`: hours as P6 stores "
         "them; `limit_days`: working days of each task's calendar). Change it to see what the count becomes.",
     )
@@ -131,7 +130,7 @@ def settings_form(metric, prefix: str) -> tuple[str, dict]:
     target = st.text_input(
         TARGET_BLOCK,  # named by the block's title: the label is not drawn twice
         saved.get(f"{prefix}:target", metric.threshold_label),
-        key=ui.fresh_key(prefix, "target"),
+        **ui.kept(ui.fresh_key(prefix, "target")),
         label_visibility="collapsed",
         max_chars=ui.FILTER_CHARS,
         help=f"The result that passes, written as: {TARGET_FORMS}. Change it to see the status the check would "
@@ -231,12 +230,10 @@ standard_id = st.segmented_control(
     "Standard",
     list(available),
     format_func=lambda key: ui.label_text(available[key].name),
-    key="audit_std",
-    persist_state="session",  # else Streamlit drops the choice once the page is left
+    **ui.kept("audit_std"),
     help="The standard whose checks can be audited: P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, "
     "Integrity, or an uploaded one. Pick the one your report follows; P6 is the default.",
 )
-keep_picks("audit_std", f"audit_check:{standard_id}")
 snapshot_column, check_column = st.columns(2, vertical_alignment="bottom")
 with snapshot_column:
     snapshot = snapshot_picker(store, "Update", key="audit_snap")
@@ -262,8 +259,7 @@ with check_column:
         [metric.id for metric in standard.metrics],
         index=None,
         format_func=lambda key: f"{key} · {standard[key].name}",
-        key=f"audit_check:{standard_id}",  # one key per standard: each keeps its own check
-        persist_state="session",
+        **ui.kept(f"audit_check:{standard_id}"),  # one key per standard: each keeps its own check
         help="One check of the standard: its sets (counted, checked but not counted, excluded), its population "
         "step by step and the same check re-run with the settings below. Use it to explain one number of "
         "Schedule health.",

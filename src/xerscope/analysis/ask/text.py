@@ -76,9 +76,48 @@ def is_written(name: str, typed: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", typed) is not None
 
 
+# the French nouns in "ail" whose plural is in "aux" (the others take "s": "détails")
+_AIL_TO_AUX = frozenset({"bail", "soupirail", "travail", "vantail", "vitrail"})
+
+
 def parts_of(word: str) -> list[str]:
     """Return the runs of one alphabet in a folded word: Latin letters and digits, or the letters of the others."""
     return re.findall(_PART, word)
+
+
+def is_same_word(asked: str, held: str) -> bool:
+    """Return whether two folded words are one, or the singular and the plural of one ("box", "boxes")."""
+    return held in _with_plurals(asked) or asked in _with_plurals(held)
+
+
+def number_forms(word: str) -> list[str]:
+    """Return the folded ``word`` in its singular and its plural (``is_same_word``), in the order of the letters."""
+    cut = (word[:-1], word[:-2], f"{word[:-3]}y", f"{word[:-3]}al", f"{word[:-3]}ail")
+    return sorted(form for form in _with_plurals(word).union(cut) if is_same_word(word, form))
+
+
+def _with_plurals(word: str) -> set[str]:
+    """Return ``word`` and the plurals it may take.
+
+    English: "s", "es" after a sibilant, "ies" for the "y" after a consonant. French: "x" after "au", "eu" or
+    "ou", "aux" for "al" and for the nouns of ``_AIL_TO_AUX``. A word of one or two letters has none: the axis "A"
+    is not "as", "GA" is not "gas".
+    """
+    forms = {word}
+    if len(word) < 3:
+        return forms
+    forms.add(f"{word}s")
+    if word.endswith(("s", "x", "z", "ch", "sh")):
+        forms.add(f"{word}es")
+    if word.endswith(("au", "eu", "ou")):
+        forms.add(f"{word}x")
+    if word.endswith("y") and word[-2] not in "aeiou":
+        forms.add(f"{word[:-1]}ies")
+    if word.endswith("al"):
+        forms.add(f"{word[:-2]}aux")
+    if word in _AIL_TO_AUX:
+        forms.add(f"{word[:-3]}aux")
+    return forms
 
 
 def _folded(text: str) -> str:

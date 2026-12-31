@@ -40,7 +40,7 @@ from xerscope.app.page.ask_field import ask_sentence, asked_funnel
 from xerscope.app.page.cache import memo, ppc_by_week
 from xerscope.app.page.downloads import csv_download, sources_of
 from xerscope.app.page.sets import show_steps
-from xerscope.app.page.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
+from xerscope.app.page.state import open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.store import update_labels
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
@@ -342,26 +342,25 @@ target = target_column.number_input(
     100,
     PPC_TARGET,
     step=5,
+    **ui.kept("ppc_target"),
     help="The dotted line of the chart: the share of commitments kept you aim for, in percent. 80 is "
     "xerscope's default (`PPC_TARGET`); Last Planner System (PPC) sets no fixed target in the sources this "
     "repository names.",
 )
-# both set before their widget, not as its default: the way back from the Gantt sets the same keys
-st.session_state.setdefault("ppc_overdue", True)
 include_overdue = overdue_column.checkbox(
     "Include commitments late at W−1",
-    key="ppc_overdue",
+    value=True,
+    **ui.kept("ppc_overdue"),
     help="Checked: a start or finish forecast before W−1's status date and still not done is committed "
     "for the week. Unchecked: only those forecast after W−1's status date commit.",
 )
 week_labels = store.labels[1:]
 if st.session_state.get("ppc_week") not in week_labels:
     st.session_state["ppc_week"] = week_labels[-1]
-keep_picks("ppc_overdue", "ppc_week")
 week = week_column.selectbox(
     "Week ending",
     week_labels,
-    key="ppc_week",
+    **ui.kept("ppc_week"),
     help="The update W whose commitments are read: what W−1 forecast to start or finish by W's status date, "
     "against what W reports done. Pick a week; the first update has no W−1.",
 )

@@ -61,7 +61,6 @@ from xerscope.app.page.state import (
     baseline_warnings,
     checks_rule,
     go_to,
-    keep_picks,
     open_in_gantt,
     open_in_trace_logic,
     page_header,
@@ -193,7 +192,7 @@ def show_check_sets(results, standard, snapshot, sources: list[str]) -> None:
         index=None,
         placeholder="Pick a check to list the items it counted, checked and excluded",
         format_func=lambda key: f"{key} · {next(r.metric.name for r in results if r.metric.id == key)}",
-        key=f"health_sets_check:{standard.id}",
+        **ui.kept(f"health_sets_check:{standard.id}"),
         help="Lists, for one check, the items it counted, the items checked but not counted and the items "
         "excluded from the file. Use it to see the tasks or links behind a count without leaving the page.",
     )
@@ -304,7 +303,7 @@ def show_details(results, snapshot, only_failed: bool, sources: list[str], stand
     expand_all = st.toggle(
         "Expand all",
         value=False,
-        key="health_expand",
+        **ui.kept("health_expand"),
         help="Opens every check's panel at once (calculation, method, flagged items). "
         "Use it to read or print the whole standard; off, open checks one by one.",
     )
@@ -337,7 +336,7 @@ def show_trend(store, standard) -> None:
     metric_id = st.selectbox(
         "Check",
         metric_ids,
-        key="health_trend_metric",
+        **ui.kept("health_trend_metric"),
         format_func=partial(check_label, standard),
         help="The check drawn in the trend chart below: its value per update against its target.",
     )
@@ -513,13 +512,11 @@ top = st.container()  # title and context, filled once the update is picked
 # the standards on a row of their own: beside the update picker their names did not fit
 # set before the widget, not as its default: the way back from the Gantt sets the same key
 st.session_state.setdefault("health_std", "P6" if "P6" in available else None)
-keep_picks("health_std", "health_failed", "health_expand")
 standard_id = st.segmented_control(
     "Standard",
     list(available),
     format_func=standard_name,
-    key="health_std",
-    persist_state="session",  # else Streamlit drops the choice once the page is left
+    **ui.kept("health_std"),
     help="The checklist run on the update: P6 Check Schedule (the P6 Professional dialog's checks), DCMA "
     "14-Point, DCMA DECM v8.0, Integrity (the Schedule Project Log checks), or an uploaded one. Pick the one "
     "your report follows; P6 is the default.",
@@ -531,7 +528,7 @@ with failed_column:
     only_failed = st.toggle(
         "Failed checks only",
         value=False,
-        key="health_failed",
+        **ui.kept("health_failed"),
         help="Hides the checks in pass, info or n/a in the detail below. Use it to read what needs attention first.",
     )
 standard = available[standard_id or next(iter(available))]

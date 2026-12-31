@@ -21,7 +21,7 @@ from ...dalux import P6Names
 from ...store import SnapshotStore
 from ...xer import Snapshot
 from ..updates.longest_path import UNKNOWN, longest_path
-from .site_links import NOT_LINKED, site_links
+from .site_links import NOT_LINKED, SHARED_ROOM_NAME, site_links
 
 FINISHED_STILL_OPEN, OPEN_ON_PATH = "DX-01", "DX-02"
 RAISED_BEFORE = "raised on or before the actual finish: check the actual date"
@@ -66,7 +66,7 @@ def site_alerts(
     path, path_source = longest_path(snapshot)
     judge = _Judge(snapshot, set(path), max_open_days)
     rows = links.rows.assign(is_open=items["is_open"].to_numpy(), created=items["created"].to_numpy())
-    found = [judge.judged(item.is_open, item.activities, item.created) for item in rows.itertuples(index=False)]
+    found = [judge.judged(item) for item in rows.itertuples(index=False)]
     for position, column in enumerate(("alert", "note")):
         rows[column] = pd.Series([judged[position] for judged in found], index=rows.index, dtype=object)
     return SiteAlerts(rows, path_source, links.warnings + _limits(snapshot, path_source, export_date))
@@ -117,15 +117,18 @@ class _Judge:
         self.data_date = snapshot.data_date
         self.max_open_days = max_open_days
 
-    def judged(self, is_open, activities: tuple[str, ...], created: pd.Timestamp) -> tuple[str, str]:
-        """Return the alert of an item and its note."""
-        if pd.isna(is_open):
+    def judged(self, item) -> tuple[str, str]:
+        """Return the alert of an item (a row of ``SiteLinks``, with ``is_open`` and ``created``) and its note."""
+        if pd.isna(item.is_open):
             return "", "unknown status"
-        if not is_open:
+        if not item.is_open:
             return "", ""
-        if not activities:
+        if not item.activities:
             return "", "not linked"
-        return self._open_item(activities, created)
+        alert, note = self._open_item(item.activities, item.created)
+        if alert and SHARED_ROOM_NAME in item.reason:
+            return "", f"{SHARED_ROOM_NAME}: confirm the room"
+        return alert, note
 
     def _open_item(self, activities: tuple[str, ...], created: pd.Timestamp) -> tuple[str, str]:
         finished = [code in self.finishes for code in activities]

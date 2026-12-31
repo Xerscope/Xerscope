@@ -4,7 +4,7 @@ import streamlit as st
 from xerscope.app.base import ui
 from xerscope.app.baseline.baseline_file import (
     baseline_files_tag,
-    baseline_items,
+    baseline_items_read,
 )
 from xerscope.app.page.cache import (
     memo,
@@ -20,15 +20,17 @@ from xerscope.app.page.state import (
     require_store,
 )
 from xerscope.export import Fmt, export_tables, zip_tables
-from xerscope.xer.parser import parse_bytes
+from xerscope.xer.model import XerError, read_header
+from xerscope.xer.parser import RawXer, parse_bytes
 
 store = require_store()
 page_header(
     "Export for Power BI",
     store,
     store.latest,
-    lead="Star schema: relate dim_snapshot to every fact table on snapshot_idx, and use task_code "
-    "to follow a task across weeks. Parquet keeps column types; CSV opens anywhere.",
+    lead="Star schema: relate dim_snapshot to every fact table on snapshot_idx, and fact_activity to "
+    "fact_assignment on activity_key; task_code follows a task across weeks. Parquet keeps column types; "
+    "CSV opens anywhere.",
 )
 
 tables = memo(("export",), export_tables, store, baseline=False)
@@ -47,6 +49,7 @@ table_format = st.radio(
     "Format",
     table_formats,
     horizontal=True,
+    **ui.kept("export_format"),
     help="Parquet keeps the column types (dates, numbers) for Power BI; CSV opens anywhere. "
     "Pick Parquet for Power BI, CSV for a spreadsheet.",
 )
@@ -72,19 +75,23 @@ with st.expander("Preview fact_activity"):
     )
 
 
-def _data_date(raw) -> pd.Timestamp | None:
-    """A file's status date from its PROJECT row (a baseline's, which the series does not hold)."""
-    project = raw.table("PROJECT")
-    if "last_recalc_date" not in project.columns or project.empty:
-        return None
-    value = pd.to_datetime(project["last_recalc_date"].iloc[0], errors="coerce")
-    return None if pd.isna(value) else value
+def _named_baseline(raw: RawXer, project_id: str | None) -> tuple[RawXer, pd.Timestamp | None, str | None]:
+    """Return a baseline's tables with the status date and project code it is named by in the zip.
+
+    Those of the project read, as the model reads them from PROJECT and TASK: the series does not hold them.
+    A baseline with no header to read (no activity, in a P6 XML export) is named without a date.
+    """
+    try:
+        header = read_header(raw, project_id)
+    except XerError:
+        return raw, None, None
+    return raw, header.data_date, header.project_code
 
 
 ui.section("Anonymized XER extract")
 data_dates = {snapshot.source: snapshot.data_date for snapshot in store}
 items = st.session_state.get("items") or []
-baselines = baseline_items(st.session_state)  # the separate baseline file, each baseline of an XML
+baselines = baseline_items_read(st.session_state)  # the separate baseline file, each baseline of an XML
 # built for the loaded files and the baseline file of that time: another baseline file asks for a new one
 extract = built_download(
     "anon_extract",
@@ -97,7 +104,11 @@ extract = built_download(
     lambda anonymous: anonymous.zip_xers(
         [
             *((parse_bytes(data, source=name), data_dates.get(name)) for name, data in items),
-            *((raw, _data_date(raw)) for name, data in baselines for raw in source_raws(name, data)),
+            *(
+                _named_baseline(raw, project_id)
+                for name, data, project_id in baselines
+                for raw in source_raws(name, data)
+            ),
         ]
     ),
     None,
@@ -105,8 +116,9 @@ extract = built_download(
     build_key="anon_build",
     icon=":material/visibility_off:",
     help_text="Rebuilds every loaded file and the separate baseline file with new Task IDs, WBS, project, "
-    "resource and calendar names; dates, durations, units and logic unchanged, costs 0. Use it to share a schedule "
-    "P6 and xerscope compute the same dates, floats and checks on, save DCMA-10 on a task loaded by cost alone.",
+    "resource, calendar and unit of measure names; dates, durations, units and logic unchanged, costs 0. Use it "
+    "to share a schedule P6 and xerscope compute the same dates, floats and checks on, save DCMA-10 on a task "
+    "loaded by cost alone.",
     spinner=f"Anonymizing {len(items) + len(baselines)} file(s)…",
     anonymous=True,
     suffix=False,

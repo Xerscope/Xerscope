@@ -699,6 +699,7 @@ def test_the_export_of_baselines_is_read_for_the_downloads_in_the_per_file_mode(
     _series_and_export(tmp_path)
     session = {"bl_choice": BL_EACH, "files_source": ("folder", str(tmp_path), ("a.xer",))}
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", str(tmp_path))  # a file outside the root is not read
     ((name, export),) = baseline_items({**session, "bl_folder_file": "export.xml"})
     assert (name, export[:]) == ("export.xml", (tmp_path / "export.xml").read_bytes())
     assert baseline_items(session) == []

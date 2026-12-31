@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-23 |
-| Scope | `src/xerscope/analysis/task_selection.py`; `app/state.py` (`show_in_gantt`, `keep_picks`), `app/sets.py` (`show_steps`, `offer_step`), `app/views/gantt.py`, `viz/gantt.py`, `viz/gantt.js` |
+| Scope | `src/xerscope/analysis/task_selection.py`; `app/state.py` (`show_in_gantt`), `app/sets.py` (`show_steps`, `offer_step`), `app/views/gantt.py`, `viz/gantt.py`, `viz/gantt.js` |
 | Sources | The maintainer's request of 2026-12-23: tables that lead to the Gantt and its sequences and back, built on the funnel, with one signature; ADR-0010 (the funnel); CONTRIBUTING.md, Rule 5 |
 
 ## Context
@@ -28,8 +28,8 @@ funnel's step, `with_sequence(selection, links, …)` adds the tasks linked to i
 
 A table never knows the Gantt: it is handed the action, `open_task(task_code)` or `open_tasks(selection)`, as
 `ui.table` already was. `ui.table` returns the rows selected, never their numbers: a filtered table numbers its rows
-again, and only it knows which ones it shows. `state.show_in_gantt` is that action. It records the page left and the
-widgets it named with `keep_picks`; the Gantt's Back button sets them again.
+again, and only it knows which ones it shows. `state.show_in_gantt` is that action. It records the page left, which the Gantt's
+Back button reopens with its choices, as every page keeps them (`ui.kept`).
 
 ## Verification
 
@@ -42,7 +42,7 @@ widgets it named with `keep_picks`; the Gantt's Back button sets them again.
 ## Consequences
 
 - No number changes. Any page that shows a funnel opens its steps with one argument.
-- The step picked and the scroll are not restored on the way back, only the widgets named.
+- The scroll is not restored on the way back.
 - Not opened yet: the Ask field's funnel (already on the Gantt), the longest path's.
 
 ## References

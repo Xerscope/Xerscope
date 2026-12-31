@@ -26,6 +26,7 @@ from xerscope.analysis.schedule.cpm import compare_with_stored
 from xerscope.analysis.updates.delay_by_code import NO_VALUE
 from xerscope.analysis.updates.progress import ppc_series
 from xerscope.anonymize import Anonymizer, LeakError
+from xerscope.export import zip_tables
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot, load_snapshot
 from xerscope.xer.parser import parse_bytes, parse_text, read_xer
@@ -264,6 +265,46 @@ def test_unknown_tables_and_columns_are_left_out_and_named():
     assert "TASKMEMO" not in out.tables and anonymizer.report.dropped_tables == {"TASKMEMO"}
     assert "TASK.new_p6_column" in anonymizer.report.emptied_columns
     assert "Call Jane" not in anonymizer.xer(raw).decode() and "Smith" not in anonymizer.xer(raw).decode()
+
+
+UNITS = ["%T\tUMEASURE", "%F\tunit_id\tseq_num\tunit_abbrev\tunit_name"]
+
+
+def with_units(*rows: str) -> str:
+    """``_file()`` with a UMEASURE table of these rows (unit_id, seq_num, abbreviation, name)."""
+    return _file([todo("A1")]).replace("%E\n", "\n".join([*UNITS, *(f"%R\t{row}" for row in rows), "%E\n"]))
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("unit", ["day", "week", "month", "Activity", "count"])
+def test_a_unit_named_like_a_word_of_the_output_refuses_no_download(unit):
+    """A unit of measure is rewritten by construction, so its name is not looked for: "day" is also a part of the
+    XER column day_hr_cnt, "count" a column of the Power BI tables."""
+    text = with_units(f"7\t1\t{unit}\t{unit}")
+    raw = parse_text(text, source="x.xer")
+    anonymizer = Anonymizer.from_raws([raw])
+    copy = parse_bytes(anonymizer.xer(raw), "copy.xer")
+    assert copy.table("UMEASURE")[["unit_abbrev", "unit_name"]].values.tolist() == [["Unit 1", "Unit 1"]]
+    assert zip_tables(SnapshotStore([load_snapshot(text.encode(), name="x.xer")]), "csv", anonymizer.frame)
+
+
+@pytest.mark.oracle("standard")
+def test_units_of_measure_typed_by_the_user_come_out_numbered():
+    """P6 help, Define the units of measure: the name and the abbreviation are typed by the administrator.
+    Numbered in the order of their keys, the same in every file of the session."""
+    first = parse_text(with_units("41\t2\tprecast\tZebulon precast element", "7\t1\tm3\tCubic metre"), "a.xer")
+    second = parse_text(with_units("41\t1\tprecast\tZebulon precast element"), "b.xer")
+    anonymizer = Anonymizer.from_raws([first, second])
+    rows = [parse_bytes(anonymizer.xer(raw), "copy.xer").table("UMEASURE") for raw in (first, second)]
+    assert rows[0][["unit_id", "unit_abbrev", "unit_name"]].values.tolist() == [
+        ["41", "Unit 2", "Unit 2"],
+        ["7", "Unit 1", "Unit 1"],
+    ]
+    assert rows[1]["unit_name"].tolist() == ["Unit 2"]
+    assert b"Zebulon" not in anonymizer.xer(first) and b"precast" not in anonymizer.xer(first)
+    # the copy of a copy is written too: "Unit 1" is the anonymiser's own label
+    copy = parse_bytes(anonymizer.xer(first), "copy.xer")
+    assert Anonymizer.from_raws([copy]).xer(copy)
 
 
 def test_costs_are_zeroed_and_the_expense_kept():

@@ -317,7 +317,7 @@ def snapshot_picker(store: SnapshotStore, label: str = "Snapshot", key: str = "s
     choice = st.selectbox(
         label,
         labels,
-        key=key,
+        **ui.kept(key),
         on_change=_follow_snapshot,
         args=(key,),
         help="The weekly update the page works on; one choice for the session, every page opens on it. "
@@ -336,21 +336,12 @@ def go_to(page: str, **state) -> None:
     st.switch_page(f"views/{page}.py")
 
 
-def keep_picks(*keys: str) -> None:
-    """Name the widgets of the page shown to set again when the Gantt leads back to it.
-
-    Streamlit forgets the widgets of a page left.
-    """
-    st.session_state[PAGE_SHOWN]["keys"] = keys
-
-
 def _leave_for_gantt(snapshot: Snapshot | None, **state) -> None:
-    """Open the Gantt, on ``snapshot``'s update when given, with the page left and its picks to come back to."""
+    """Open the Gantt, on ``snapshot``'s update when given, with the page left to come back to."""
     if snapshot is not None:
         state[SNAP_CHOICE] = snapshot.label
     left = st.session_state[PAGE_SHOWN]
-    picks = {key: st.session_state[key] for key in left["keys"] if key in st.session_state}
-    go_to("gantt", **state, **{GANTT_ORIGIN: {"page": left["page"], "title": left["title"], "picks": picks}})
+    go_to("gantt", **state, **{GANTT_ORIGIN: left})
 
 
 def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:
@@ -383,7 +374,7 @@ def compare_picker(store: SnapshotStore, current: Snapshot, key: str = "cmp") ->
     choice = st.selectbox(
         "Compare with",
         options,
-        key=key,
+        **ui.kept(key),
         help="The dates to outline behind each Gantt bar: previous update, baseline, first update, another "
         "update or none. Use it to read slippage as the bar leaving its outline.",
     )

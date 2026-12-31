@@ -28,9 +28,9 @@ executor).
 | P9b Audit default standard, one key | Done (option 2) | `views/audit.py` opens on P6; the keys `audit_std` and `health_std` stay separate, so a standard picked on one page does not move the other |
 | P10 chart house style and tokens | Done | `charts._with_house_style`, its `right_margin_px`; `--status-*` written by `theme.apply_style`, read by `style.css`; `"muted"` in `charts.STATUS`; `ui.TABLE_SHORT = 420`, `ui.TABLE_LONG = 640`; one `@media (max-width: 640px)` in `style.css`; `--grid-w: min(420px, 55vw)` in `gantt.css` |
 | P11a layer rules, computations out of pages | Open | `app/diagnostic.py` and `expected_finish_forms.py` still in `app/` (`cli` imports `app.diagnostic`, `LAYERS` in `tests/test_architecture.py`); `INDEX_ALERT`, `PPC_TARGET` still in `viz/charts.py`; no `Settings.index_alert` |
-| P11b export data date from the model | Open | `views/export._data_date` still reads `last_recalc_date` only |
+| P11b export data date from the model | Done | `views/export._named_baseline` reads `read_header` |
 | P12a `ui.py` split | Partial | `app/theme.py` (`apply_style`, `font_fallback_css`), `app/table_filters.py`; `ui.py` keeps `runtime_table` and the entry point `filter_rows`, and is 985 lines. Differs from the Choice: the dispatch is `table_filters.keep_mask(kind, text, values)`, not `_mask`, and `tests/test_table_filters.py` still imports `ui`, not the new module |
-| P12b one missing-value mechanism | Open | `ui.blank_missing`, `ui.numbers_as_text` and the `placeholder` all still in `ui.py` |
+| P12b one missing-value mechanism | Partly | `ui.numbers_as_text` is gone: the Gantt and Earned value tables pass numbers; `ui.blank_missing` and the `placeholder` are still in `ui.py` |
 | P13 readings | Done | `analysis/explain.py` `Reading`, `READINGS` (51 keys); `ui.chart(figure, reading=…)`, `ui.reading_popover`, `ui.table(…, reading=…)`; `tests/test_readings.py`; `XERSCOPE_STRICT_READINGS` set by `tests/conftest.py` |
 | P14 widget help texts | Done | `tests/test_widget_help.py` (every page, the Files window, every widget call of `app/`) |
 | P15 Panel, Download, Table contracts | Done | `explanation_panel.metric_panel`; `help_text` on `downloads.show_download` / `built_download`; `ui.COLUMNS` entries are `(label, kind, help)`; `ui.table(…, empty=…)`; `tests/test_table_contract.py` |

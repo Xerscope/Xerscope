@@ -574,13 +574,13 @@ def test_a_folder_file_replaced_under_the_same_name_and_time_is_read_again(sampl
     assert not at.exception
     before = {s.source: s.data_date for s in at.session_state["store"]}
     reads = []
-    real_read = Path.read_bytes
+    real_read = loading._read_bytes  # how a ticked file of a folder is read whole
 
     def counting_read(path):
         reads.append(path.name)
         return real_read(path)
 
-    monkeypatch.setattr(Path, "read_bytes", counting_read)
+    monkeypatch.setattr(loading, "_read_bytes", counting_read)
     at.run()
     assert sorted(parsed) == ["a.xer", "b.xer"]  # a rerun parses nothing
     assert reads == []  # nor reads or digests a file whose stat did not change

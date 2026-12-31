@@ -59,12 +59,20 @@ def read(tmp_path, columns):
 def test_each_field_comes_from_the_column_of_its_title(read):
     export = read([HEADER, LEAK, CRACK])
     leak, crack = export.items.to_dict("records")
-    assert (leak["number"], leak["subject"], leak["description"]) == ("T1", "Fuite", "Sous évier")
+    assert (leak["number"], leak["subject"]) == ("T1", "Fuite")
     assert (leak["room"], leak["lot"], leak["status"]) == ("B2-104", "Peinture", "Ouvert")
     assert leak["created"] == pd.Timestamp("2026-10-05 09:30")
-    assert crack["description"] == "" and pd.isna(crack["created"])
+    assert pd.isna(crack["created"])
     assert export.items["row"].tolist() == [2, 3]  # the row numbers a reader sees in Excel
     assert export.warnings == []
+
+
+def test_the_description_of_an_item_is_not_read(read, columns):
+    """It can name people and nothing uses it; a column file that still maps it loads, and it is passed over."""
+    export = read([HEADER, LEAK])
+    assert "description" not in export.items and "Sous évier" not in export.items.astype(str).to_numpy()
+    assert "description" not in columns.titles and export.warnings == []
+    assert "description" not in load_columns().titles
 
 
 def test_the_order_of_the_columns_changes_nothing(read):

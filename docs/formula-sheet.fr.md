@@ -2520,7 +2520,9 @@ Les chiffres suivants sont affichés par l'application et ont leur formule aille
 - Page **Export for Power BI** (Export pour Power BI) : la table `dim_snapshot` contient les
   décomptes de chaque mise à jour, et les tables `fact_activity`, `fact_relationship` et
   `fact_assignment` contiennent les colonnes des activités, des relations et des affectations telles
-  que le modèle les lit, sans aucun autre calcul (`export.export_tables`).
+  que le modèle les lit, sans aucun autre calcul, puis
+  `activity_key` (`snapshot_idx` et `task_code`) sur les activités et les affectations
+  (`export.export_tables`).
 - Page **Debug** : les options de calcul, les coûts du fichier, les réglages de valeur acquise du
   WBS, les unités de main-d'œuvre de la valeur planifiée par affectation (`evm.pv_labor_check`) et
   la comparaison avec un export Activities de P6 (`evm.pv_p6_comparison`, aussi

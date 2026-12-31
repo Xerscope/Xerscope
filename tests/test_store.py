@@ -1,10 +1,15 @@
+import io
+import zipfile
+
 import pandas as pd
 import pytest
-from xerkit import active, done, snap, todo
+from xerkit import active, done, snap, todo, xer_text
 
-from xerscope.export import write_tables, zip_tables
+from xerscope.anonymize import Anonymizer
+from xerscope.export import export_tables, write_tables, zip_tables
 from xerscope.store import SnapshotStore, update_labels
 from xerscope.xer import load_snapshot, xer_files
+from xerscope.xer.parser import parse_text
 
 
 def test_sorted_by_data_date(store):
@@ -83,6 +88,35 @@ def test_export(store, tmp_path):
         "fact_assignment.parquet",
     }
     assert zip_tables(store, "csv")[:2] == b"PK"
+
+
+@pytest.mark.oracle("property")
+def test_the_fact_tables_share_one_key_per_activity_and_update():
+    """A Power BI relation takes one column: activity_key, "<snapshot_idx>|<task_code>". By hand, the units left
+    on the activity of update 1 are 8, not the 10 + 8 a relation on task_code adds up."""
+
+    def week(data_date, remaining):
+        assignment = {"task_code": "A", "rsrc_id": "1", "target_qty": "10", "remain_qty": remaining}
+        return snap([todo("A"), todo("B")], assign=[assignment], data_date=data_date)
+
+    store = SnapshotStore([week("2026-03-02 08:00", "10"), week("2026-03-09 08:00", "8")])
+    tables = export_tables(store)
+    activities, assignments = tables["fact_activity"], tables["fact_assignment"]
+    assert activities["activity_key"].tolist() == ["0|A", "0|B", "1|A", "1|B"]
+    assert list(activities.columns) == [*store.history.columns, "activity_key"]  # no column moves
+    assert list(assignments.columns) == [*store.assignment_history.columns, "activity_key"]
+    of_update_1 = assignments["activity_key"].isin(activities.query("snapshot_idx == 1")["activity_key"])
+    assert assignments.loc[of_update_1, "remain_qty"].sum() == 8
+
+
+@pytest.mark.oracle("property")
+def test_the_key_of_an_anonymised_export_holds_the_new_codes():
+    store = SnapshotStore([snap([todo("SECRET-A1")])])
+    anonymizer = Anonymizer.from_raws([parse_text(xer_text([todo("SECRET-A1")]), "a.xer")])
+    archive = zipfile.ZipFile(io.BytesIO(zip_tables(store, "csv", anonymizer.frame)))
+    activities = pd.read_csv(io.BytesIO(archive.read("fact_activity.csv")))
+    assert activities["activity_key"].tolist() == [f"0|{activities['task_code'][0]}"]
+    assert b"SECRET" not in archive.read("fact_activity.csv")
 
 
 def test_folder_scan_accepts_upper_case_extension(tmp_path):

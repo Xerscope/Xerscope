@@ -66,7 +66,7 @@ def chain_request(named: str, prefix: str) -> tuple[str, int, bool] | None:
             list(CHAIN_DIRECTIONS),
             default=BOTH,
             format_func=CHAIN_DIRECTIONS.__getitem__,
-            key=f"{prefix}_direction",
+            **ui.kept(f"{prefix}_direction"),
             help="Which side of the task to follow: its predecessors, its successors, or each side.",
         )
         depth = st.number_input(
@@ -74,12 +74,12 @@ def chain_request(named: str, prefix: str) -> tuple[str, int, bool] | None:
             min_value=1,
             max_value=CHAIN_MAX_DEPTH,
             value=CHAIN_DEPTH,
-            key=f"{prefix}_depth",
+            **ui.kept(f"{prefix}_depth"),
             help="How many relationships to follow from the task.",
         )
         driving_only = st.toggle(
             "Driving links only",
-            key=f"{prefix}_driving",
+            **ui.kept(f"{prefix}_driving"),
             help="Follow only the links that set their successor's date (P6's Driving checkbox, recalculated "
             "by the CPM because the XER does not export it).",
         )
@@ -143,7 +143,7 @@ def pick_neighbours(logic: pd.DataFrame, task_code: str) -> list[str]:
         "Show on the chart",
         list(labels),
         format_func=lambda code: f"{code} · {labels[code]}",
-        key=f"task_float_shown:{task_code}",
+        **ui.kept(f"task_float_shown:{task_code}"),
         placeholder="Predecessors and successors to draw",
         help="Hover a point of the task for that update's predecessors and successors; pick one here to draw "
         "its total float too (dotted: predecessor, dashed: successor; drawn open where the link does not drive).",

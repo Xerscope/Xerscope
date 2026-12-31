@@ -9,6 +9,7 @@ from __future__ import annotations
 import streamlit as st
 
 from xerscope.analysis.schedule.task_filters import CodeFilter, code_value_labels, matching_code_ids
+from xerscope.app.base import ui
 from xerscope.xer.model import Snapshot
 
 
@@ -21,6 +22,7 @@ def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None,
             "Task code (P6 activity code)",
             list(dict.fromkeys(snapshot.code_values["code_type"])),
             index=None,
+            **ui.kept(f"{key_prefix}_code_type"),
             placeholder="None",
             help="Picks one P6 activity code type of the file (ACTVTYPE); its values then filter the page's tasks. "
             "Use it to read one trade, area or contract on its own; None keeps every task.",
@@ -38,7 +40,7 @@ def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None,
             disabled=code_type is None,
             help="The values of the picked code type to keep; a typed text followed by Enter keeps every value "
             "containing it. Use it to narrow to a few values when the type has many.",
-            key=f"{key_prefix}_code_values:{code_type}",  # another code type starts with nothing picked
+            **ui.kept(f"{key_prefix}_code_values:{code_type}"),  # another code type starts with nothing picked
         )
     return code_type, by_label, picks
 

@@ -24,11 +24,12 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET  # nosec B405 - parses an export the user chose, no entity expansion in 3.x defaults
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from typing import BinaryIO
 from xml.parsers import expat
 
 import pandas as pd
@@ -94,6 +95,11 @@ class XmlProject:
     date_added: str = ""
 
 
+def open_read_only(path: Path) -> BinaryIO:
+    """Open a file of the disk to read."""
+    return path.open("rb")
+
+
 class DiskFile:
     """A file of the disk read where asked, never whole: ``file[first:end]`` reads those bytes alone.
 
@@ -102,9 +108,10 @@ class DiskFile:
     ``OSError``, as any file does; ``index_pmxml`` and ``read_pmxml_baseline`` report it as a
     ``XerError``."""
 
-    def __init__(self, path: Path) -> None:
-        """Note the length of the file; nothing of it is read yet."""
+    def __init__(self, path: Path, opener: Callable[[Path], BinaryIO] = open_read_only) -> None:
+        """Note the length of the file; nothing of it is read yet. ``opener`` opens it at each read."""
         self.path = path
+        self.opener = opener
         self.size = path.stat().st_size
 
     def __len__(self) -> int:
@@ -114,7 +121,7 @@ class DiskFile:
     def __getitem__(self, span: slice) -> bytes:
         """Read the bytes of ``span`` from the disk."""
         first_byte, end_byte, _ = span.indices(self.size)
-        with self.path.open("rb") as file:
+        with self.opener(self.path) as file:
             file.seek(first_byte)
             return file.read(max(end_byte - first_byte, 0))
 

@@ -32,6 +32,9 @@ tie would accuse the wrong activity.
   and level of effort. One: linked. Several: to confirm, all listed, none chosen. None: not linked, with
   the reason. An item without a lot is read by its room alone, and says so. So does an item whose lot is
   not read, the column file naming no activity code for the lots, and a warning is given once.
+- **Two rooms of one name** (values that share a name or a description, none below another): when one of them
+  holds no candidate, the item is to confirm even with one candidate, says "several rooms have this name", and
+  raises no alert. A `[rooms]` line that names the values settles it.
 - The table of a project stays in the user's file: the repository holds none.
 
 ## Consequences

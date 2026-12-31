@@ -191,7 +191,7 @@ current = filters.selectbox(
     "WBS",
     nodes["wbs_id"].tolist(),
     format_func=path_labels.get,  # type: ignore[arg-type]
-    key=NODE_KEY,
+    **ui.kept(NODE_KEY),
     help="The WBS branch drawn: the node, its tasks, then its child nodes, as P6 groups them by WBS. "
     "Use it to focus a branch; picking the project draws it whole again.",
 )
@@ -264,7 +264,7 @@ def pick_period() -> tuple[str, tuple]:
     date_read = st.selectbox(
         "Date in a period",
         [ANY_DATE, *PERIOD_DATES],
-        key="gantt_period_date",
+        **ui.kept("gantt_period_date"),
         help="Keeps the tasks whose date falls in a period. Start and Finish are the dates of the bars: actual once "
         "done, forecast until then. Early and late dates are those P6 stored; a completed task has no late date.",
     )
@@ -276,7 +276,7 @@ def pick_period() -> tuple[str, tuple]:
         min_value=PERIOD_MIN,
         max_value=PERIOD_MAX,
         format="YYYY-MM-DD",
-        key="gantt_period",
+        **ui.kept("gantt_period"),
         help="The first and the last day, both included. Pick the same day twice for one day.",
     )
     return date_read, period if len(period) == 2 else ()
@@ -287,12 +287,14 @@ with filters:
         "Status",
         list(STATUS.values()),
         placeholder="All",
+        **ui.kept("gantt_status"),
         help="Keeps the tasks with the picked P6 status (Not started, In progress, Complete). Empty keeps all.",
     )
     categories = st.multiselect(
         "Float",
         CATEGORY_ORDER,
         placeholder="All",
+        **ui.kept("gantt_float"),
         help="Keeps the tasks of the picked float category: Critical (P6 critical, float ≤ 0 d or driving "
         "path), Near critical (total float ≤ 10 wd), Normal, Complete (thresholds in `config.py`). "
         "Use it to see the critical and near-critical work alone.",
@@ -300,6 +302,7 @@ with filters:
     search = st.text_input(
         "Search",
         placeholder="Task ID or name",
+        **ui.kept("gantt_search"),
         max_chars=ui.FILTER_CHARS,
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
@@ -307,7 +310,7 @@ with filters:
     period_date, period = pick_period()
     is_driving_only = st.toggle(
         "Driving tasks only",
-        key="gantt_driving_only",
+        **ui.kept("gantt_driving_only"),
         help="Keeps the open tasks on the longest path: those that set the project finish through their "
         "relationships. Not the same as critical: a constraint can bring a task's float to 0 without it driving "
         "the finish.",
@@ -317,7 +320,7 @@ with filters:
         driving_source = st.radio(
             "Read from",
             [P6_ONLY, P6_ELSE_RECALCULATED],
-            key="gantt_driving_source",
+            **ui.kept("gantt_driving_source"),
             horizontal=True,
             help="P6 only: the tasks P6 flagged (Longest Path column, TASK.driving_path_flag), none when the file "
             "flags none. P6, else recalculated: xerscope's longest path when the file flags none.",
@@ -325,12 +328,14 @@ with filters:
 show_links = filters.toggle(
     "Logic links",
     value=True,
+    **ui.kept("gantt_links"),
     help="Draws the relationships between the tasks shown and what changed in them since the update compared "
     "with; the legend above the chart shows or hides each kind. Switch it off to read the bars alone.",
 )
 hide_loe = filters.toggle(
     "Hide LOE",
     value=True,
+    **ui.kept("gantt_hide_loe"),
     help="Leaves out Level of Effort tasks, whose bars span their predecessors and successors and carry "
     "no float of their own. Switch it off to see hammocks and management tasks. Level of effort tasks another "
     "page sent here are drawn anyway.",
@@ -399,7 +404,7 @@ if origin and above.button(
     type="tertiary",
     help="Returns to the page that opened the Gantt, on the same standard, check or week.",
 ):
-    go_to(origin["page"], **origin["picks"], **{GANTT_ORIGIN: None})
+    go_to(origin["page"], **{GANTT_ORIGIN: None})
 if focus:
     tasks = tasks[tasks["task_code"].isin(focus.shown)]
     with above, st.container(horizontal=True, gap="small", vertical_alignment="center"):
@@ -590,7 +595,7 @@ def show_task_picker(picked: str | None) -> None:
         tasks["task_code"].tolist(),
         format_func=partial(ui.code_label, names),
         placeholder="Click a task in the chart, or pick one here",
-        key=_list_key(),
+        **ui.kept(_list_key()),
         on_change=_pick_from_list,
         help="The task whose card (P6 properties, assignments, logic) and history are shown under the chart. "
         "Click a bar or a row in the chart, or pick a Task ID here.",
@@ -648,7 +653,7 @@ def show_explorer(task_code: str, settings) -> None:
         since = st.selectbox(
             "Changes since",
             earlier,
-            key=GRAPH_SINCE_KEY,
+            **ui.kept(GRAPH_SINCE_KEY),
             width=320,
             disabled=not earlier,
             placeholder="No earlier update",
@@ -660,7 +665,7 @@ def show_explorer(task_code: str, settings) -> None:
             min_value=1,
             max_value=TRAIL_MAX_LEVELS,
             value=1,
-            key=TRAIL_LEVELS_KEY,
+            **ui.kept(TRAIL_LEVELS_KEY),
             width=130,
             help="How many links to follow back from the task shown: 1 draws its predecessors, 2 adds theirs, "
             "and so on, one column per layer. Trace Logic's own steppers set the same value.",
@@ -670,13 +675,13 @@ def show_explorer(task_code: str, settings) -> None:
             min_value=0,
             max_value=TRAIL_MAX_LEVELS,
             value=1,
-            key=TRAIL_AFTER_KEY,
+            **ui.kept(TRAIL_AFTER_KEY),
             width=130,
             help="How many links to follow forward from the task shown: 1 draws its successors, 0 none.",
         )
         st.toggle(
             "Driving links only",
-            key=TRAIL_DRIVING_KEY,
+            **ui.kept(TRAIL_DRIVING_KEY),
             help="Follow only the links that set their successor's date: the chain that drives the task "
             "(P6's Driving checkbox, recalculated by the CPM because the XER does not export it).",
         )
@@ -827,11 +832,8 @@ with st.expander("Table view"):
         "labor_budget_hr",
         "constraint",
     ]
-    # a finished task has no float or remaining duration: a dash, not "None"
-    shown, overrides = ui.numbers_as_text(tasks[table_columns], ["total_float_d", "remaining_d"])
     ui.table(
-        shown,
-        overrides=overrides,
+        tasks[table_columns],
         key="gantt_tasks",
         reading="gantt_tasks",
         empty=f"No task of {ui.md_text(snapshot.label)} matches the filters above: widen the WBS branch, the "

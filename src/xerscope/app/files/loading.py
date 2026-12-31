@@ -21,12 +21,16 @@ from xerscope.app.base.reading import read_update, read_updates, store_of
 from xerscope.app.base.session import (
     BASELINE_ASKED,
     BASELINE_SET,
+    REFUSED_LINK,
+    SNAP_CHOICE,
     WINDOW_BASELINE,
+    LinkOutsideRoot,
     content_sha256,
     counted,
     data_date_period,
     disk_file_sha256,
     folder_under_root,
+    open_in_root,
     parsed_snapshot,
     picked_project_by_file,
 )
@@ -284,10 +288,13 @@ def _read_ticked(
     for name in sorted(names):
         try:
             path = listed[name]
-            digest = disk_file_sha256(path)
-            data = held[name] if name in held and (name, digest) in previous else path.read_bytes()
+            digest = disk_file_sha256(path, open_in_root)
+            data = held[name] if name in held and (name, digest) in previous else _read_bytes(path)
         except (KeyError, FileNotFoundError):
             gone.append(f"{name}: no longer in the folder; the file is skipped")
+            continue
+        except LinkOutsideRoot:
+            gone.append(f"{name}: {REFUSED_LINK}; the file is skipped")
             continue
         except OSError:  # no right to it, or held by another program
             gone.append(f"{name}: cannot be opened; the file is skipped")
@@ -295,6 +302,12 @@ def _read_ticked(
         digests.append((name, digest))
         items.append((name, data))
     return digests, items, gone
+
+
+def _read_bytes(path: Path) -> bytes:
+    """Return the contents of a file of the folder, read through ``open_in_root``."""
+    with open_in_root(path) as file:
+        return file.read()
 
 
 def _apply_file_choices(store: SnapshotStore) -> SnapshotStore:
@@ -326,8 +339,8 @@ def _forget_previous_series() -> None:
     """Stop the reading and the score computation still running for the previous choice of files.
 
     Another choice of files was validated: drop what was cached for it (analysis results, baselines read
-    from the files). The parsed files are pruned once the new series is read (``_keep_parsed``): an
-    unchanged file is not read twice.
+    from the files), and the choices made on the pages. The parsed files are pruned once the new series is
+    read (``_keep_parsed``): an unchanged file is not read twice.
     """
     for slot in ("_load_job", "_score_job"):
         job = st.session_state.get(slot)
@@ -336,6 +349,8 @@ def _forget_previous_series() -> None:
     st.session_state.update(_load_job=None, _score_job=None)
     for cache in ("_memo", "_file_baselines", "_baselines_for", "_linked_baselines", "_update_baselines"):
         st.session_state.pop(cache, None)
+    ui.forget_choices()
+    st.session_state.pop(SNAP_CHOICE, None)
 
 
 def _keep_parsed(items: list[tuple[str, bytes]]) -> None:

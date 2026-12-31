@@ -9,16 +9,24 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
+from typing import BinaryIO
 
 import streamlit as st
 
 from xerscope.app.base.file_headers import date_doubles, is_openable, listed_files
-from xerscope.app.base.session import BL_FILE, BL_PLANNED, content_sha256, data_locked
+from xerscope.app.base.session import (
+    BL_FILE,
+    BL_PLANNED,
+    content_sha256,
+    data_locked,
+    is_outside_root,
+    open_in_root,
+)
 from xerscope.app.baseline.kept_baselines import KeptBaseline, kept_in_use
 from xerscope.xer import RawXer, is_pmxml, pmxml_files, xer_files
-from xerscope.xer.pmxml import DiskFile
+from xerscope.xer.pmxml import DiskFile, open_read_only
 
 # Session key: the ``baseline_files_tag`` of the run, taken once by the sidebar (``baseline_warnings``): every figure
 # kept asks for it, and taking it lists the folder.
@@ -47,16 +55,44 @@ def folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
 def _names_beside_updates(folder: Path, ticked: set[str]) -> list[str]:
     """Return the baseline files next to the updates: the P6 XML exports, then the unticked files of a shared date."""
     exports = listed_files(folder, pmxml_files) or []
-    names = [path.name for path in exports if is_openable(path)]
+    names = [path.name for path in exports if is_openable(path, open_in_root)]
     return names + date_doubles(listed_files(folder, xer_files) or [], ticked)  # an unopenable one has no date
 
 
 def _names_in_baselines_folder(folder: Path) -> list[str]:
     """Return the files of the ``baselines`` subfolder that can be opened, as "baselines/<name>"."""
-    if not os.path.isdir(folder):
+    if not os.path.isdir(folder) or is_outside_root(folder):
         return []
-    inside = sorted([*(listed_files(folder, xer_files) or []), *(listed_files(folder, pmxml_files) or [])])
-    return [f"{BASELINES_FOLDER}/{path.name}" for path in inside if is_openable(path)]
+    return [
+        f"{BASELINES_FOLDER}/{path.name}" for path in _baseline_folder_files(folder) if is_openable(path, open_in_root)
+    ]
+
+
+def _baseline_folder_files(folder: Path) -> list[Path]:
+    """Return the .xer and P6 XML files of the ``baselines`` subfolder."""
+    return sorted([*(listed_files(folder, xer_files) or []), *(listed_files(folder, pmxml_files) or [])])
+
+
+def refused_baseline_links(session: MutableMapping | None = None) -> list[str]:
+    """Return what ``folder_baseline_names`` leaves out as a link outside the folder root, to say it.
+
+    The files, or "baselines" when the subfolder itself leads outside, whose files are then not listed.
+
+    The .xer files next to the updates are not here: the Files window refuses them and says so.
+    """
+    session = st.session_state if session is None else session
+    source: tuple = session.get("files_source") or ("none",)
+    if source[0] != "folder":
+        return []
+    root = Path(source[1]).expanduser()
+    subfolder = root / BASELINES_FOLDER
+    refused = [path.name for path in listed_files(root, pmxml_files) or [] if is_outside_root(path)]
+    if not os.path.isdir(subfolder):
+        return refused
+    if is_outside_root(subfolder):
+        return [*refused, BASELINES_FOLDER]
+    inside = _baseline_folder_files(subfolder)
+    return [*refused, *(f"{BASELINES_FOLDER}/{path.name}" for path in inside if is_outside_root(path))]
 
 
 def is_xml_name(name: str) -> bool:
@@ -102,7 +138,9 @@ def is_baseline_file_offered(env_path: str, exports: list[str]) -> bool:
     return not data_locked() or is_server_file(env_path) or bool(exports)
 
 
-def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, DiskFile]:
+def _disk_baseline_file(
+    path: Path, name: str = "", opener: Callable[[Path], BinaryIO] = open_read_only
+) -> tuple[str, DiskFile]:
     """Return a baseline file of the disk as (name, contents).
 
     ``name``: the one it is listed under in the folder ("baselines/<name>" in the subfolder, so that it never
@@ -110,7 +148,7 @@ def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, DiskFile]:
     kept while it does not change: a rerun reads none of it once its baseline is built, though every figure kept
     asks which file is in use. A P6 XML export runs to gigabytes and is never read whole.
     """
-    return name or path.name, DiskFile(path)
+    return name or path.name, DiskFile(path, opener)
 
 
 def _server_file(env_path: str) -> tuple[str, DiskFile] | None:
@@ -143,7 +181,7 @@ def _picked_folder_file(session: MutableMapping | None = None, exports: list[str
     if picked is None:
         return None
     session = st.session_state if session is None else session
-    return _disk_baseline_file(picked, session.get("bl_folder_file") or "")
+    return _disk_baseline_file(picked, session.get("bl_folder_file") or "", open_in_root)
 
 
 def separate_baseline_file(env_path: str | None, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:
@@ -201,7 +239,18 @@ def baseline_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile 
 
     Their names are secrets as the updates' are: what anonymizes a download reads them all.
     """
-    return [*separate_items(session), *((kept.file_name, kept.contents) for kept in _kept_items(session))]
+    return [(name, contents) for name, contents, _project_id in baseline_items_read(session)]
+
+
+def baseline_items_read(session: MutableMapping) -> list[tuple[str, bytes | DiskFile | RawXer, str | None]]:
+    """Return each ``baseline_items`` file with the id of the project read from it, None for its default one.
+
+    The separate file: the one picked in the window. A kept baseline: the one it was kept with.
+    """
+    picked = session.get("bl_file_project")
+    separate = [(name, contents, picked) for name, contents in separate_items(session)]
+    kept = [(held.file_name, held.contents, str(held.baseline.snapshot.project_id)) for held in _kept_items(session)]
+    return separate + kept
 
 
 def _separate_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:

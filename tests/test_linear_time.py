@@ -130,8 +130,9 @@ def test_a_folder_of_300_exports_has_its_headers_read_once(tmp_path, monkeypatch
     for file in files:
         file.touch()
     read: list[Path] = []
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", str(tmp_path))  # a file outside the root is not read
 
-    def load_header(path: Path) -> SimpleNamespace:
+    def load_header(path: Path, opener) -> SimpleNamespace:
         read.append(path)
         return SimpleNamespace(data_date=pd.Timestamp("2026-01-05"))
 
@@ -143,7 +144,8 @@ def test_a_folder_of_300_exports_has_its_headers_read_once(tmp_path, monkeypatch
 
 def test_the_headers_kept_are_bounded_and_the_oldest_goes_first(tmp_path, monkeypatch):
     monkeypatch.setattr(file_headers, "HEADERS_KEPT", 2)
-    monkeypatch.setattr(file_headers, "load_header", lambda path: SimpleNamespace(data_date=None))
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", str(tmp_path))
+    monkeypatch.setattr(file_headers, "load_header", lambda path, opener: SimpleNamespace(data_date=None))
     monkeypatch.setattr(file_headers.st, "session_state", {})
     for name in ("a.xer", "b.xer", "c.xer"):
         (tmp_path / name).touch()

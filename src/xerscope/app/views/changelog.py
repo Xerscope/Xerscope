@@ -85,6 +85,7 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
         "Category",
         [name for name in log["category"].cat.categories if name != "Project"],
         placeholder="All",
+        **ui.kept("cl_categories"),
         help="Keeps the changes of the picked categories (Scope, Dates, Relationships, Durations, Resources, "
         "Constraints…; the Project rows are never listed here). Empty keeps all.",
     )
@@ -92,12 +93,14 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
         "Change",
         sorted(counts["change"].unique()),
         placeholder="All",
+        **ui.kept("cl_kinds"),
         help="Keeps the picked kinds of change within the categories. "
         "Use it to list one kind, such as durations changed, on its own.",
     )
     search = search_column.text_input(
         "Search",
         placeholder="ID, name or WBS",
+        **ui.kept("cl_search"),
         max_chars=ui.FILTER_CHARS,
         help="Keeps the rows whose Task ID, name, WBS or field contains the text, ignoring case and accents. "
         "Use it to follow one task or one WBS branch.",
@@ -158,7 +161,7 @@ new_label = new_column.selectbox(
     "To (newer)",
     labels[1:],
     index=len(labels) - 2,
-    key="cl_new",
+    **ui.kept("cl_new"),
     help="The later of the two updates compared; the changes are read as To minus From. "
     "Use it with From to compare any two weeks, not only consecutive ones.",
 )
@@ -169,7 +172,7 @@ if st.session_state.get("cl_old") not in older_labels:
 old_label = old_column.selectbox(
     "From (older)",
     older_labels,
-    key="cl_old",
+    **ui.kept("cl_old"),
     help="The earlier of the two updates compared: only the updates before To are listed. The buttons below "
     "set it one, four updates back or to the first loaded.",
 )

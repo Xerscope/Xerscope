@@ -147,6 +147,49 @@ def test_the_description_of_a_value_is_read_after_the_value_itself():
     assert linked(("room b2/B2-105", "Peinture"))[:2] == ("linked", ("A1400",))
 
 
+SHARED = "several rooms have this name"
+ROOM_ONLY = '[p6]\nroom_code = "Room"\n'
+
+
+def two_offices(*tasks, milestones=()):
+    """Rooms 101 and 102, both described "Bureau"; ``tasks`` are (Activity ID, room)."""
+    rows = [todo(code, **({"task_type": "TT_FinMile"} if code in milestones else {})) for code, _room in tasks]
+    snapshot = snap(rows, codes=[(code, "Room", room) for code, room in tasks])
+    values = snapshot.code_values
+    values.loc[values["value"].isin(["101", "102"]), "name"] = "Bureau"
+    return snapshot
+
+
+def test_two_rooms_of_one_name_with_a_task_in_one_only_are_to_confirm():
+    # 102 is a room of the file with no candidate: it holds a milestone alone
+    snapshot = two_offices(("A1", "101"), ("M1", "102"), milestones={"M1"})
+    assert linked(("Bureau", ""), snapshot, ROOM_ONLY) == ("to confirm", ("A1",), f"{SHARED}, by the room alone")
+
+
+def test_one_name_under_two_buildings_is_two_rooms():
+    snapshot = snap([todo("A1"), todo("A2")], codes=[("A1", "Room", "BldgA/104"), ("A2", "Room", "BldgB/105")])
+    assert linked(("104", ""), snapshot, ROOM_ONLY)[0] == "linked"  # one 104 only
+    both = snap(
+        [todo("A1"), todo("M1", task_type="TT_FinMile")],
+        codes=[("A1", "Room", "BldgA/104"), ("M1", "Room", "BldgB/104")],
+    )
+    assert linked(("104", ""), both, ROOM_ONLY)[0] == "to confirm"
+
+
+def test_a_line_of_the_table_that_names_the_rooms_settles_them():
+    snapshot = two_offices(("A1", "101"), ("A2", "102"), ("A3", "103"))
+    text = ROOM_ONLY + '[rooms]\n"Bureau" = ["101", "103"]\n'
+    assert linked(("Bureau", ""), snapshot, text)[2] == "2 activities, by the room alone"
+    other = ROOM_ONLY + '[rooms]\n"Accueil" = ["101"]\n'
+    assert linked(("Bureau", ""), snapshot, other)[2] == "2 activities, by the room alone"
+    assert linked(("Accueil", ""), snapshot, other)[0] == "linked"
+
+
+def test_a_value_and_its_child_of_one_name_are_one_room():
+    snapshot = snap([todo("A1")], codes=[("A1", "Room", "B2/B2")])
+    assert linked(("B2", ""), snapshot, ROOM_ONLY)[0] == "linked"
+
+
 def test_a_line_of_the_table_replaces_the_same_name():
     text = P6 + '[lots]\n"ELEC" = ["CSA"]\n'
     assert linked(("B2-104", "ELEC"), text=text)[1] == ("A1200", "A1210")  # and not A1300, coded ELEC

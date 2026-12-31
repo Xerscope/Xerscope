@@ -340,7 +340,7 @@ Outside `analysis/`:
   drawn for the session (12 for activities, 8 for the other kinds; a code that would spell an
   original value is drawn again; two originals on one code are refused, `CodeClash`), project ids
   get new 9-digit ids drawn the same way, GUIDs new random GUIDs, names are rebuilt
-  from the new codes, costs set to 0, user, database and free text removed, unknown tables and columns
+  from the new codes, units of measure numbered (`Unit 1`), costs set to 0, user, database and free text removed, unknown tables and columns
   left out and named. The `note` column (the rules' notes) is kept with each Activity ID and
   file name in it renamed; the rules write nothing else of the file into a note. A download reads only its own files (the update shown, W-1 and W for the
   changelog and PPC, the baseline's file when it lists baseline fields, every file for Power BI
@@ -438,14 +438,15 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   checked. Without it, Streamlit runs `streamlit_app.py` alone and this file is never read.
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `base.code_picker`, `debug.expected_finish_forms`, `page.gantt_drawing`, `base.glossary`,
-  `base.reading`, `debug.recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no
-  app module;
+  `__init__`, `debug.expected_finish_forms`, `page.gantt_drawing`, `base.glossary`, `base.reading`,
+  `debug.recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no app module;
+  `base.code_picker` reads `base.ui`;
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
   `base.ui` reads `base.glossary`, `base.table_filters` and `base.theme`;
-  `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines`, `base.session` and
-  `base.file_headers` read `base.ui`;
+  `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines` and `base.session`
+  read `base.ui`;
+  `base.file_headers` reads `base.session` and `base.ui`;
   `baseline.kept_baselines` reads `base.session`;
   `baseline.baseline_file` reads `base.file_headers`, `baseline.kept_baselines` and `base.session`;
   `baseline.baseline_export` reads `baseline.baseline_file`, `base.session` and `baseline.xml_baselines`;
@@ -502,7 +503,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `fmt_date`, in the sidebar's data-date period `data_date_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`parsed_snapshot`, `cached_pmxml_index`),
   the digests, `session_cache`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
-  `XERSCOPE_FOLDER_ROOT`, else the folder of `XERSCOPE_DATA`, else the home directory).
+  `XERSCOPE_FOLDER_ROOT`, else the folder of `XERSCOPE_DATA`, else the home directory), and the one way a
+  file of a folder is opened (`open_in_root`: a link that leads outside the root is refused, CWE-59).
 - **`base/reading.py`:** reading the chosen files on worker processes (`read_updates`, `read_update`,
   `worker_count`, `store_of`); imports no Streamlit.
 - **`base/ui.py`:** the shared look (the page header and its context banner are in `page/state.py`): the KPI
@@ -723,7 +725,8 @@ sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─�
   the snapshot's frames: WBS nodes with their full code, their own code and their name, activity-code values, resources, the
   Activity IDs, the words of the activity names, whether the file has milestones and LOE, the data
   date). Every layer matches the sentence against these labels and nothing else; an id outside them
-  is dropped.
+  is dropped. A word of the names keeps the tasks whose ID or name writes it whole, singular or plural
+  (`ask/funnel.py: whole_words`); the page's Search field keeps any part of a word.
 - **The trade words are data, not code, and none ships with the package.** A company keeps them in
   the folder `XERSCOPE_LEXICON` names, outside the repository, as `[[group]] words = [...]` tables
   (every word of a group read as every other: "mécanique" finds "Mechanical & electrical"). A group adds

@@ -1,11 +1,11 @@
 """Star-schema export for Power BI (or any BI tool).
 
-    dim_snapshot (snapshot_idx)  1─*  fact_activity     (snapshot_idx, task_code)
+    dim_snapshot (snapshot_idx)  1─*  fact_activity     (snapshot_idx, task_code; activity_key)
                                  1─*  fact_relationship (snapshot_idx, pred_code, succ_code)
-                                 1─*  fact_assignment   (snapshot_idx, taskrsrc_id; task_code)
+                                 1─*  fact_assignment   (snapshot_idx, taskrsrc_id; task_code, activity_key)
 
-Relate on snapshot_idx; use task_code to follow one activity across weeks (and to join
-assignments to their activity).
+Relate on snapshot_idx. Join assignments to their activity on activity_key, one value per activity and update:
+a join on task_code adds up every update. task_code follows one activity across weeks.
 """
 
 from __future__ import annotations
@@ -26,6 +26,19 @@ Fmt = Literal["parquet", "csv"]
 
 
 def export_tables(store: SnapshotStore) -> dict[str, pd.DataFrame]:
+    return {name: _with_activity_key(table) for name, table in _store_tables(store).items()}
+
+
+def _with_activity_key(table: pd.DataFrame) -> pd.DataFrame:
+    """Return the table of activities or assignments with ``activity_key``, "<snapshot_idx>|<task_code>", last:
+    a Power BI relationship takes one column (Microsoft Learn, star schema). Another table as it is."""
+    if "task_code" not in table.columns:
+        return table
+    keys = table["snapshot_idx"].astype(str) + "|" + table["task_code"].astype(str)
+    return table.assign(activity_key=keys)
+
+
+def _store_tables(store: SnapshotStore) -> dict[str, pd.DataFrame]:
     return {
         "dim_snapshot": store.summary,
         "fact_activity": store.history,
@@ -70,9 +83,12 @@ def write_tables(store: SnapshotStore, out_dir: str | Path, fmt: Fmt = "parquet"
 def zip_tables(
     store: SnapshotStore, fmt: Fmt = "parquet", transform: Callable[[pd.DataFrame], pd.DataFrame] | None = None
 ) -> bytes:
-    """The export tables in one zip; ``transform`` (e.g. ``Anonymizer.frame``) is applied to each."""
-    tables = export_tables(store)
-    return zip_frames({name: transform(df) if transform else df for name, df in tables.items()}, fmt)
+    """The export tables in one zip; ``transform`` (e.g. ``Anonymizer.frame``) is applied to each, before
+    ``activity_key`` is made: it holds the Activity IDs as the table then writes them."""
+    tables = _store_tables(store)
+    return zip_frames(
+        {name: _with_activity_key(transform(df) if transform else df) for name, df in tables.items()}, fmt
+    )
 
 
 def zip_frames(frames: dict[str, pd.DataFrame], fmt: Fmt = "csv") -> bytes:

@@ -16,6 +16,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Export for Power BI: `fact_activity` and `fact_assignment` end with `activity_key`
+  (`<snapshot_idx>|<task_code>`), the one column to relate them on. The other columns are unchanged.
 - Changelog: expected finish, suspend and resume dates, external dates, remaining units, units per hour, lag,
   "drives dates" flag and resource calendar of an assignment, project calendar and planned start are compared: they
   move the finish. The counts of changes grow where these differ. A fall of the remaining units of started work is
@@ -153,6 +155,25 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- The choices made on a page (updates compared, week, PPC target, filters, **Ask the schedule** sentence, toggles,
+  column filters) are kept while other pages are read, until the files change; leaving a page by the menu dropped them.
+  A change of files now also puts the **Update** list back on the latest update.
+- Ask the schedule: a word read in the task names keeps the tasks whose ID or name holds it as a whole word,
+  singular or regular plural (words of three letters or more, English and French), no longer as a part of another word:
+  `test` leaves "Latest" out, `e2` leaves "E20" out, and `200` leaves "DN200" out. **Search** and the column filters are unchanged.
+- App: a file of the folder that is a link to a file outside the allowed root (`XERSCOPE_FOLDER_ROOT`) is
+  refused, with a message, as an update and as a baseline; it was listed and read (CWE-59). A link that stays under the
+  root is followed. The command line reads the paths it is given, as before.
+- Site items and `xerscope dalux`: the description of a Dalux item is no longer read; it can name people and nothing
+  used it. A column file that maps it still loads.
+- Site items and `xerscope dalux`: when two rooms share a name or a description and only one of them holds a task,
+  the item is *to confirm* and raises no DX-01 nor DX-02; it was linked to that task.
+- Anonymised XER extract: the units of measure, typed in P6, are written `Unit 1`, `Unit 2`; they left as typed.
+- Anonymised XER extract: a baseline file is named by the status date and the project xerscope reads in it
+  (`plan_start_date` when `last_recalc_date` is blank), not by its first `PROJECT` row.
+- Gantt **Table view** and Earned value's table of indices by update: total float, remaining duration and the indices
+  are numbers, so a number filter (`<=5`) keeps their rows and a sort reads 2, 9, 10. They were text: the filter kept
+  no row. An exact half is now rounded as in the other tables (0.25 reads 0.3).
 - App: a page run no longer adds an entry to Python's import path. The list grew at each interaction, for every
   session, until the app was restarted, and slowed the imports that followed.
 - A download whose notes name a baseline file of a generic name (`export.xml`) is written with the name replaced,

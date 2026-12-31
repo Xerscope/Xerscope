@@ -209,7 +209,7 @@ def test_no_module_takes_a_private_name_of_another():
 APP = Path(__file__).resolve().parents[1] / "src" / "xerscope" / "app"
 APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
-    "base.code_picker": set(),
+    "base.code_picker": {"base.ui"},
     "debug.expected_finish_forms": set(),
     "page.gantt_drawing": set(),
     "base.glossary": set(),
@@ -223,7 +223,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "page.activity_details": {"base.ui"},
     "baseline.xml_baselines": {"base.ui"},
     "base.session": {"base.ui"},
-    "base.file_headers": {"base.ui"},
+    "base.file_headers": {"base.session", "base.ui"},
     "baseline.kept_baselines": {"base.session"},
     "baseline.baseline_file": {"base.file_headers", "baseline.kept_baselines", "base.session"},
     "baseline.baseline_export": {"baseline.baseline_file", "base.session", "baseline.xml_baselines"},
