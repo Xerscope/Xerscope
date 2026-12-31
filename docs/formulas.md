@@ -876,7 +876,7 @@ contemporaneous critical path of each time slice.
 | longest path of an update | the activities P6 flagged (`TASK.driving_path_flag`, P6's Longest Path column) that are not complete; when the file flags none, the recalculated longest path (`cpm.schedule`), not complete; `source` = `P6 longest path` / `recalculated` / `none` (no flag and the file cannot be scheduled) |
 | `driving_tasks(snapshot, is_p6_only)` | the same activities, called driving ("longest path defines the sequence of driving activities that determine the project end date", Oracle P6 help, About Critical Path Activities; "the longest path is also referred to as the driving path", GAO-16-89G p. 78); `is_p6_only`: those P6 flagged and no other, none when it flagged none |
 | `change` of an activity on the path of either update | `stayed` (on both), `entered` (on the later only), `left: finished` (complete in the later), `left: still open` (in the later update, not complete, off its path: the path switched away from it), `left: deleted` (not in the later update) |
-| `path_changes` row | `change`, `float_before_d` (P6's `total_float_d` in the earlier update), then the standard activity columns (`populations.ACTIVITY_COLS`, `total_float_d` the later update's); a deleted activity shows the earlier update's, without a float after |
+| `path_changes` row | `change`, `float_before_d` (P6's `total_float_d` in the earlier update), then the standard activity columns (`populations.ACTIVITY_COLS`, `total_float_d` the later update's); a deleted activity shows the earlier update's, without a float after; the page adds the first remaining duration of 5.11 |
 | `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ |
 | `path_commitments(old, new)` | the rows of `progress.committed(old, new)` (section 4, PPC) whose activity is on the longest path of `old`, the update that made the commitment, and still in `new` |
 | `ppc_week`, `path_committed`, `path_kept`, `ppc_path` (in `path_churn`) | `ppc_week = 100 × kept / committed` over every commitment still in the later update, as the PPC page; the same over `path_commitments`; blank when nothing was committed. PPC counts every commitment alike; Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC) note it does not account for the criticality of a task. Restricting it to the longest path is xerscope's reading, not a published metric |
@@ -994,54 +994,41 @@ It is computed on a button, one recalculation per task: on a project of 3,243 ta
 of 120 on the path; on a public file of 4,217 tasks, 1.1 s for 2 out of 133 (one core, December 2026). Where every task is
 recalculated, count about 0.2 s for each on files of that size.
 
-### 5.11 Duration cuts followed (analysis/updates/duration_cuts.py)
+### 5.11 Shortened remaining durations (analysis/updates/duration_cuts.py)
 
-A recovery is often a list of remaining durations made shorter before the work starts. The changelog shows each
-cut in the week it is made; this reading follows it to its outcome. It is xerscope's own: no source defines it,
-so it gives counts and dates, no ratio, no score and no threshold (ADR-0041).
+A finish can improve because remaining durations were made shorter before the work starts. The half-step of 5.1 shows
+it in the week it is done and reads 0.0 the week after; this reading keeps it in sight, on the Delay analysis page, for
+as long as the tasks are not started. UFGS 01 32 01.00 10 (August 2026),
+[Project Schedule](https://www.wbdg.org/FFC/DOD/UFGS/UFGS%2001%2032%2001.00%2010.pdf), 3.9.1, names it among the means
+of "Artificially improving progress": "revising the schedule logic, modifying, or adding constraints, shortening
+activity durations, or changing calendars", and asks for "the basis for any logic, constraint, duration, and calendar
+changes used in the creation of the recovery plan": for that plan, not for every update. The page judges nothing: the
+count and the finish are xerscope's own, with no ratio, no score and no threshold (ADR-0041).
 
 | Quantity | Definition |
 |---|---|
-| updates | in the order of their status dates; the last one is the update read, the first one loaded is the reference |
-| population | the tasks of the update read, not started in at least one update; milestones, levels of effort and WBS summaries left out |
-| first, planned | remaining duration (`remain_drtn_hr_cnt`) in the first and in the last update where the task is not started. Before the start, "the remaining duration is the same as the planned duration" (Durations Columns, below) |
-| cut | first − planned, when over 1 minute. A cut undone since is no cut; a cut made in several steps is one |
-| actual duration | working hours, on the task's calendar, from the actual start to the actual finish, or to the status date while in progress, less the working hours suspended: from suspend to resume when both dates exist; while in progress, to the status date when the resume date is missing or later. Blank for work in progress in a file with no status date |
-| outcome, not started | `to come` |
-| outcome, in progress | `under way`; `under way, already longer` when the actual duration is over planned + 1 minute: whatever comes next, the cut is not kept |
-| outcome, complete | `kept`: actual ≤ planned + 1 minute; `lost`: actual ≥ first − 1 minute; `partly kept` between; `actual dates missing` when one is |
-| days | `first_d`, `planned_d`, `cut_d`, `actual_d`: hours / hours per day of the task's calendar in the update read. The outcome is decided in hours; `cut_hr` is the cut in hours, before the days are rounded |
-| order of the rows | to come; under way, already longer; under way; kept; partly kept; lost; actual dates missing; then the largest cut, then Activity ID |
-| finish without the cuts to come (`finish_without_cuts`) | finish of `cpm.schedule(extra_hours)` with the `cut_hr` of every cut `to come` added back to its remaining duration, one shortened by an expected finish included; `shift_wd` = `finish_move_wd` from the recalculated finish, days lost negative. No cut to come: the finish itself, 0.0 |
-| tasks not cut (`uncut_durations_kept`) | complete, both actual dates, first and planned 1 minute apart at most: how many have actual ≤ planned + 1 minute, and how many there are. Uncut tasks overrun too: the cuts kept are read beside them |
+| updates | in the order of their status dates, from the first one loaded to the update read |
+| population | the tasks not started in the update read; milestones, levels of effort and WBS summaries left out |
+| first remaining duration (`first_d`, column "First remaining duration (wd)") | remaining duration (`remain_drtn_hr_cnt`) in the first update that shows the task not started: the first one loaded, or the one the task was added in. Before the start, "the remaining duration is the same as the planned duration" (Oracle, P6 EPPM 26 help, [Durations Columns](https://docs.oracle.com/cd/G48897_01/p6help/en/47223.htm)) |
+| shortened | first remaining duration − the one in the update read (`planned_d`), when over 1 minute. A duration given back since is not shortened; one shortened in several steps is one |
+| days | `first_d`, `planned_d`, `cut_d`: hours / hours per day of the task's calendar in the update read. `cut_hr` is the difference in hours, before the days are rounded |
+| finish with the first durations (`finish_without_cuts`) | finish of `cpm.schedule(extra_hours)` with the `cut_hr` of every shortened task added back to its remaining duration, one shortened by an expected finish included; `shift_wd` = `finish_move_wd` from the recalculated finish, days lost negative. None shortened: the finish itself, 0.0 |
+| the sentence of the page | written when one task at least is shortened. The finish it compares with is the card "Finish shown", recalculated; the sentence says "recalculated" when `new_engine_gap_wd` (5.1) is not 0. The finish "stays" when the two are the same to the minute. On the same day it gives their hours ("at 14:00 on 21 May 2026, not at 12:00"), else their days. The shift is written to 0.1 wd, "less than 0.1 wd" when that rounds to 0.0: a few minutes, or days the project calendar does not work |
 
-Worked example (`test_a_cut_is_partly_kept_when_the_work_took_longer_than_planned_and_less_than_at_first`), 8 h a
-day, Monday to Friday: 80 h in the first update, 56 h in the second, not started in both: first 10 d, planned 7 d,
-cut 3 d. Worked from Monday 9 to Wednesday 18 February 2026, 17:00: 8 days, 64 h. 56 < 64 < 80: partly kept.
-
-Sources of the actual duration, and their versions:
-
-- Oracle, P6 EPPM 26 help, [Durations Columns](https://docs.oracle.com/cd/G48897_01/p6help/en/47223.htm):
-  "The total working time from the activity Actual Start date to the Actual Finish date for completed activities,
-  or the total working time from the Actual Start date to the data date for in-progress activities. The actual
-  working time is computed using the activity's calendar."
-- Oracle, P6 Professional 24 help,
-  [Suspend or resume an activity's progress](https://docs.oracle.com/cd/F88968_01/client_help/en_US/suspend_or_resume_an_activity_s_progress.htm):
-  "The amount of time an activity's progress is suspended is considered nonworktime". The page of version 26 could
-  not be read.
+Worked example (`test_the_sentence_gives_the_count_and_the_finish_with_the_first_durations`), 8 h a day, Monday to
+Friday, read on Monday 18 May 2026: A had 40 h left in the first update and has 16 h; Z (16 h) follows it. The finish is
+Thursday 21 May. With 40 h, A ends on Friday 22 and Z on Tuesday 26 May: Friday, Monday and Tuesday lost, −3.0 wd.
 
 Limits:
 
-- The actual duration is counted on the task's calendar, as P6 does, also for a Resource Dependent task whose
-  planned duration came from the calendars of its resources.
-- A cut made in the very week the work started is not seen: the update that would show it shows the task started.
-- An expected finish shortens a remaining duration by itself, and reads as a cut.
+- A duration shortened in the very week the work started is not seen: the update that would show it shows the task
+  started.
+- An expected finish shortens a remaining duration by itself, and reads as shortened.
 - A task whose Activity ID changed starts a new history.
-- A stop nobody recorded counts as work.
-- "Kept" compares durations only: a task can keep its cut and finish late.
-- The engine's own limits (5.1, `engine_gap_wd`) apply to the finish without the cuts to come.
+- The first update loaded is the reference, not the baseline: loading older updates can change the count.
+- The engine's own limits (5.1, `engine_gap_wd`) apply to the finish with the first durations.
 
-Pinned by tests/test_duration_cuts.py, on schedules counted by hand.
+Pinned by tests/test_duration_cuts.py and tests/test_shortened_durations_page.py, on schedules counted by hand.
 
 ## 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`)
 

@@ -1574,28 +1574,25 @@ Table 16. Steps of the half-step reading
 - **Code**: `analysis/updates/longest_path.py`, `path_commitments`, `path_churn`.
 - **Deeper reading**: Formulas 5.2.
 
-### Duration cuts followed
+### Shortened remaining durations
 
-- **Identifier**: `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`, `outcome`, `actual_d`);
-  `finish_without_cuts` (`date`, `shift_wd`); `uncut_durations_kept`.
-- **Shown**: on no page; read from the code.
-- **Formula**: cut = remaining duration in the first update where the task is not started − the same
-  in the last one, when over 1 minute. Actual duration = working hours from the actual start to the
-  actual finish, or to the data date while in progress, less the time suspended, on the task's
-  calendar. Outcome: `to come`, `under way`, `under way, already longer` (actual over planned),
-  `kept` (actual ≤ planned), `lost` (actual ≥ first), `partly kept` between, `actual dates missing`;
-  one minute of tolerance. Finish without the cuts to come: the update recalculated with every cut
-  `to come` added back; `shift_wd` = −(working days from the recalculated finish to it), on the
-  project calendar.
-- **Funnel**: activities of the last update → not milestone, not level of effort → not started in one
-  update at least → cut by more than 1 minute. Beside them, the tasks neither cut nor increased →
-  complete, with both actual dates → counted: no longer than planned.
-- **Target and status**: none.
-- **Needs**: two updates; one alone holds no cut.
-- **Source**: xerscope; Oracle P6 EPPM 26 help, Durations Columns, and P6 Professional 24 help,
-  Suspend or resume an activity's progress, for the actual duration.
+- **Identifier**: `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`); `finish_without_cuts`
+  (`date`, `shift_wd`); column `first_remaining_d`.
+- **Shown**: **Delay analysis** page, sentence under the cards, only when a task is shortened;
+  section **Longest path**, column **First remaining duration (wd)**.
+- **Formula**: shortened by = remaining duration in the first update where the task is not started −
+  the same in the update read, when over 1 minute. Finish with the first durations: the update
+  recalculated with these hours added back; `shift_wd` = −(working days from the recalculated finish
+  to it), on the project calendar.
+- **Funnel**: activities of the update read → not milestone, not level of effort → not started →
+  shortened by more than 1 minute.
+- **Target and status**: none. The column is blank for a task started or not shortened.
+- **Needs**: two updates.
+- **Source**: UFGS 01 32 01.00 10, 3.9.1, for the shortening of activity durations; Oracle P6 EPPM 26
+  help, Durations Columns, for the remaining duration before the start; xerscope for the count and
+  the finish.
 - **Code**: `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`,
-  `uncut_durations_kept`.
+  `first_remaining_d`.
 - **Deeper reading**: Formulas 5.11.
 
 ## Earned value and Earned Schedule

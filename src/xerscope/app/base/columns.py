@@ -515,6 +515,12 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
             "docs/formulas.md §5.7."
         ),
     ),
+    "first_remaining_d": (
+        "First remaining duration (wd)",
+        "d1",
+        "Remaining duration in the first update loaded that holds the task not started, in days of its calendar. Blank "
+        "when the task has started or is not shorter now. Source: UFGS 01 32 01.00 10, 3.9.1.",
+    ),
     "path_source": ("Path read from", "text", ""),
     "on_path": ("On the path", "int", ""),
     "stayed": ("Stayed", "int", ""),

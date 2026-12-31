@@ -86,6 +86,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   working days the finish comes forward if this task's remaining duration were 0, largest first (S. Devaux's term, by
   recalculation). Blank for a level of effort, a milestone or a complete task, and when the recalculated finish is not
   P6's.
+- Delay analysis: the remaining durations shortened before the start. Under the cards, when there are any: how many tasks
+  not started have a shorter remaining duration than in the first update loaded, and the finish with their first
+  durations beside the finish shown. In the table **Longest path**, the column **First remaining duration (wd)**, blank
+  for a task not shortened. Source of the term: UFGS 01 32 01.00 10, 3.9.1, "shortening activity durations".
 
 ### Changed
 

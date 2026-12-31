@@ -8,6 +8,7 @@ from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.schedule.recovery.finish_levers import critical_path_drags_wd
 from xerscope.analysis.updates.delay_by_code import delay_by_code
+from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts, first_remaining_d
 from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
@@ -103,6 +104,47 @@ def show_kpis(read, new) -> None:
             ("Tasks matched", f"{read.matched}", f"{read.added} added, {read.deleted} deleted"),
         ],
         formulas=KPI_FORMULAS,
+    )
+
+
+def finish_with_first_durations(read, without_cuts) -> str:
+    """Set the finish of ``without_cuts`` against the finish shown, called recalculated when that one is not P6's.
+
+    On the same day, the hours tell them apart. The two finishes are compared, not ``shift_wd``: 2 minutes, or a
+    Sunday against a Saturday, move the finish by 0.0 working day.
+    """
+    finish = "finish" if read.new_engine_gap_wd == 0.0 else "recalculated finish"
+    day, day_shown = ui.fmt_date(without_cuts.date), ui.fmt_date(read.new_finish)
+    if without_cuts.date == read.new_finish:
+        return f"the {finish} stays {day_shown}"
+    shift = written_shift(without_cuts.shift_wd)
+    if day == day_shown:
+        return f"the {finish} is at {without_cuts.date:%H:%M} on {day}, not at {read.new_finish:%H:%M} ({shift})"
+    return f"the {finish} is {day}, not {day_shown} ({shift})"
+
+
+def written_shift(shift_wd) -> str:
+    """Write the shift of a finish that moved: never 0.0, which would say that it did not."""
+    if round(abs(shift_wd), 1) == 0.0:
+        return "less than 0.1 wd"
+    return ui.SHIFT_WD_FORMAT.format(shift_wd)
+
+
+def show_shortened_durations(read, new, cuts, first_update) -> None:
+    """Say how many tasks not started have a shorter remaining duration than at first, and the finish without that.
+
+    Nothing when there is none. ``cuts``: the rows of ``duration_cuts`` since ``first_update``, read on ``new``.
+    """
+    if cuts.empty:
+        return
+    without_cuts = memo(("forensics_without_cuts", new.label), finish_without_cuts, new, cuts, baseline=False)
+    tasks, first_durations = f"{len(cuts)} tasks", "their first durations"
+    if len(cuts) == 1:
+        tasks, first_durations = "1 task", "its first duration"
+    st.markdown(
+        f"Remaining duration shortened on {tasks} not started since the first update loaded "
+        f"({ui.fmt_date(first_update.data_date)}). With {first_durations} "
+        f"{finish_with_first_durations(read, without_cuts)}."
     )
 
 
@@ -271,9 +313,14 @@ def rows_with_drag(changes, read, old, new):
     return with_drags(changes, drags_wd)
 
 
-def show_longest_path(read, old, new) -> None:
-    """Tasks that entered or left the longest path since the previous update, then the table."""
+def show_longest_path(read, old, new, cuts) -> None:
+    """Tasks that entered or left the longest path since the previous update, then the table.
+
+    ``cuts``, the rows of ``duration_cuts`` read on ``new``, give the first remaining duration beside the current one.
+    """
     changes = path_changes(old, new)
+    after_remaining = changes.columns.get_loc("remaining_d") + 1
+    changes.insert(after_remaining, "first_remaining_d", first_remaining_d(changes["task_code"], cuts))
     counts = change_counts(changes)
     ui.section(
         "Longest path",
@@ -362,11 +409,13 @@ except ScheduleError as error:
     st.stop()
 show_case(new)
 show_engine_gap(read, old, new)
+cuts = memo(("forensics_cuts", new.label), duration_cuts, list(store)[: new_index + 1], baseline=False)
 show_kpis(read, new)
+show_shortened_durations(read, new, cuts, store.first)
 show_steps(read, old, new)
 show_by_code(old, new)
 show_horizon(old, new)
-show_longest_path(read, old, new)
+show_longest_path(read, old, new, cuts)
 show_path_commitments(old, new)
 show_series(store)
 show_path_series(store)
