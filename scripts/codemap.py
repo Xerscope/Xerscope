@@ -1,6 +1,6 @@
 """Write docs/codemap.md: one row per module of src/xerscope, with its layer, role and links.
 
-For each module: its layer (``LAYERS`` of tests/test_architecture.py), the first line of its
+For each module: its layer (declared in docs/architecture.toml), the first line of its
 docstring, the modules of xerscope it imports and those importing it, and the test files
 that reach it. Imports are read as tests/test_architecture.py reads them (``imported_names``):
 every form, relative included, inside functions too.
@@ -43,8 +43,8 @@ fails when a module is missing or the file is stale: rerun the script and commit
 
 Read [architecture.md](architecture.md) for the walkthrough; this page is the index."""
 
-MODULES_NOTE = """Paths are relative to `src/xerscope/`, module names to `xerscope`. Layer: the entry of
-`LAYERS` in `tests/test_architecture.py`. Role: the first line of the module's docstring.
+MODULES_NOTE = """Paths are relative to `src/xerscope/`, module names to `xerscope`. Layer: its entry in
+`docs/architecture.toml`. Role: the first line of the module's docstring.
 Imports and Imported by: modules of xerscope only, every import form, inside functions too.
 Tests: the `tests/test_*.py` files that import the module or a name from it, or name its file
 (`views/health.py`, as the page tests open a page)."""
@@ -155,7 +155,7 @@ def table(package: str, members: list[Module], imported_by, tests) -> str:
     for module in members:
         cells = [
             f"`{module.path}`",
-            f"`{module.layer}`" if module.layer in LAYERS else f"`{module.layer}` (not in LAYERS)",
+            f"`{module.layer}`" if module.layer in LAYERS else f"`{module.layer}` (not declared)",
             module.role.replace("|", "\\|"),
             _names(module.imports),
             _names(imported_by[module.name]),

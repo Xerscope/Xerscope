@@ -2,43 +2,16 @@
 
 import ast
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
 
 SRC = Path(__file__).parents[1] / "src" / "xerscope"
 
-LAYERS = {  # layer -> exactly what it imports from the other layers
-    "__init__": set(),
-    "config": set(),  # tunable defaults: imports nothing of xerscope
-    "csv_safe": set(),  # docs/architecture.md: "csv_safe.py imports nothing of xerscope"
-    "xer": {"config"},
-    "dalux": set(),  # reads its own file format: imports nothing of xerscope
-    "store": {"xer", "config"},
-    "export": {"store", "config", "csv_safe"},
-    "own_words": {"xer"},
-    "anonymize": {"xer", "export", "own_words"},
-    "analysis": {"xer", "store", "dalux.P6Names", "dalux.matching_text"},
-    "viz": {"config", "analysis.schedule.wbs.ROOT"},
-    "report": {"store", "xer", "analysis", "viz"},
-    "verify": {"xer", "analysis.schedule.cpm", "config"},
-    "crosscheck": {"verify"},
-    "sample": {"xer", "analysis.schedule.cpm", "config", "sample_units"},
-    "sample_units": set(),
-    "app": {"xer", "store", "analysis", "viz", "export", "anonymize", "report", "dalux", "config"},
-    "cli": {
-        "xer",
-        "store",
-        "analysis",
-        "export",
-        "report",
-        "sample",
-        "verify",
-        "crosscheck",
-        "dalux",
-        "app.debug.diagnostic",
-        "config",
-    },
+DECLARED = Path(__file__).parents[1] / "docs" / "architecture.toml"
+LAYERS = {  # layer -> exactly what it imports from the other layers, as declared
+    layer: set(entry["uses"]) for layer, entry in tomllib.loads(DECLARED.read_text(encoding="utf-8"))["layers"].items()
 }
 
 

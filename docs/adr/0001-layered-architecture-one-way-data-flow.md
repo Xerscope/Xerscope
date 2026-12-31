@@ -42,7 +42,7 @@ Three forces push against that direction:
 ## Decision
 
 Data flows one way, from the file to the pages, and each layer imports only the layers below
-it. `LAYERS` in `tests/test_architecture.py` is the single list; it holds, for each layer,
+it. `LAYERS` in `tests/test_architecture.py` is the single list (read from `docs/architecture.toml` since ADR-0059); it holds, for each layer,
 **exactly** what it imports from the other layers:
 
 | Layer | Imports (exactly) |

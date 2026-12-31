@@ -1,0 +1,777 @@
+# The architecture of xerscope. This file decides and the code follows: tests/test_declared_architecture.py and
+# tests/test_architecture.py refuse a difference, `uv run python scripts/architecture.py` lists them.
+#
+# - layers: what each part of src/xerscope imports of the others, exactly.
+# - pages, commands: the features. `uses`: the calculations (functions, classes) they name themselves; what those
+#   call in turn is read in the code. `panels`: the parts of the app they share with other pages.
+# - panels: the parts that name a calculation, and which.
+# - unattached: a public calculation that nothing uses, and why it stays.
+
+[layers.__init__]
+role = "The package itself: its version."
+uses = []
+
+[layers.config]
+role = "The defaults no standard owns."
+uses = []
+
+[layers.csv_safe]
+role = "A cell that a spreadsheet would run as a formula, made harmless."
+uses = []
+
+[layers.xer]
+role = "A .xer or P6 XML file to a typed Snapshot, calendars included. The one place that knows P6's columns."
+uses = ["config"]
+
+[layers.dalux]
+role = "A Dalux list export, read."
+uses = []
+
+[layers.store]
+role = "The updates of one project, in the order of their data dates."
+uses = ["config", "xer"]
+
+[layers.export]
+role = "The star schema for Power BI and the CSV files."
+uses = ["config", "csv_safe", "store"]
+
+[layers.own_words]
+role = "The words of a schedule that are its own, for the anonymised copy."
+uses = ["xer"]
+
+[layers.anonymize]
+role = "A copy of a file without its names."
+uses = ["export", "own_words", "xer"]
+
+[layers.analysis]
+role = "Every calculation, one folder per kind of comparison. Knows nothing of pages."
+uses = ["dalux.P6Names", "dalux.matching_text", "store", "xer"]
+
+[layers.viz]
+role = "Tables to charts: Gantt, curves, logic graph."
+uses = ["analysis.schedule.wbs.ROOT", "config"]
+
+[layers.report]
+role = "The weekly and monthly report, as HTML."
+uses = ["analysis", "store", "viz", "xer"]
+
+[layers.verify]
+role = "MPXJ and the held-out P6 results, as second opinions."
+uses = ["analysis.schedule.cpm", "config", "xer"]
+
+[layers.crosscheck]
+role = "xerscope against MPXJ on the same file."
+uses = ["verify"]
+
+[layers.sample]
+role = "The demo project, with findings planted."
+uses = ["analysis.schedule.cpm", "config", "sample_units", "xer"]
+
+[layers.sample_units]
+role = "The units of the demo project."
+uses = []
+
+[layers.app]
+role = "The Streamlit pages, and what they share: files opened, baseline chosen, tables, sign-in. No calculation."
+uses = ["analysis", "anonymize", "config", "dalux", "export", "report", "store", "viz", "xer"]
+
+[layers.cli]
+role = "The command line: one function per command, the same calculations as the pages."
+uses = [
+    "analysis",
+    "app.debug.diagnostic",
+    "config",
+    "crosscheck",
+    "dalux",
+    "export",
+    "report",
+    "sample",
+    "store",
+    "verify",
+    "xer",
+]
+
+[pages.overview]
+title = "Overview"
+section = "Overview"
+question = "Where does the project finish, how does it perform, what to look at first?"
+panels = [
+    "app.access.sign_in",
+    "app.base.session",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.files.loading",
+    "app.page.cache",
+    "app.page.state",
+]
+uses = [
+    "analysis.quality.checks.score.standard_score",
+    "analysis.quality.explain.critical.critical_definition",
+    "analysis.updates.progress.variances.finish_shift_since_first",
+]
+
+[pages.gantt]
+title = "Gantt & WBS"
+section = "Schedule"
+question = "What does the plan look like, and what drives an activity?"
+panels = [
+    "app.access.sign_in",
+    "app.base.code_picker",
+    "app.base.session",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.activity_details",
+    "app.page.ask_field",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.gantt_drawing",
+    "app.page.sets",
+    "app.page.state",
+    "app.page.task_panel",
+]
+uses = [
+    "analysis.quality.checks.result.CheckResult",
+    "analysis.quality.standards.builtin_standards",
+    "analysis.quality.task_selection.TaskSelection",
+    "analysis.quality.task_selection.with_sequence",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.task_filters.branch_tasks",
+    "analysis.schedule.task_filters.dated_within",
+    "analysis.schedule.task_filters.filtered_tasks",
+    "analysis.schedule.wbs.path_to",
+    "analysis.schedule.wbs.rollup",
+    "analysis.schedule.wbs.subtree_ids",
+    "analysis.updates.activity_trail.logic_by_update",
+    "analysis.updates.changelog.comparison.changelog",
+    "analysis.updates.logic_graph.links_with_driving",
+    "analysis.updates.logic_graph.logic_graph",
+    "analysis.updates.logic_history.change_by_update",
+    "analysis.updates.logic_history.task_by_update",
+    "analysis.updates.longest_path.driving_tasks",
+    "analysis.updates.relationship_changes.RelationshipChanges",
+    "analysis.updates.relationship_changes.relationship_changes",
+    "analysis.updates.relationship_changes.relationships_awaited",
+]
+
+[pages.tasks]
+title = "Tasks"
+section = "Schedule"
+question = "Which activities, with which dates and floats?"
+panels = [
+    "app.access.sign_in",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.activity_details",
+    "app.page.ask_field",
+    "app.page.cache",
+    "app.page.gantt_drawing",
+    "app.page.state",
+    "app.page.task_panel",
+]
+uses = ["analysis.schedule.wbs.rollup"]
+
+[pages.milestones]
+title = "Milestone trend"
+section = "Schedule"
+question = "How did each milestone move, update after update?"
+panels = ["app.base.ui", "app.baseline.baselines", "app.page.ask_field", "app.page.cache", "app.page.state"]
+uses = [
+    "analysis.against_baseline.evm.series.plan_before",
+    "analysis.updates.progress.milestones.codes_to_follow",
+    "analysis.updates.progress.milestones.milestone_codes",
+    "analysis.updates.progress.milestones.milestone_slips",
+    "analysis.updates.progress.milestones.milestone_trend",
+    "analysis.updates.progress.milestones.milestones_against_baseline",
+    "analysis.updates.progress.milestones.plotted_trend",
+]
+
+[pages.changelog]
+title = "Changelog"
+section = "Changes"
+question = "What changed between two updates?"
+panels = [
+    "app.base.session",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.ask_field",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.state",
+]
+uses = [
+    "analysis.schedule.baseline.renumbering.renumbered",
+    "analysis.schedule.task_filters.rows_of_tasks",
+    "analysis.schedule.task_filters.search_mask",
+    "analysis.updates.changelog.comparison.changelog",
+    "analysis.updates.changelog.counts.category_totals",
+    "analysis.updates.changelog.counts.forecast_finish",
+    "analysis.updates.changelog.counts.headline_counts",
+    "analysis.updates.changelog.counts.summary",
+    "analysis.updates.changelog.counts.weekly_change_counts",
+    "analysis.updates.changelog.counts.weekly_change_matrix",
+]
+
+[pages.forensics]
+title = "Delay analysis"
+section = "Changes"
+question = "Did the finish move because of progress, or because the plan was changed?"
+panels = [
+    "app.base.session",
+    "app.base.ui",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.sets",
+    "app.page.state",
+]
+uses = [
+    "analysis.schedule.baseline.renumbering.renumbered",
+    "analysis.schedule.cpm.errors.ScheduleError",
+    "analysis.updates.delay_by_code.delay_by_code",
+    "analysis.updates.delay_by_code.half_step_and_delays",
+    "analysis.updates.forensics.finish_holder.finish_case",
+    "analysis.updates.forensics.finish_holder.longest_path_float_d",
+    "analysis.updates.forensics.horizon.revisions_by_horizon",
+    "analysis.updates.forensics.reading.HalfStep",
+    "analysis.updates.forensics.reading.half_step",
+    "analysis.updates.forensics.series.half_step_series",
+    "analysis.updates.longest_path.change_counts",
+    "analysis.updates.longest_path.longest_path",
+    "analysis.updates.longest_path.longest_path_funnel",
+    "analysis.updates.longest_path.path_changes",
+    "analysis.updates.longest_path.path_churn",
+    "analysis.updates.longest_path.path_commitments",
+    "analysis.updates.progress.ppc.kept_count",
+]
+
+[pages.earned_value]
+title = "Earned value"
+section = "Progress"
+question = "Is the work earned at the pace of the baseline, and where does it end?"
+panels = [
+    "app.base.code_picker",
+    "app.base.session",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.state",
+]
+uses = [
+    "analysis.against_baseline.confidence.changed_tasks",
+    "analysis.against_baseline.confidence.confidence_pct",
+    "analysis.against_baseline.confidence.confidence_reading",
+    "analysis.against_baseline.confidence.tasks_since_baseline",
+    "analysis.against_baseline.earned_schedule_min_max.EarnedScheduleMinMax",
+    "analysis.against_baseline.earned_schedule_min_max.earned_schedule_min_max",
+    "analysis.against_baseline.ev_anomalies.ev_anomalies",
+    "analysis.against_baseline.ev_since_baseline.gains_since_baseline",
+    "analysis.against_baseline.ev_since_baseline.pace_held",
+    "analysis.against_baseline.evm.activity_values.earned",
+    "analysis.against_baseline.evm.curves.forecast_curve",
+    "analysis.against_baseline.evm.curves.pv_curve",
+    "analysis.against_baseline.evm.etc_techniques.etc_settings",
+    "analysis.against_baseline.evm.etc_techniques.etc_technique_counts",
+    "analysis.against_baseline.evm.etc_techniques.settings_using_pf",
+    "analysis.against_baseline.evm.plan_reached.EarnedSchedule",
+    "analysis.against_baseline.evm.plan_reached.copied_lag",
+    "analysis.against_baseline.evm.plan_reached.earned_schedule",
+    "analysis.against_baseline.evm.point.ev_point",
+    "analysis.against_baseline.evm.point.priced_assignment_count",
+    "analysis.against_baseline.evm.series.bei_series",
+    "analysis.against_baseline.evm.series.change_since_previous",
+    "analysis.against_baseline.evm.series.evm_series_on_own_baselines",
+    "analysis.against_baseline.evm.series.update_and_baseline_of_code",
+    "analysis.against_baseline.evm.series.update_and_previous",
+    "analysis.against_baseline.evm.weekly.baseline_changes",
+    "analysis.against_baseline.evm.weekly.gain_ratio",
+    "analysis.against_baseline.evm.weekly.gains_since_first",
+    "analysis.against_baseline.evm.weekly.moving_window",
+    "analysis.against_baseline.evm.weekly.spi_by_window",
+    "analysis.against_baseline.evm.weekly.spi_of_weeks",
+    "analysis.against_baseline.evm.weekly.weekly_gains",
+    "analysis.against_baseline.evm.weekly.weeks_in_window",
+    "analysis.against_baseline.evm.weekly.window_weeks",
+    "analysis.against_baseline.variance_by_group.group_of_tasks",
+    "analysis.against_baseline.variance_by_group.variance_by_group",
+    "analysis.against_baseline.variance_by_group.variance_reading",
+    "analysis.against_baseline.week_by_week.tasks_of_the_weeks",
+    "analysis.against_baseline.week_by_week.weeks_on_their_schedule",
+    "analysis.quality.standards.builtin_standards",
+    "analysis.readings.baseline_change_text",
+    "analysis.readings.calendar_days_after",
+    "analysis.readings.es_min_max_reading",
+    "analysis.readings.p6_finish_reading",
+    "analysis.readings.schedule_reading",
+]
+
+[pages.ppc]
+title = "PPC & progress"
+section = "Progress"
+question = "Were last week's commitments kept, and what is ready next?"
+panels = [
+    "app.base.code_picker",
+    "app.base.session",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.ask_field",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.sets",
+    "app.page.state",
+]
+uses = [
+    "analysis.against_baseline.baseline_lookahead.dates_asked_funnel",
+    "analysis.against_baseline.baseline_lookahead.given_count",
+    "analysis.against_baseline.baseline_lookahead.late_funnel",
+    "analysis.against_baseline.baseline_lookahead.lookahead_reading",
+    "analysis.schedule.wbs.tree",
+    "analysis.updates.progress.commitments.committed",
+    "analysis.updates.progress.commitments.committed_milestones",
+    "analysis.updates.progress.commitments.unplanned_work",
+    "analysis.updates.progress.delta.progress_delta",
+    "analysis.updates.progress.delta.progress_of_code",
+    "analysis.updates.progress.delta.progressed_tasks",
+    "analysis.updates.progress.delta.project_progress",
+    "analysis.updates.progress.delta.rollup_delta",
+    "analysis.updates.progress.lookahead.lookahead_of_week",
+    "analysis.updates.progress.lookahead.lookahead_series",
+    "analysis.updates.progress.ppc.ppc_counts",
+    "analysis.updates.progress.ppc.ppc_of_week",
+    "analysis.updates.progress.renumbering.renumbered",
+    "analysis.updates.progress.variances.date_variances",
+    "analysis.updates.progress.variances.moved_variances",
+]
+
+[pages.site_items]
+title = "Site items"
+section = "Progress"
+question = "Which site items threaten the planned work?"
+panels = ["app.base.session", "app.base.ui", "app.page.cache", "app.page.downloads", "app.page.state"]
+uses = [
+    "analysis.site.site_alerts.SiteAlerts",
+    "analysis.site.site_alerts.by_activity",
+    "analysis.site.site_alerts.latest_update",
+    "analysis.site.site_alerts.site_alerts",
+]
+
+[pages.health]
+title = "Schedule health"
+section = "Quality"
+question = "Does the schedule pass P6, DCMA and DECM, and which activities fail?"
+panels = [
+    "app.access.sign_in",
+    "app.base.session",
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.ask_field",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.explanation_panel",
+    "app.page.sets",
+    "app.page.state",
+]
+uses = [
+    "analysis.quality.audit.sets_table.by_check",
+    "analysis.quality.audit.sets_table.sets_long",
+    "analysis.quality.checks.history.health_history",
+    "analysis.quality.checks.history.health_wide",
+    "analysis.quality.checks.item_lists.flagged_trail",
+    "analysis.quality.checks.item_lists.with_baseline_note",
+    "analysis.quality.checks.score.shown_by_group",
+    "analysis.quality.checks.score.standard_score",
+    "analysis.quality.checks.score.status_counts",
+    "analysis.quality.checks.tables.results_frame",
+    "analysis.quality.checks.tables.summary_frame",
+    "analysis.quality.checks.typed_report.checked_counts",
+    "analysis.quality.checks.typed_report.compare_counts",
+    "analysis.quality.checks.typed_report.mismatch_count",
+    "analysis.quality.checks.typed_report.report_counts",
+    "analysis.quality.explain.explanation.explain",
+    "analysis.quality.explain.words.noun",
+    "analysis.quality.standards.builtin_standards",
+    "analysis.quality.standards.loads_standard",
+    "analysis.quality.standards.template_text",
+    "analysis.quality.task_selection.selection_of",
+    "analysis.schedule.task_filters.rows_of_tasks",
+]
+
+[pages.audit]
+title = "Audit"
+section = "Quality"
+question = "Which activities were counted by a check, step by step?"
+panels = [
+    "app.base.ui",
+    "app.baseline.baselines",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.explanation_panel",
+    "app.page.sets",
+    "app.page.state",
+]
+uses = [
+    "analysis.quality.audit.calculation_sheet.sheet",
+    "analysis.quality.audit.settings.choices",
+    "analysis.quality.audit.settings.form_rows",
+    "analysis.quality.audit.settings.has_same_settings",
+    "analysis.quality.audit.settings.is_list",
+    "analysis.quality.audit.settings.kept_params",
+    "analysis.quality.audit.settings.settings_table",
+    "analysis.quality.audit.settings.with_settings",
+    "analysis.quality.audit.standard_file.toml_block",
+    "analysis.quality.checks.tables.results_frame",
+    "analysis.quality.explain.explanation.explain",
+    "analysis.quality.explain.settings.settings_lines",
+    "analysis.quality.rules.parameters.is_read",
+]
+
+[pages.messages]
+title = "Messages"
+section = "Quality"
+question = "What did reading the files repair or refuse?"
+panels = ["app.base.session", "app.base.ui", "app.page.state"]
+uses = []
+
+[pages.report]
+title = "Report"
+section = "Reports"
+question = "What to tell the project this week or this month?"
+panels = ["app.base.ui", "app.baseline.baselines", "app.page.cache", "app.page.downloads", "app.page.state"]
+uses = ["analysis.quality.standards.builtin_standards"]
+
+[pages.export]
+title = "Export for Power BI"
+section = "Reports"
+question = "Which tables go to Power BI?"
+panels = [
+    "app.base.ui",
+    "app.baseline.baseline_file",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.state",
+]
+uses = []
+
+[pages.debug]
+title = "Debug"
+section = "Reports"
+question = "What did the app read and decide, file by file?"
+panels = [
+    "app.base.code_picker",
+    "app.base.session",
+    "app.base.ui",
+    "app.base.xer_columns",
+    "app.baseline.baseline_export",
+    "app.baseline.baselines",
+    "app.baseline.xml_baselines",
+    "app.debug.diagnostic",
+    "app.files.loading",
+    "app.page.cache",
+    "app.page.downloads",
+    "app.page.state",
+]
+uses = [
+    "analysis.against_baseline.evm.plan_reached.earned_schedule",
+    "analysis.against_baseline.evm.plan_reached.schedule_gap_by_status",
+    "analysis.against_baseline.evm.series.update_and_baseline_of_code",
+    "analysis.against_baseline.evm.weekly.baseline_changes",
+    "analysis.against_baseline.evm.weekly.weekly_gains",
+    "analysis.against_baseline.evm.weekly.window_weeks",
+    "analysis.ask.generated.counts",
+    "analysis.ask.generated.variants",
+    "analysis.schedule.cpm.errors.ScheduleError",
+    "analysis.updates.forensics.reading.engine_gap_wd",
+]
+
+[pages.sessions]
+title = "My sessions"
+section = "Account"
+question = "On which browsers is the reader signed in?"
+panels = ["app.access.sign_in", "app.base.ui"]
+uses = []
+
+[commands.app]
+help = "launch the web app"
+panels = []
+uses = []
+
+[commands.info]
+help = "summarise one or more XER files / folders"
+panels = []
+uses = []
+
+[commands.check]
+help = "run a standard (P6, DCMA or a .toml) on XER files"
+panels = []
+uses = [
+    "analysis.quality.checks.running.run_standard",
+    "analysis.quality.checks.tables.results_frame",
+    "analysis.quality.checks.typed_report.checked_counts",
+    "analysis.quality.checks.typed_report.compare_counts",
+    "analysis.quality.rules.registry.AnalysisContext",
+    "analysis.quality.standards.builtin_standards",
+    "analysis.quality.standards.load_standard",
+    "analysis.schedule.baseline.from_file.baseline_in_file",
+    "analysis.schedule.baseline.plan.Baseline",
+]
+
+[commands.standards]
+help = "list standards and rules, or print the template"
+panels = []
+uses = ["analysis.quality.standards.builtin_standards"]
+
+[commands.recalc]
+help = "reschedule like P6 and compare with the dates stored in the file"
+panels = []
+uses = [
+    "analysis.schedule.cpm.comparison.compare_assignments",
+    "analysis.schedule.cpm.comparison.compare_with_stored",
+    "analysis.schedule.cpm.engine.schedule",
+    "analysis.schedule.cpm.errors.ScheduleError",
+]
+
+[commands.changelog]
+help = "what changed between two XER files"
+panels = []
+uses = ["analysis.updates.changelog.comparison.changelog", "analysis.updates.changelog.counts.summary"]
+
+[commands.export]
+help = "write BI tables (Power BI star schema)"
+panels = []
+uses = []
+
+[commands.report]
+help = "write the report of the latest update (HTML, prints to PDF)"
+panels = []
+uses = ["analysis.schedule.baseline.plan.Baseline"]
+
+[commands.crosscheck]
+help = "compare xerscope with MPXJ on XER files (needs Java)"
+panels = []
+uses = ["analysis.updates.changelog.counts.summary"]
+
+[commands.pv-compare]
+help = "PV and EV labour units against a P6 Activities export (CSV)"
+panels = ["app.debug.diagnostic"]
+uses = ["analysis.schedule.baseline.plan.Baseline"]
+
+[commands.dalux]
+help = "read a Dalux list export (XLSX) and count its items"
+panels = []
+uses = [
+    "analysis.site.site_alerts.by_activity",
+    "analysis.site.site_alerts.latest_update",
+    "analysis.site.site_alerts.site_alerts",
+]
+
+[commands.sample]
+help = "generate demo weekly XER files"
+panels = []
+uses = []
+
+[commands.lexicon]
+help = "list or check the trade words the Ask field reads as one; `build` writes the files' own variants"
+panels = []
+uses = [
+    "analysis.ask.generated.add_terms",
+    "analysis.ask.generated.counts",
+    "analysis.ask.generated.load_refusals",
+    "analysis.ask.generated.load_variants",
+    "analysis.ask.generated.near_spellings_from",
+    "analysis.ask.generated.to_toml",
+    "analysis.ask.generated.variants_from",
+    "analysis.ask.lexicon.load_lexicon",
+    "analysis.ask.lexicon.write_private",
+    "analysis.schedule.task_filters.fold",
+]
+
+[panels."app.base.code_picker"]
+uses = [
+    "analysis.schedule.task_filters.CodeFilter",
+    "analysis.schedule.task_filters.code_value_labels",
+    "analysis.schedule.task_filters.matching_code_ids",
+]
+
+[panels."app.base.table_filters"]
+uses = ["analysis.schedule.task_filters.fold"]
+
+[panels."app.baseline.baseline_comparison"]
+uses = [
+    "analysis.against_baseline.ev_since_baseline.compared_baselines",
+    "analysis.against_baseline.ev_since_baseline.comparison_reading",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline.renumbering.relinked",
+]
+
+[panels."app.baseline.baseline_export"]
+uses = [
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline_resolution.Export",
+    "analysis.schedule.baseline_resolution.Resolution",
+    "analysis.schedule.baseline_resolution.resolutions",
+    "analysis.schedule.baseline_resolution.suggested_candidate",
+    "analysis.schedule.baseline_resolution.undecided_candidates",
+]
+
+[panels."app.baseline.baseline_warnings"]
+uses = [
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline.pointers.absent_project_baselines",
+    "analysis.schedule.baseline.pointers.other_project_baselines",
+    "analysis.schedule.baseline.pointers.project_codes",
+    "analysis.schedule.baseline.pointers.uses_project_baseline",
+    "analysis.schedule.baseline.renumbering.renumbered",
+]
+
+[panels."app.baseline.baseline_window"]
+uses = [
+    "analysis.against_baseline.ev_since_baseline.measures_by_baseline",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline_resolution.Export",
+]
+
+[panels."app.baseline.baselines"]
+uses = [
+    "analysis.schedule.baseline.from_file.baseline_in_file",
+    "analysis.schedule.baseline.from_file.named_with_id",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline.renumbering.relinked",
+]
+
+[panels."app.baseline.kept_baselines"]
+uses = ["analysis.schedule.baseline.plan.Baseline"]
+
+[panels."app.baseline.xml_baselines"]
+uses = [
+    "analysis.schedule.baseline.from_file.last_updated",
+    "analysis.schedule.baseline.from_file.named_with_id",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline.same_plan.content_digest",
+    "analysis.schedule.baseline_resolution.Export",
+    "analysis.schedule.baseline_resolution.Resolution",
+    "analysis.schedule.baseline_resolution.Version",
+    "analysis.schedule.baseline_resolution.resolutions",
+    "analysis.schedule.baseline_resolution.versions_of_the_same_date",
+]
+
+[panels."app.debug.diagnostic"]
+uses = [
+    "analysis.against_baseline.evm.etc_techniques.etc_settings",
+    "analysis.against_baseline.evm.etc_techniques.etc_technique_counts",
+    "analysis.against_baseline.evm.p6_checks.PvComparison",
+    "analysis.against_baseline.evm.p6_checks.pv_labor_check",
+    "analysis.against_baseline.evm.p6_checks.pv_p6_comparison",
+    "analysis.quality.audit.funnel.step_rows",
+    "analysis.quality.standards.Standard",
+    "analysis.quality.standards.builtin_standards",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.baseline.renumbering.renumbered",
+    "analysis.schedule.cpm.comparison.compare_assignments",
+    "analysis.schedule.cpm.comparison.compare_with_stored",
+    "analysis.schedule.cpm.engine.schedule",
+    "analysis.schedule.cpm.errors.ScheduleError",
+    "analysis.schedule.cpm.options.Options",
+]
+
+[panels."app.debug.expected_finish_forms"]
+uses = ["analysis.schedule.cpm.comparison.compare_with_stored"]
+
+[panels."app.debug.recalculation_departures"]
+uses = [
+    "analysis.schedule.cpm.comparison.compare_with_stored",
+    "analysis.schedule.cpm.engine.schedule",
+    "analysis.schedule.populations.funnel.Funnel",
+    "analysis.schedule.populations.funnel.activity_funnel",
+]
+
+[panels."app.files.loading"]
+uses = [
+    "analysis.ask.generated.load_refusals",
+    "analysis.ask.generated.load_variants",
+    "analysis.ask.generated.refuse",
+    "analysis.ask.lexicon.load_lexicon",
+]
+
+[panels."app.page.activity_details"]
+uses = [
+    "analysis.schedule.cpm.engine.schedule",
+    "analysis.schedule.cpm.errors.ScheduleError",
+    "analysis.updates.activity_trail.constraint_text",
+    "analysis.updates.activity_trail.driving_flags",
+]
+
+[panels."app.page.ask_field"]
+uses = [
+    "analysis.ask.funnel.funnel_line",
+    "analysis.ask.generated.lexicons",
+    "analysis.ask.generated.refuse",
+    "analysis.ask.generated.variants",
+    "analysis.ask.proposals.Asked",
+    "analysis.ask.proposals.Population",
+    "analysis.ask.proposals.Slot",
+    "analysis.ask.proposals.counts",
+    "analysis.ask.proposals.funnel_of",
+    "analysis.ask.proposals.is_period",
+    "analysis.ask.proposals.likeliest",
+    "analysis.ask.proposals.names_level_of_effort",
+    "analysis.ask.proposals.propose",
+    "analysis.ask.proposals.said_in_list",
+    "analysis.ask.vocab.Vocabulary",
+    "analysis.ask.vocab.vocabulary",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.populations.funnel.Funnel",
+    "analysis.schedule.wbs.tree",
+]
+
+[panels."app.page.cache"]
+uses = [
+    "analysis.against_baseline.evm.point.EvPoint",
+    "analysis.against_baseline.evm.point.ev_point",
+    "analysis.quality.checks.result.CheckResult",
+    "analysis.quality.checks.running.run_metric",
+    "analysis.quality.checks.running.run_standard",
+    "analysis.quality.rules.registry.AnalysisContext",
+    "analysis.quality.standards.Metric",
+    "analysis.quality.standards.Standard",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.task_filters.CodeFilter",
+    "analysis.updates.progress.ppc.ppc_series",
+]
+
+[panels."app.page.downloads"]
+uses = ["analysis.schedule.baseline.plan.Baseline"]
+
+[panels."app.page.sets"]
+uses = [
+    "analysis.quality.audit.funnel.funnel_table",
+    "analysis.quality.audit.funnel.removed_set",
+    "analysis.quality.audit.funnel.removing_steps",
+    "analysis.quality.audit.funnel.step_rows",
+    "analysis.quality.audit.funnel.step_sources",
+    "analysis.quality.audit.sets.counted_count",
+    "analysis.quality.audit.sets.split",
+    "analysis.quality.checks.item_lists.with_baseline_note",
+    "analysis.quality.explain.words.noun",
+    "analysis.quality.task_selection.TaskSelection",
+    "analysis.quality.task_selection.left_after",
+    "analysis.quality.task_selection.selection_of",
+    "analysis.schedule.populations.funnel.Funnel",
+]
+
+[panels."app.page.state"]
+uses = [
+    "analysis.quality.standards.Standard",
+    "analysis.quality.standards.discover_standards",
+    "analysis.quality.task_selection.TaskSelection",
+    "analysis.schedule.baseline.from_file.last_updated",
+    "analysis.schedule.baseline.plan.Baseline",
+]
+
+[panels."app.page.task_panel"]
+uses = [
+    "analysis.updates.activity_trail.constraint_history",
+    "analysis.updates.activity_trail.trail_by_update",
+    "analysis.updates.progress.variances.activity_finish_shift",
+]
+
+[unattached."analysis.against_baseline.evm.series.evm_series"]
+why = "Read by the tests alone: the pages use evm_series_on_own_baselines. To remove or to attach."

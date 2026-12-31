@@ -27,7 +27,7 @@ changelog, pull request template and archived plans.
 A translated page keeps the same sections in French and English. The other pages are in English only.
 
 Before you move one of these documents, note that tests or scripts read it by its path:
-`docs/architecture.md` (`tests/test_architecture.py`), `docs/deploy.md` (`tests/test_docker.py`),
+`docs/architecture.md` and `docs/architecture.toml` (`tests/test_architecture.py`), `docs/deploy.md` (`tests/test_docker.py`),
 `docs/security.md` (`tests/test_security_reference.py`), `docs/standards.md`
 (`tests/test_standards_conformity.py`), `docs/engineering-standards.md`
 (`tests/test_engineering_standards.py`) and `docs/codemap.md` (`scripts/codemap.py`). The code also cites

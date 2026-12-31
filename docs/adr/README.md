@@ -86,6 +86,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0048](0048-the-relay-and-the-services-on-two-machines.md) | The relay and the services may run on two virtual machines, the firewall between them | Accepted | 2026-12-25 |
 | [ADR-0049](0049-analysis-foldered-by-what-is-compared.md) | The modules of analysis are foldered by what they compare | Accepted | 2026-12-23 |
 | [ADR-0051](0051-closed-sessions-freed-by-the-server.md) | The server frees the sessions of closed tabs itself | Proposed | 2026-12-26 |
+| [ADR-0059](0059-the-architecture-declared-in-one-file.md) | The architecture is declared in one file, and the code follows it | Accepted | 2026-12-31 |
 
 ## Pending
 

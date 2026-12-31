@@ -128,6 +128,7 @@ deep became four, each one case to read (`table`, `_code_column`, `_label_column
 | The fixed text next to a figure, a section, a chart or a table (card help and formulas, section caption, "How to read") | `analysis/readings.py` | `app/` (a text built from the data stays with the page) |
 | A chart | `viz/` | `app/views/` |
 | A page | `app/views/<page>.py`, composing analyses and figures | a calculation |
+| What a page or a command uses of the calculations, a new page, a new command, a layer's imports | its entry in `docs/architecture.toml`, in the same pull request as the code | the code alone: `tests/test_declared_architecture.py` refuses it |
 | A word or phrase of the Gantt Ask field | `analysis/ask/` (entry point `analysis/query.py`) | a page |
 | A tunable default no standard owns | `config.py` (`Settings`) | constants scattered in modules |
 
@@ -246,7 +247,7 @@ script: a change to `same_code.py` or `check_value_justification.py` judges pull
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,
 structural clones) and the whole (mypy errors, deptry violations, the import contracts
-generated from `LAYERS` in `tests/test_architecture.py`), and fails if a measure is worse
+generated from the layers of `docs/architecture.toml`), and fails if a measure is worse
 than the baseline. When a change improves one, `--out tests/fitness_baseline.json`
 rewrites the baseline so the gain is kept; review the diff. A measure the new baseline lets get
 worse, or loses while its module is still there, needs its line in the pull request

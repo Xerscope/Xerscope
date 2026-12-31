@@ -294,8 +294,11 @@ sheet; the TOML holds only the target and the source. Your own standard picks th
 parameterised rules of `rules/` (`float` among them; `xerscope standards --rules` lists them) and
 sets units, exclusions and targets as data.
 
-Layer rules (imports, as the code has them; `tests/test_architecture.py` holds the same list in `LAYERS`
-and checks the code against it, both ways, so a change here must be made there too):
+The layers, the pages, the commands and the calculations each one uses are declared in `docs/architecture.toml`
+(ADR-0059): that file decides, and `uv run python scripts/architecture.py` lists where the code differs.
+
+Layer rules (imports; `tests/test_architecture.py` checks the code against the `layers` of that file, both
+ways, so a change here must be made there too):
 
 - `analysis/` is foldered by what a calculation compares (ADR-0049): `schedule`, `updates`, `quality`,
   `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder.
@@ -872,7 +875,8 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_messages.py` | the length and words of the messages |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |
 | `test_analysis_and_viz.py` | the demo's planted findings are found, figures build |
-| `test_architecture.py` | the layer rules (`LAYERS`) and the app's import edges (`APP_EDGES`) of section 7, against every import of `src/xerscope` |
+| `test_declared_architecture.py` | the pages, the commands and the calculations they use, as `docs/architecture.toml` declares them: each way of leaving it is refused |
+| `test_architecture.py` | the layer rules (`LAYERS`, read from `docs/architecture.toml`) and the app's import edges (`APP_EDGES`) of section 7, against every import of `src/xerscope` |
 | `test_load_contract.py`, `test_fuzz_parser.py` | the file boundary: a crafted `.xer` loads or raises `XerError`, never crashes or escapes |
 | `test_query.py`, `test_ask_proposals.py`, `test_fuzz_ask.py` | the Ask field: what each word may mean, the likeliest readings and the tasks they give; the steps of 184 sentences on the demo (`golden/ask.json`); any sentence is read without a crash |
 | `test_sheets.py` | the calculation sheets against the TOML, the model and the tests |

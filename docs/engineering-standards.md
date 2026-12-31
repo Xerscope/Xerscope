@@ -77,6 +77,7 @@ differ, what 26.8 computes is the reference (section 10, D1).
 | ARC-05 | A refactor only moves code; a change of behaviour is another pull request. | ADR-0012 | `src/` | `scripts/same_code.py`; `tests/test_same_code.py` |
 | ARC-06 | No structural clone. | ADR-0012 | `src/` | `scripts/duplication.py`; `tests/test_duplication.py` |
 | ARC-07 | Refused designs: plugins, dependency injection, an ORM, async, a generic metric engine. | CONTRIBUTING.md rule 4 | `src/` | Review |
+| ARC-08 | A page or a command uses the calculations declared for it, and a public calculation is used by one of them. | ADR-0059 | `src/` | `docs/architecture.toml`; `tests/test_declared_architecture.py::test_the_code_is_as_declared` |
 
 ## 5. Code design and readability
 
@@ -201,7 +202,7 @@ breaks; a rule held by Review only is listed last.
 | Guard | Rules |
 |---|---|
 | `tests.yml:lint` | COD-01, COD-04, TST-06, PRV-01 |
-| `tests.yml:test` (whole suite) | EVD-02, EVD-04, DOM-01, DOM-02, DOM-04, DOM-05, DOM-06, DOM-07, DOM-08, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, COD-02, COD-03, COD-06, TST-02, TST-03, TST-04, TST-05, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-10, SEC-11, COD-05, SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, PRIV-01, PRIV-02, PRIV-03, PRIV-04, PRIV-05, ACC-01, DEL-05, EVD-05, PRIV-06 |
+| `tests.yml:test` (whole suite) | EVD-02, EVD-04, DOM-01, DOM-02, DOM-04, DOM-05, DOM-06, DOM-07, DOM-08, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, ARC-08, COD-02, COD-03, COD-06, TST-02, TST-03, TST-04, TST-05, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-10, SEC-11, COD-05, SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, PRIV-01, PRIV-02, PRIV-03, PRIV-04, PRIV-05, ACC-01, DEL-05, EVD-05, PRIV-06 |
 | `tests.yml:fitness` | COD-02 |
 | `tests.yml:audit` | SEC-09, DEL-04 |
 | `tests.yml:crosscheck` | DOM-07 |

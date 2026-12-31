@@ -6,8 +6,8 @@ B above 9 up to 19, C 9 or below), cyclomatic complexity (radon: highest, and fu
 (scripts/duplication.py: functions of the module with a type 1/2 copy anywhere in src, and
 type 3 near clones).
 Global: mypy errors, deptry violations, broken import-linter contracts. The contracts are
-generated from LAYERS in tests/test_architecture.py, one per layer: the layer may import
-nothing of the other layers but what LAYERS lists.
+generated from the layers of docs/architecture.toml, one per layer: the layer may import
+nothing of the other layers but what is declared there.
 
     uv run python scripts/fitness.py --out fitness.json --markdown summary.md
     uv run python scripts/fitness.py --check tests/fitness_baseline.json
