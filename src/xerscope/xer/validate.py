@@ -2,8 +2,8 @@
 
 One public function per rule. A rule that can repair does so (a repeated key keeps its first row, an unusable
 number reads as 0...) and adds one ``LoadWarning`` to the snapshot's warnings, so that the file still loads and
-says what was done to it. A rule that cannot repair raises ``XerError``. model.py calls each one on the tables it
-is typing, before or right after. (A repeated task_id, wbs_id or clndr_id is refused by model.py itself.)
+says what was done to it. A rule that cannot repair raises ``XerError``. xer/model/ calls each one on the tables it
+is typing, before or right after. (A repeated task_id, wbs_id or clndr_id is refused by xer/model/ itself.)
 
 Worked example. A file writes these three activities (TASK), remaining durations in hours::
 
