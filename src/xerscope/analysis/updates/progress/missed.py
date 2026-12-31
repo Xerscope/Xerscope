@@ -15,6 +15,8 @@ from ....store import SnapshotStore
 from ....xer import Snapshot
 from .commitments import FINISH, START, End, committed, values_of
 
+MISSED_COLUMNS = ["task_code", "task_name", "commitment", "times_missed", "first_planned", "forecast_now"]
+
 
 def missed_commitments(store: SnapshotStore) -> pd.DataFrame:
     """Return the commitments missed over the updates of ``store``, one row per task and end, the most missed first.
@@ -22,6 +24,8 @@ def missed_commitments(store: SnapshotStore) -> pd.DataFrame:
     ``times_missed``: weeks it was announced and did not take place; ``first_planned``: the date first
     announced; ``forecast_now``: its date in the last update. A task since deleted is left out.
     """
+    if len(store) < 2:  # no week to read
+        return pd.DataFrame(columns=MISSED_COLUMNS)
     weeks = [committed(store[index - 1], store[index]) for index in range(1, len(store))]
     commitments = pd.concat(weeks, ignore_index=True)
     is_held = commitments["task_code"].isin(store.latest.by_code.index)
@@ -29,7 +33,7 @@ def missed_commitments(store: SnapshotStore) -> pd.DataFrame:
     found = _missed_by_task_and_end(missed)
     found["forecast_now"] = _dates_in(store.latest, found)
     found = found.sort_values(["times_missed", "first_planned"], ascending=[False, True], ignore_index=True)
-    return found[["task_code", "task_name", "commitment", "times_missed", "first_planned", "forecast_now"]]
+    return found[MISSED_COLUMNS]
 
 
 def _missed_by_task_and_end(missed: pd.DataFrame) -> pd.DataFrame:

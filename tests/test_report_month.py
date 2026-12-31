@@ -257,6 +257,17 @@ def test_a_commitment_missed_two_weeks_running_counts_twice():
 
 
 @pytest.mark.oracle("property")
+def test_a_series_of_one_update_has_no_missed_commitment():
+    """A commitment is missed between two updates: one update alone holds none."""
+    update = snap([todo("B", **hours(80), **dates("03-03", "03-31"))])
+    missed = missed_commitments(SnapshotStore([update]))
+    assert missed.empty
+    assert list(missed.columns) == [
+        "task_code", "task_name", "commitment", "times_missed", "first_planned", "forecast_now",
+    ]  # fmt: skip
+
+
+@pytest.mark.oracle("property")
 def test_only_open_work_past_its_late_date_is_late():
     """Late dates: B 6 March, passed on the 9th; D 9 March 08:00, the status date itself; E 10 March, not passed."""
     late = {"B": "2026-03-06 08:00", "D": "2026-03-09 08:00", "E": "2026-03-10 08:00"}
