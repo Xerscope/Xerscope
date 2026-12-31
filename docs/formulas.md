@@ -77,6 +77,7 @@ rounding; P6 shows two decimals.
   end − start). A period ending at its start is empty. One ending before its start (22:00–06:00) crosses midnight:
   P6's dialog enters a night shift day by day (22:00–24:00, then 00:00–06:00 the next day) and no reference file
   holds one, so its meaning is unknown. It counts no work, as MPXJ reads it (0 h), and is named in a load warning.
+- A time from 24:01 to 24:59 is read as 24:00, the end of the day.
 - A `clndr_data` tree is 5 levels deep; one nested past 32 levels is refused as malformed.
 - The time axes of one recalculation hold 6,000,000 working periods at most together (`MAX_AXIS_PERIODS`). A period
   takes about 170 bytes and a day may hold 720 of them, so 6 million are about 1 GB, half the app's memory.

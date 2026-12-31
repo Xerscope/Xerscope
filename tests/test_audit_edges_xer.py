@@ -980,3 +980,15 @@ def test_a_utf8_bom_keeps_the_file_utf8_when_a_byte_is_not(bom):
     assert raw.warnings == [
         "not valid UTF-8 after its byte order mark: undecodable bytes replaced, names may be garbled"
     ]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("start", "finish", "minutes_worked"),
+    [("08:00", "24:30", ((480, 1440),)), ("23:00", "24:30", ((1380, 1440),)), ("24:30", "24:45", ())],
+)
+def test_a_time_past_24_00_is_read_as_the_end_of_the_day(start, finish, minutes_worked):
+    """24:00 ends a day of 1440 minutes: 08:00 is minute 480 and 23:00 minute 1380, both worked up to 1440. From
+    24:30 no minute of the day is left; it was read as (1470, 1440), a period ending before it began."""
+    week, _ = parse_clndr_data(clndr_data(range(2, 3), [(start, finish)]))
+    assert week[0] == minutes_worked

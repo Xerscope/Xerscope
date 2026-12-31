@@ -166,6 +166,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Missed commitments: a series of one update gives no row instead of an error.
 - Delay analysis and Gantt: the own delays, the longest path moves and the link types of a tied pair come in the same order from one run to the next.
 - Critical path test (DCMA-12, 06A401a): fails when an expected finish on the longest path absorbs the delay and only a weekend makes up for it in calendar days.
+- A calendar time past 24:00 (24:30) is read as 24:00; a period starting there could be read as ending before it starts.
 - `changelog` prints a title line with its two files, their projects and data dates, and warns when the first file
   has the later data date: files given in the wrong order read as progress undone.
 - `--show`, `sample --units` and `app --port` refuse a number out of range (usage error, exit code 2): `--show -1`

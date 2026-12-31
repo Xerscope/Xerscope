@@ -119,15 +119,15 @@ def _read_period(period_node: Node, notes: list[str] | None) -> tuple[int, int] 
     if end < start:
         _note_crossing_midnight(attributes["s"], attributes["f"], notes)
         return None
-    return (start, min(end, MINUTES_PER_DAY)) if end > start else None
+    return (start, end) if end > start else None
 
 
 def _read_minute(text: str) -> int:
-    """Return the minutes from midnight of a time ``HH:MM``; anything else is a malformed period."""
+    """Return the minutes from midnight of a time ``HH:MM``, at most 24:00; anything else is a malformed period."""
     hours, colon, minutes = text.partition(":")
     if not (colon and hours.isdigit() and minutes.isdigit() and int(hours) <= 24 and int(minutes) < 60):
         raise ValueError(f"malformed working period time {text!r}")
-    return int(hours) * 60 + int(minutes)
+    return min(int(hours) * 60 + int(minutes), MINUTES_PER_DAY)
 
 
 def _note_crossing_midnight(start_text: str, end_text: str, notes: list[str] | None) -> None:
