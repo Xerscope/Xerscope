@@ -957,7 +957,7 @@ autres mots et dates de la phrase, elles sont ignorées, en aussi petit nombre q
 liste le dit. Cela vaut aussi pour des dates après `not`, quand les exclure ne laisserait aucune tâche.
 
 Le champ lit l'anglais et le français. Il combine les mots avec `and`, `or`, `not` et des
-parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`). Les mots
+parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`, `du 3 au 12 mars`). Les mots
 qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Le champ utilise une
 grammaire de mots-clés. Aucun modèle n'intervient.
 
@@ -1699,7 +1699,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | Trois contrôles DECM affichent `n/a` avec la note `needs an update 28 days older` | 06A504a, 06A504b et 06A506c ont besoin d'une mise à jour datée d'au moins 28 jours avant celle qui est contrôlée. | Chargez les mises à jour antérieures. Sur une série hebdomadaire, les contrôles sont calculés à partir de la cinquième mise à jour. |
 | Une page indique « Load at least two XER files to compare them. » ou une phrase semblable | **Changelog**, **Delay analysis**, **PPC & progress** et **Milestone trend** comparent des mises à jour. | Chargez au moins deux mises à jour. |
 | `N tasks renumbered since the baseline: turn on Link by GUID in the Baseline window.` | Des Activity ID ont changé depuis la Baseline. | Dans la fenêtre **Baseline**, cochez **Link renumbered tasks by GUID**. |
-| « Not found in this schedule, left out: x. » | Le champ **Ask the schedule** ne trouve le mot nulle part dans le fichier. | Utilisez les mots du fichier. Un mot proche du fichier est proposé dans une liste, **Did you mean** (Vouliez-vous dire). |
+| « Not found in this schedule, left out: x. » | Le champ **Ask the schedule** ne trouve le mot nulle part dans le fichier. | Utilisez les mots du fichier. Un mot proche du fichier est proposé dans une liste, **Did you mean** (Vouliez-vous dire). Un chiffre seul (« level 3 ») est laissé de côté aussi : il est dans trop de noms. |
 | Un bouton de téléchargement est remplacé par une erreur `<what> not written: it still holds values of ...` | L'outil d'anonymisation a trouvé des valeurs d'origine restées dans la sortie et a refusé de l'écrire. | Rien n'est écrit. Pour télécharger les données avec leurs propres noms, désactivez **Anonymous exports**. |
 | La page garde une apparence plus ancienne après une mise à jour de xerscope (autres polices) | Selon le texte de l'application elle-même : une ancienne copie encore en cours d'exécution, ou une page qui n'a pas chargé le thème. | Arrêtez l'application et redémarrez-la avec `uv run xerscope app` : elle exécute le code du dossier source tel qu'il est. Puis rechargez la page en contournant le cache (`Ctrl+Shift+R`, soit Ctrl+Maj+R). Pour l'image locale, exécutez `docker compose up -d --build`. Sur la page **Debug**, le bloc 12 montre ce que l'application en cours d'exécution a lu : `Config read` doit indiquer `yes`. |
 | `check --expect` s'arrête avec `<csv>: columns total missing` ou `<csv>: add a 'file' column, N files were checked` | Il manque une colonne au CSV. | Fournissez les colonnes `id`, `found` et `total`, ainsi que `file` quand plusieurs fichiers sont contrôlés. |

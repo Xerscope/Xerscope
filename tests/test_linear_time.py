@@ -14,9 +14,12 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 from askkit import read
+from xerkit import ROOT_WBS, snap, todo
 
 from xerscope.analysis import query
+from xerscope.analysis.ask import generated
 from xerscope.analysis.quality.standards import loads_standard, parse_target
+from xerscope.analysis.schedule.wbs import tree
 from xerscope.app.base import file_headers, table_filters, ui
 from xerscope.xer import XerError, parse_text
 from xerscope.xer.parser import _Reader
@@ -163,6 +166,30 @@ def test_a_sentence_naming_no_node_is_read_in_bounded_time_with_a_large_lexicon(
     assert seconds(read, "qqqqqqqq", vocabulary) < 1.0
 
 
+def test_a_deep_chain_of_branches_of_one_name_is_labelled_at_once():
+    """500 nodes, each under the one before, all of one name: a label climbs a bounded number of names."""
+    nodes = [
+        {
+            "wbs_id": f"N{index}",
+            "proj_id": "1",
+            "parent_wbs_id": f"N{index - 1}" if index else "10",
+            "wbs_short_name": "COM",
+            "wbs_name": "Commissioning",
+            "proj_node_flag": "N",
+        }
+        for index in range(500)
+    ]
+    schedule = snap([todo("A", wbs_id="N0")], wbs=[*ROOT_WBS, *nodes])
+    branches = tree(schedule)
+    vocabulary = query.vocabulary(schedule, branches)
+    started = time.perf_counter()
+    said = query.propose("commissioning", vocabulary, branches)
+    assert time.perf_counter() - started < 3
+    labels = [reading.label for reading in said.slots[0].readings]
+    assert len(labels) == len(set(labels)) == 501  # the 500 branches together, then each alone
+    assert max(label.count("›") for label in labels) == 9  # ten names at most
+
+
 def test_a_field_line_of_32000_names_is_read_at_once():
     names = [f"column_{index}" for index in range(32_000)]
     text = TASK_TABLE + "%F\t" + "\t".join(names) + "\n%E\n"
@@ -223,3 +250,22 @@ def test_a_second_field_line_keeps_the_rows_under_it_only_when_it_repeats_the_fi
     raw = parse_text(TASK_TABLE + "%F\ttask_id\n%R\t1\n" + second_field_line + "%R\t2\n%E\n")
     assert raw.table("TASK")["task_id"].tolist() == task_ids
     assert raw.warnings == warnings
+
+
+def test_a_long_name_without_a_dot_is_read_at_once_by_the_word_list():
+    schedule = snap([todo("A", task_name="x" * 40_000)])
+    assert seconds(generated.add_terms, {}, schedule) < 1.0
+
+
+def test_the_abbreviations_of_a_name_are_the_words_that_end_at_a_dot():
+    """Read by hand: an abbreviation is three letters or more before a dot, a digit cuts the run."""
+    names = ["elec. works", "a.b.c.", "install.test.", "béton arm. 2e", "no dot", "...", "x1mec."]
+    found: generated.Terms = {}
+    generated.add_terms(found, snap([todo(f"A{i}", task_name=name) for i, name in enumerate(names)]))
+    assert found["TASK.task_name"][1] == {"elec", "install", "test", "arm", "mec"}
+
+
+def test_a_sentence_of_lone_letters_is_read_in_bounded_time_on_30000_activity_names():
+    """Each run of words around a lone letter is looked for in the activity names: a megabyte of them here."""
+    vocabulary = query.Vocabulary(wbs={}, task_names="h pile driving works on grid line\n" * 30_000)
+    assert seconds(read, "y " * 150, vocabulary) < 3.0

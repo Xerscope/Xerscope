@@ -19,6 +19,7 @@ from xerscope.analysis.schedule.task_filters import (
     branch_tasks,
     dated_within,
     filtered_tasks,
+    fold,
     matching_code_ids,
     search_mask,
 )
@@ -153,3 +154,30 @@ def test_path_to_goes_from_the_top_down_to_the_node():
     assert path_to(nodes, "W11") == [ROOT, "W1", "W11"]
     assert path_to(nodes, "W2") == [ROOT, "W2"]
     assert path_to(nodes, ROOT) == [ROOT]
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("text", "folded"),
+    [
+        ("Œuvre", "oeuvre"),
+        ("Ærø", "aero"),
+        ("Ǿ", "o"),
+        ("Straße", "strasse"),
+        ("ẞ", "ss"),
+        ("ØRE", "ore"),
+        ("Béton", "beton"),
+        ("", ""),
+        (None, ""),
+    ],
+)
+def test_the_letters_unicode_does_not_decompose_are_spelt_out_as_cldr_does(text, folded):
+    """Unicode CLDR, transform Latin-ASCII: œ -> oe, æ -> ae, ø -> o, ß -> ss."""
+    assert fold(text) == folded
+
+
+@pytest.mark.oracle("property")
+def test_search_finds_a_ligature_spelt_out():
+    frame = pd.DataFrame({"name": ["Gros œuvre", "Gros oeuvre", "Main d'œuvre", "Toiture"]})
+    for text in ("oeuvre", "Œuvre"):
+        assert search_mask(frame, ["name"], text).tolist() == [True, True, True, False]

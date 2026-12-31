@@ -8,9 +8,10 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from ...xer import Snapshot
+from ..schedule.task_filters import fold
 from ..schedule.wbs import ROOT
 from .lexicon import Lexicon
-from .text import tokens, words_of
+from .text import parts_of, tokens, words_of
 
 # the source columns of the file's labels (XER table.field): a variant group never crosses one
 WBS_COLUMNS = ("PROJWBS.wbs_short_name", "PROJWBS.wbs_name")
@@ -28,7 +29,8 @@ class Vocabulary:
     wbs: Mapping[str, str]  # wbs_id -> "CIV · Civil works" (code and name)
     codes: Mapping[str, tuple[str, str, str]] = field(default_factory=dict)  # code_id -> (type, value, name)
     resources: Mapping[str, tuple[str, str]] = field(default_factory=dict)  # rsrc_id -> (short name, name)
-    words: frozenset[str] = frozenset()  # every folded word of the Activity IDs and names
+    words: frozenset[str] = frozenset()  # every folded word of the Activity IDs and names, and its parts
+    task_names: str = ""  # the folded activity names, one per line
     lexicon: Lexicon = field(default_factory=dict)  # trade words read as one (load_lexicon)
     # the Activity IDs holding a digit, as the sentence's tokens spell them -> the ID: an ID said
     # is that activity exactly ("C3020", never "C30201")
@@ -37,6 +39,7 @@ class Vocabulary:
     # the file's own variants, grouped within one source column ("PROJWBS.wbs_name", ...): a
     # word of a column is read as the other words of its group in that column only
     variants: Mapping[str, Lexicon] = field(default_factory=dict)
+    wbs_codes: Mapping[str, str] = field(default_factory=dict)  # wbs_id -> the node's own code ("ELE")
 
 
 def vocabulary(
@@ -54,10 +57,12 @@ def vocabulary(
         codes=code_values(snapshot),
         resources=resource_names(snapshot),
         words=name_words(snapshot.activities),
+        task_names=fold("\n".join(snapshot.activities["task_name"].astype(str))),
         lexicon=lexicon or {},
         ids=activity_ids(snapshot.activities),
         data_date=snapshot.data_date,
         variants=dict(variants or {}),
+        wbs_codes=own_wbs_codes(snapshot.wbs),
     )
 
 
@@ -76,6 +81,14 @@ def wbs_labels(frame: pd.DataFrame) -> dict[str, str]:
         if isinstance(wbs_id, str) and wbs_id and wbs_id != ROOT and flag != "Y":
             labels[wbs_id] = " · ".join(s for s in (code, name) if isinstance(s, str) and s)
     return labels
+
+
+def own_wbs_codes(frame: pd.DataFrame) -> dict[str, str]:
+    """wbs_id -> the node's own code (PROJWBS.wbs_short_name, "WBS Code"); a node without one is left out."""
+    if "wbs_short_name" not in frame:  # a file without PROJWBS
+        return {}
+    rows = zip(frame["wbs_id"], frame["wbs_short_name"], strict=True)
+    return {wbs_id: code for wbs_id, code in rows if isinstance(code, str) and code}
 
 
 def code_values(snapshot: Snapshot) -> dict[str, tuple[str, str, str]]:
@@ -102,6 +115,11 @@ def resource_names(snapshot: Snapshot) -> dict[str, tuple[str, str]]:
 
 
 def name_words(activities: pd.DataFrame) -> frozenset[str]:
-    """Every folded word (2+ characters) of the Activity IDs and names."""
+    """Every folded word of the Activity IDs and names, and its parts of one alphabet ("泵P101": also "泵", "p101").
+
+    A word is 2+ characters, or one Chinese character ("泵", pump).
+    """
     text = " ".join(activities["task_code"].astype(str)) + " " + " ".join(activities["task_name"].astype(str))
-    return frozenset(w for w in words_of(text) if len(w) > 1)
+    words = set(words_of(text))
+    words |= {part for word in words for part in parts_of(word)}
+    return frozenset(w for w in words if len(w) > 1 or "\u3400" <= w <= "\u9fff")

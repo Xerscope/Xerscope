@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import unicodedata
 from collections.abc import Iterable
 
 from ..schedule.task_filters import fold
@@ -27,11 +28,34 @@ _STOP_WORDS = """
     """
 STOP = frozenset(_STOP_WORDS.split())
 
+# A word is letters and digits of any alphabet, as the file writes it: "10Ω", "КЖ1", "3号楼". It keeps the vowel signs
+# that South and South-East Asian scripts (U+0900 to U+17FF) write as combining marks, which \w leaves out: without
+# them "हिन्दी" is cut into pieces.
+_MARKS = "".join(c for c in map(chr, range(0x0900, 0x1800)) if unicodedata.category(c).startswith("M"))
+_WORD = rf"[^\W_](?:[^\W_]|[{_MARKS}])*"
+
+# Its parts, one alphabet each: "泵P101安装" holds "p101", "Φ200" holds "200"
+_LATIN = r"[0-9a-z\u00df-\u00f6\u00f8-\u024f\u0250-\u02af\u1e00-\u1eff]"  # with "ł", "đ", which fold keeps
+_OTHER = rf"(?:(?!{_LATIN})[^\W_])"
+_PART = rf"{_LATIN}+|{_OTHER}(?:{_OTHER}|[{_MARKS}])*"
+
+# "Ø200", "200Ø", "ø 110", "4xØ16": the diameter sign, not the Norwegian letter, which stands beside letters ("Rør",
+# "SØ1"); "Φ200", the Greek letter written for it before a size
+_DIAMETER = re.compile(
+    r"(?:(?<![^\W\d_])|(?<=\dx)|(?<=\dX))[øØΦφ](?=\d)|(?<![^\W\d_])[øØ](?=\s+\d)|(?<=\d)[øØ](?![^\W\d_])"
+)
+
+# the "y" of French "there is" ("il y a", "y a-t-il", "y en a") and of "qu'y", "n'y": a pronoun, no branch coded Y
+_FRENCH_THERE = re.compile(
+    r"(?<=\w['’])y(?![^\W_])|(?<![^\W_])y(?=[ -](?:en[ -])?(?:a|avait|aura|aurait|avoir)(?![^\W_]))",
+    re.IGNORECASE,
+)
+
 _LEXEME = re.compile(
     r"\d{4}-\d{1,2}-\d{1,2}"  # 2026-12-31
     r"|\d{1,2}/\d{1,2}(?:/\d{2,4})?"  # 31/12, 31/12/2026
-    r"|(?<![a-z0-9])-\d+(?:[.,]\d+)?"  # a negative number; "el-100" and "10-20" keep their two parts
-    r"|[a-z0-9]+(?:[.,]\d+)?"  # words, Activity IDs, numbers (10, 10.5, 10,5)
+    r"|(?<![^\W_])-\d+(?:[.,]\d+)?"  # a negative number; "el-100" and "10-20" keep their two parts
+    rf"|{_WORD}(?:[.,]\d+)?"  # words of any alphabet, Activity IDs, numbers (10, 10.5, 10,5)
     r"|<=|>=|[<>=%(),]"
 )
 
@@ -39,15 +63,37 @@ _LEXEME = re.compile(
 def plain(text: str) -> str:
     """A label as the folded sentence spells it: letters and digits, single spaces ("Mechanical &
     electrical" -> "mechanical electrical")."""
-    return re.sub(r"[^a-z0-9]+", " ", fold(text)).strip()
+    return " ".join(words_of(text))
 
 
 def words_of(text: str) -> list[str]:
     """The folded words (letters and digits) of a text."""
-    return [w for w in re.split(r"[^a-z0-9]+", fold(text)) if w]
+    return re.findall(_WORD, _folded(text))
+
+
+def is_written(name: str, typed: str) -> bool:
+    """Return whether ``typed`` holds ``name`` as it is, no letter or digit touching it."""
+    return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", typed) is not None
+
+
+def parts_of(word: str) -> list[str]:
+    """Return the runs of one alphabet in a folded word: Latin letters and digits, or the letters of the others."""
+    return re.findall(_PART, word)
+
+
+def _folded(text: str) -> str:
+    """Return ``text`` folded, the diameter signs taken out: ``fold`` would spell each as the letter "o"."""
+    return fold(_DIAMETER.sub(" ", text))
 
 
 _WITH_UNIT = re.compile(r"(\d+(?:[.,]\d+)?)(d|j|h|hr|hrs|jo|wd)")
+
+
+_SHORT_NOT = re.compile(r"(?<=[a-z])n['’]t\b")  # "isn't", "haven’t": the verb, then "not"
+
+
+# "03/03-12/03", as the page labels a range: a dash between two day/month dates says "to". An ISO date keeps its own.
+_DATE_DASH = re.compile(r"(\d{1,2}/\d{1,2}(?:/\d{2,4})?) ?[-–—] ?(?=\d{1,2}/\d{1,2})")
 
 
 def tokens(text: str) -> list[str]:
@@ -55,7 +101,9 @@ def tokens(text: str) -> list[str]:
     number glued to its unit ("10d", "8h") is two tokens."""
     found = []
     signs = str.maketrans({"≤": "<=", "≥": ">=", "\u2212": "-"})  # U+2212: the typographic minus
-    for token in _LEXEME.findall(fold(text).translate(signs)):
+    folded = _folded(_FRENCH_THERE.sub(" ", text))
+    said = _DATE_DASH.sub(r"\1 to ", _SHORT_NOT.sub(" not", folded.translate(signs)))
+    for token in _LEXEME.findall(said):
         glued = _WITH_UNIT.fullmatch(token)
         found += list(glued.groups()) if glued else [token]
     return found

@@ -6,18 +6,23 @@ A name is read as the file spells it, or as the other language does (``glossary`
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 import pandas as pd
 
+from ..schedule.task_filters import fold
 from .glossary import GLOSSARY
 from .grammar import And, Atom, Expr, Or
 from .labels import resource_name, say_label
-from .text import closest, plain
+from .lexicon import Lexicon
+from .text import STOP, closest, is_written, parts_of, plain
 from .vocab import CODE_COLUMNS, NAME_COLUMN, RESOURCE_COLUMNS, WBS_COLUMNS, Vocabulary
 
 DRIVING = "driving"  # on the longest path, but also a trade word ("pile driving"): the names of the file come first
+LONGEST_PATH = 10  # names a branch label writes at most: a deeper tree of one name would be compared without end
 
 
 @dataclass(frozen=True)
@@ -34,14 +39,17 @@ class Names:
     def __init__(self, vocab: Vocabulary, nodes: pd.DataFrame):
         """Index the labels of ``vocab``; ``nodes`` is the WBS tree of the update (``analysis.schedule.wbs.tree``)."""
         self.vocab = vocab
-        self.lexicon = {_stem(word): others for word, others in {**GLOSSARY, **vocab.lexicon}.items()}
+        self.lexicon = _words_read_as_one(vocab.lexicon, GLOSSARY)
         self.parents = dict(zip(nodes["wbs_id"], nodes["parent"], strict=True))
         self.branches = {wbs_id: _code_and_name(label) for wbs_id, label in vocab.wbs.items() if wbs_id in self.parents}
         # the shorter of a word and its plural comes last and stays: the search inside the names finds both with it
         self.words = {_stem(word): word for word in sorted(vocab.words, reverse=True)}
         # stem -> what it names, drawn once: a sentence looks its words up, it never reads every label
         self.nodes_called = _index((i, called) for i, (code, name) in self.branches.items() for called in (code, name))
-        self.nodes_holding = _index((i, word) for i, (_, name) in self.branches.items() for word in _words(name))
+        self.own_codes = _own_codes(vocab.wbs_codes, self.branches)
+        self.nodes_holding = _index(
+            (i, word) for i, (_, name) in self.branches.items() for word in _words_and_parts(name)
+        )
         self.codes_called = _index(
             (code_id, called)
             for code_id, (code_type, value, name) in vocab.codes.items()
@@ -52,9 +60,11 @@ class Names:
         self.written = _index((called, called) for called in _whole_names(self.branches, vocab))
         self.spelt: list[str] | None = None  # every word of the file and of the lexicon (close_to)
         # the columns whose variants ("mec." for "mechanical") are read in each place
-        self.places: list[tuple[tuple[str, ...], Callable[[str], Iterator[Reading]]]] = [
+        # None: the word as said only, a code has no translation
+        self.places: list[tuple[tuple[str, ...] | None, Callable[[str], Iterator[Reading]]]] = [
             ((), self._activity_ids),
             (WBS_COLUMNS, self._wbs),
+            (None, self._wbs_of_own_code),
             (CODE_COLUMNS, self._codes),
             (RESOURCE_COLUMNS, self._resources),
             ((NAME_COLUMN,), self._task_names),
@@ -65,6 +75,8 @@ class Names:
         found: dict[str, Reading] = {}
         for is_translated in (False, True):  # as said first, in every place; then as another word says it
             for columns, read in self.places:
+                if is_translated and columns is None:
+                    continue
                 spellings = self._spellings(name, columns) if is_translated else [plain(name)]
                 for reading in (reading for spelling in spellings for reading in read(spelling)):
                     found.setdefault(reading.label, reading)
@@ -75,15 +87,53 @@ class Names:
             found.setdefault(DRIVING, Reading(say_label(drives, self.vocab), drives))
         return list(found.values())
 
-    def path(self, wbs_id: str) -> str:
-        """Return the name of a node after the one above it: "Data Hall 2 › Commissioning"."""
-        above = self.branches.get(self.parents[wbs_id])
-        name = self.branches[wbs_id][1]
-        return f"{above[1]} › {name}" if above else f"{name} (top level)"
+    def paths(self, wbs_ids: list[str]) -> dict[str, str]:
+        """Return the label of each node, no two alike: "Data Hall 2 › Commissioning".
+
+        The name after the one above it; labels alike take one more name above, ``LONGEST_PATH`` at most, then their
+        WBS code.
+        """
+        names = {wbs_id: self._names_up(wbs_id) for wbs_id in wbs_ids}
+        said = dict.fromkeys(wbs_ids, 2)  # how many names of the path a label writes
+        labels = {wbs_id: _path_label(names[wbs_id][:2]) for wbs_id in wbs_ids}
+        alike = _alike(labels)
+        while longer := [wbs_id for wbs_id in alike if said[wbs_id] < len(names[wbs_id])]:
+            for wbs_id in longer:
+                said[wbs_id] += 1
+                labels[wbs_id] = _path_label(names[wbs_id][: said[wbs_id]])
+            alike = _alike(labels)
+        return labels | {wbs_id: f"{labels[wbs_id]} ({self.branches[wbs_id][0]})" for wbs_id in alike}
+
+    def _names_up(self, wbs_id: str) -> list[str]:
+        """Return the name of a node, then of those above it, each node once, ``LONGEST_PATH`` names at most."""
+        names: list[str] = []
+        met: set[str] = set()
+        while wbs_id in self.branches and wbs_id not in met and len(names) < LONGEST_PATH:
+            met.add(wbs_id)
+            names.append(self.branches[wbs_id][1])
+            wbs_id = self.parents[wbs_id]
+        return names
 
     def whole_names(self, name: str) -> list[str]:
         """Return the WBS codes and names, code values and resources ``name`` says whole, as the file writes them."""
         return self.written.get(_stem(name), [])
+
+    def has_whole_name(self, name: str) -> bool:
+        """Return whether ``name`` says whole a WBS code or name, a code value or a resource of the file."""
+        return bool(self.whole_names(name)) or plain(name) in self.own_codes
+
+    def lettered_name(self, words: list[str], typed: str) -> str | None:
+        """Return ``words`` with the hyphens and spaces typed, when an activity name writes them so around a letter.
+
+        "H-pile", "grid line B": the lone letter is part of the name, not the code of a branch. None otherwise.
+        """
+        if len(words) < 2 or not any(len(word) == 1 and word.isalpha() and word not in STOP for word in words):
+            return None
+        said = re.search(rf"(?<!\w){'[ -]'.join(map(re.escape, words))}(?!\w)", fold(typed))
+        # "in" first: it rules most spellings out at once, where the bounded search reads every name
+        if said is None or said.group() not in self.vocab.task_names:
+            return None
+        return said.group() if is_written(said.group(), self.vocab.task_names) else None
 
     def holds_an_activity_id(self, words: list[str]) -> bool:
         """Return whether some of ``words``, not all, are an Activity ID: they are then said apart."""
@@ -118,8 +168,8 @@ class Names:
         called = {wbs_id for spelling in spellings for wbs_id in self.nodes_called.get(spelling, ())}
         named = [i for i, (_, label) in self.branches.items() if i in called and _stem(label) in spellings]
         if len(named) > 1:
-            for wbs_id in named:
-                yield Reading(f"WBS: {self.path(wbs_id)}", Atom("wbs", wbs_id))
+            for wbs_id, label in self.paths(named).items():
+                yield Reading(f"WBS: {label}", Atom("wbs", wbs_id))
 
     def _wbs(self, spelling: str) -> Iterator[Reading]:
         """Return the nodes of that name or code; none: the nodes whose name holds it."""
@@ -129,9 +179,19 @@ class Names:
             yield Reading(f"WBS: {self.branches[named[0]][1]}{_how_many(named)}", _any("wbs", named))
             return
         near = self.nodes_holding.get(wanted.split(" ")[0], []) if len(wanted) > 2 else []
-        holding = [i for i in near if f" {wanted} " in f" {_stem(self.branches[i][1])} "]
+        holding = [i for i in near if _is_held(wanted, self.branches[i][1])]
         if holding:
             yield Reading(f'WBS name contains "{spelling}"{_how_many(holding)}', _any("wbs", holding))
+
+    def _wbs_of_own_code(self, spelling: str) -> Iterator[Reading]:
+        """Return the branches whose own code is the word, unless its name or full code names each already."""
+        coded = self.own_codes.get(spelling, [])
+        if set(coded) <= set(self.nodes_called.get(_stem(spelling), ())):
+            return
+        if len(coded) > 1:
+            yield Reading(f'WBS code "{spelling}"{_how_many(coded)}', _any("wbs", coded))
+        for wbs_id, label in self.paths(coded).items():
+            yield Reading(f"WBS: {label}", Atom("wbs", wbs_id))
 
     def _codes(self, spelling: str) -> Iterator[Reading]:
         """Return the values of that name, one reading per activity code: each code says something else."""
@@ -145,11 +205,28 @@ class Names:
         for rsrc_id in self.resources_called.get(_stem(spelling), ()):
             yield Reading(f"Resource: {resource_name(rsrc_id, self.vocab)}", Atom("resource", rsrc_id))
 
+    def _words_held(self, said: str) -> list[str | None]:
+        """Return the word of the task names ``said`` is; else that of each of its parts, None when not held."""
+        held = self.words.get(_stem(said))
+        return [held] if held else [self.words.get(_stem(part)) for part in parts_of(said)]
+
     def _task_names(self, spelling: str) -> Iterator[Reading]:
-        words = [self.words.get(_stem(word)) for word in spelling.split()]
+        words = [word for said in spelling.split() for word in self._words_held(said)]
         if words and all(words):
             atoms = tuple(Atom("word", word) for word in words)
             yield Reading(f'Name contains "{spelling}"', atoms[0] if len(atoms) == 1 else And(atoms))
+
+
+def _path_label(names: list[str]) -> str:
+    """Return the names of a node and of those above it as one label, the highest first."""
+    return " › ".join(reversed(names)) if len(names) > 1 else f"{names[0]} (top level)"
+
+
+def _alike(labels: dict[str, str]) -> list[str]:
+    """Return the nodes whose label, accents and case ignored, is another's too."""
+    folded = {wbs_id: fold(label) for wbs_id, label in labels.items()}
+    times = Counter(folded.values())
+    return [wbs_id for wbs_id, label in folded.items() if times[label] > 1]
 
 
 def _whole_names(branches: dict[str, tuple[str, str]], vocab: Vocabulary) -> Iterator[str]:
@@ -160,6 +237,15 @@ def _whole_names(branches: dict[str, tuple[str, str]], vocab: Vocabulary) -> Ite
         yield from (value, name, f"{code_type} {value}")
     for names in vocab.resources.values():
         yield from names
+
+
+def _own_codes(codes: dict[str, str], branches: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
+    """Return the nodes of each own code, matched whole: no plural taken off."""
+    found: dict[str, list[str]] = {}
+    for wbs_id, code in codes.items():
+        if wbs_id in branches and plain(code):
+            found.setdefault(plain(code), []).append(wbs_id)
+    return found
 
 
 def _code_and_name(label: str) -> tuple[str, str]:
@@ -173,8 +259,24 @@ def _stem(name: str) -> str:
     return " ".join(word.removesuffix("s") if len(word) > 3 else word for word in plain(name).split())
 
 
-def _words(name: str) -> list[str]:
-    return _stem(name).split()
+def _words_read_as_one(*lexicons: Lexicon) -> Lexicon:
+    """Return the words read as each stem: those of the first lexicon first, none twice."""
+    found: dict[str, dict[str, None]] = {}
+    for lexicon in lexicons:
+        for word, others in lexicon.items():
+            found.setdefault(_stem(word), {}).update(dict.fromkeys(others))
+    return {stem: tuple(others) for stem, others in found.items()}
+
+
+def _words_and_parts(name: str) -> list[str]:
+    """Return the words of ``name``, then the parts of one alphabet of those that mix several."""
+    words = _stem(name).split()
+    return words + [part for word in words for part in parts_of(word) if part != word]
+
+
+def _is_held(wanted: str, name: str) -> bool:
+    """Return whether ``name`` holds ``wanted``: words in a row, or a part of one of its words."""
+    return f" {wanted} " in f" {_stem(name)} " or wanted in _words_and_parts(name)
 
 
 def _index(called: Iterable[tuple[str, str]]) -> dict[str, list[str]]:

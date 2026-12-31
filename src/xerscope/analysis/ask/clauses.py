@@ -8,7 +8,14 @@ Dates count from the update's data date (``Vocabulary.data_date``): a week is th
 [X.from, -), in / on X = [X.from, X.to). A numeric date is day/month (31/12), as the page
 writes dates; a missing year is the one nearest the data date, except at the end of a range
 ("between 15/12 and 15/01") when that date falls before the range's start: the end is then the
-first such date after the start."""
+first such date after the start.
+
+A range is "between A and B", or A "to" B ("au", "à", "until", "jusqu'au"), with or without
+"du", "de", "from" or an article before A: [A.from, B.to). An end is a day, a month, the end or
+the beginning of a month, or a period ("this week"); a number alone as A ("3 au 12 mars") takes
+the month and the year of B, then a day, and only first in the sentence or after "du", "from",
+an article or the verb ("lot 3 au 12 mars" is no range). A range that is none, an end being no date (31/02) or B
+before A ("du 28 au 3 mars"), filters no date: the words of both ends are named as left out."""
 
 from __future__ import annotations
 
@@ -22,6 +29,8 @@ from .grammar import And, Atom, Expr
 Item = tuple[int, str, object]
 PARTS = {"measure", "cmp", "sign", "unit", "anchor", "prep", "period", "month", "edge", "between"}
 DAY = pd.Timedelta(days=1)
+OPENERS = ("du", "de", "la", "les", "the", "l")  # before a range: no phrase of the grammar
+JOINERS = ("to", "au", "a")  # between its ends, when an end stands on each side
 
 
 def raw(token: str) -> tuple[str, object] | None:
@@ -36,6 +45,15 @@ def raw(token: str) -> tuple[str, object] | None:
         full_year = None if year_text is None else int(year_text) + (2000 if len(year_text) == 2 else 0)
         return "day", (int(day_text), int(month_text), full_year)
     return None
+
+
+@dataclass(frozen=True)
+class _End:
+    """One end of a range as said: its span (None: no date), or a day number alone."""
+
+    span: tuple | None
+    number: float | None = None
+    parts: tuple[tuple[int, int, str, object], ...] = ()
 
 
 @dataclass
@@ -143,7 +161,12 @@ class Composer:
         if kind == "anchor":
             self._take()
             column = value[0]
-        span = self._period() or self._prepositioned() or self._between() or self._point()
+        span = self._range()
+        if span == ():  # refused: a status said before it stays
+            if kind == "anchor" and value[1] is not None:
+                self.out.append((index, "x", value[1]))
+            return True
+        span = span or self._period() or self._prepositioned() or self._point()
         return span is not None and self._emit(index, Atom("date", (column, *span)))
 
     def _period(self) -> tuple | None:
@@ -170,37 +193,131 @@ class Composer:
             low = high = self.instant
         return {"before": (None, low), "after": (high, None), "by": (None, high), "since": (low, None)}.get(prep, point)
 
-    def _between(self) -> tuple | None:
-        if self._next("between") is None:
+    def _range(self) -> tuple | None:
+        """Return [from, to) of a range; None when the words are no range, which then takes nothing;
+        () when they are a range that is none, its ends left to be named."""
+        at, end, used = self.at, self.end, set(self.used)
+        ends = self._two_ends()
+        if ends is None:
+            self.at, self.end, self.used, self.instant = at, end, used, None
             return None
-        first, joined = self._range_point(), self._next("and")
-        if first is None or joined is None:
-            return None
-        last = self._range_end(first[0])
-        return None if last is None else (first[0], last[1])
+        span = self._span_of(*ends)
+        if span == ():
+            self.used = used
+        return span
 
-    def _range_end(self, start: pd.Timestamp) -> tuple | None:
-        """The point that closes a range opened at ``start``. Written without a year and nearest the
+    def _two_ends(self) -> tuple[_End, _End, tuple[int, int | None]] | None:
+        """Return the two ends of a range as said and where the second starts; None when the words are no range."""
+        between = self._next("between") is not None
+        if not between:
+            self._opener()
+        first = self._first_end(between)
+        if first is None:
+            return None
+        joined = self._next("and") is not None if between else self._has_joiner()
+        if not joined:
+            return None
+        second_start = self.at, self.end
+        last = self._one_end()
+        if last is None or last.number is not None:
+            return None
+        return first, last, second_start
+
+    def _first_end(self, between: bool) -> _End | None:
+        """Return the end that opens a range; None when none stands here."""
+        first = self._one_end()
+        if first is None or first.number is None or between or self._can_open_a_range(first):
+            return first
+        return None  # "lot 3 au 12 mars" is lot 3 as at 12 March
+
+    def _span_of(self, first: _End, last: _End, second_start: tuple[int, int | None]) -> tuple:
+        """Return [from, to) from the two ends of a range; () when they make none, their words then freed."""
+        if first.number is not None:
+            span = self._day_in_month_of(int(first.number), last)
+        else:
+            span = first.span
+            if span is not None:
+                self.at, self.end = second_start
+                last = self._range_end(span[0])
+        if span is None or last is None or last.span is None or last.span[1] <= span[0]:
+            self._free(first, last)
+            return ()
+        return span[0], last.span[1]
+
+    def _day_in_month_of(self, number: int, last: _End) -> tuple | None:
+        """Return the day ``number`` of the month and year of the second end ("3 au 12 mars")."""
+        if not last.span:
+            return None
+        day = last.span[0]
+        return self._day(number, day.month, day.year)
+
+    def _free(self, first: _End, last: _End | None) -> None:
+        """Free the words of both ends of a range that is none, to be named as left out."""
+        for index, size, _, _ in (*first.parts, *(last.parts if last else ())):
+            self.freed.update(range(index, index + size))
+
+    def _range_end(self, start: pd.Timestamp) -> _End | None:
+        """The end that closes a range opened at ``start``. Written without a year and nearest the
         data date before ``start`` ("between 15/12 and 15/01" read in June), it is read again in the
         year of ``start``, then in the next one: the first such date after the start."""
         at, end = self.at, self.end
-        last = self._range_point()
+        last = self._one_end()
         years = [] if last is None or self.has_year else [start.year, start.year + 1]
         for year in years:
-            if last is None or last[1] > start:
+            if last is None or last.span is None or last.span[1] > start:
                 break
             self.at, self.end, self.assumed_year = at, end, year
-            last = self._range_point()
+            last = self._one_end()
         self.assumed_year = None
         return last
 
-    def _range_point(self) -> tuple | None:
+    def _one_end(self) -> _End | None:
         """One end of a range, with the "le" French writes before a day ("entre le 01/11 et le
         30/11"): the lexer reads it as the preposition "in", which bounds nothing inside a range."""
         article = self._peek()
         if article is not None and article[2] == "prep" and article[3] == "in":
             self._next("prep")
-        return self._point()
+        before, self.has_year = self.at, False
+        span = self._period() or self._point()
+        parts = tuple(self.parts[before : self.at])
+        kinds = {part[2] for part in parts}
+        if kinds == {"num"}:
+            return _End(None, parts[0][3], parts)  # type: ignore[arg-type]
+        return _End(span, parts=parts) if kinds & {"day", "month", "period"} else None
+
+    def _opener(self) -> None:
+        """Pass the word that opens a range: "du", "de", "from", an article."""
+        if self.end is not None and self._has_next_word(OPENERS):
+            return
+        nxt = self._peek()
+        if nxt is not None and nxt[2] == "prep" and self._said(nxt) in ("from", "from the", "le"):
+            self._next("prep")
+
+    def _can_open_a_range(self, end: _End) -> bool:
+        """Return whether a number alone stands where a day opens a range: first in the sentence, or after "du",
+        "from", an article or the verb that names the date."""
+        index = end.parts[0][0]
+        if index == 0 or self.tokens[index - 1] in (*OPENERS, "from", "le"):
+            return True
+        return any(kind == "anchor" and start + size == index for start, size, kind, _ in self.parts)
+
+    def _has_joiner(self) -> bool:
+        """Take the word that joins the two ends of a range; return whether one stood there."""
+        if self._has_next_word(JOINERS):
+            return True
+        nxt = self._peek()
+        is_until = nxt is not None and nxt[2] == "prep" and self._said(nxt) in ("until", "jusqu au", "jusqu a")
+        return is_until and self._next("prep") is not None
+
+    def _has_next_word(self, words: tuple[str, ...]) -> bool:
+        """Take the token after the last part when it is one of ``words``; return whether it was."""
+        if self.end is None or self.end >= len(self.tokens) or self.tokens[self.end] not in words:
+            return False
+        self.end += 1
+        return True
+
+    def _said(self, part: tuple[int, int, str, object]) -> str:
+        return " ".join(self.tokens[part[0] : part[0] + part[1]])
 
     def _point(self) -> tuple | None:
         """A day, a month, the end or the beginning of a month: [from, to)."""

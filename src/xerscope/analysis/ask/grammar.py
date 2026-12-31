@@ -11,7 +11,7 @@ same). A phrase that holds a negation ("not started",
     primary = "(" , conj , [ ")" ] | atom ;
 
 Every atom is a set of activities (``funnel.mask``); NOT is the complement in the page's
-population, OR the union, AND the intersection (docs/architecture.md, Ask)."""
+population, OR the union, AND the intersection (``proposals``; docs/architecture.md, Ask)."""
 
 from __future__ import annotations
 
@@ -58,10 +58,11 @@ def _forms(stems: tuple[str, ...], ends: tuple[str, ...] = ("", "e", "es", "s"),
 
 STATUS_PHRASES = {
     "Not started": {
-        "en": ["not started", "unstarted", "to start", "upcoming"],
+        "en": ["not started", "not yet started", "not been started", "unstarted", "to start", "upcoming"],
         "fr": [
             *_forms(("demarre", "commence"), before="non "),
             *_forms(("demarre", "commence"), before="pas "),
+            *_forms(("demarre", "commence"), before="pas encore "),
             "a demarrer",
             "a venir",
         ],
@@ -102,8 +103,23 @@ MILESTONE_PHRASES = {
 LOE_PHRASES = {"en": ["loe", "level of effort", "hammock", "hammocks"], "fr": ["niveau d effort", "hamac", "hamacs"]}
 OPERATORS = {  # NOT, OR, AND: the words that join or negate what they stand next to
     "not": {
-        "en": ["not", "no", "without", "except", "excluding", "neither", "nor"],
-        "fr": ["non", "pas", "sans", "hors", "ni", "aucun", "aucune", "sauf"],
+        "en": [
+            *("not", "not yet", "no", "without", "except", "excluding", "neither", "nor"),
+            *("all but", "everything but", "all tasks but", "all activities but"),
+        ],
+        "fr": [
+            "non",
+            "pas",
+            "pas encore",
+            "sans",
+            "sans aucun",
+            "sans aucune",
+            "hors",
+            "ni",
+            "aucun",
+            "aucune",
+            "sauf",
+        ],
     },
     "or": {"en": ["or"], "fr": ["ou"]},
     "and": {"en": ["and", "but"], "fr": ["et", "mais"], "": [","]},
@@ -198,14 +214,20 @@ ANCHORS = {  # which date a date expression reads: start, finish (none: the acti
     },
 }
 PREPOSITIONS = {
-    "before": {"en": ["before"], "fr": ["avant", "avant le", "avant la"]},
-    "after": {"en": ["after"], "fr": ["apres", "apres le", "apres la"]},
+    "before": {"en": ["before", "before the"], "fr": ["avant", "avant le", "avant la"]},
+    "after": {"en": ["after", "after the"], "fr": ["apres", "apres le", "apres la"]},
     "by": {
-        "en": ["by", "until", "no later than"],
+        "en": ["by", "by the", "until", "until the", "no later than", "not later than"],
         "fr": ["d ici", "d ici le", "d ici la", "au plus tard", "au plus tard le", "jusqu au", "jusqu a"],
     },
-    "since": {"en": ["since", "from"], "fr": ["depuis", "a partir du", "a partir de", "a compter du"]},
-    "in": {"en": ["in", "on", "during"], "fr": ["en", "le", "pendant", "au cours de"]},
+    "since": {
+        "en": ["since", "since the", "from", "from the", "no earlier than", "not earlier than"],
+        "fr": [
+            *("depuis", "depuis le", "depuis la", "au plus tot", "au plus tot le"),
+            *("a partir du", "a partir de", "a compter du"),
+        ],
+    },
+    "in": {"en": ["in", "on", "on the", "during"], "fr": ["en", "le", "pendant", "au cours de"]},
 }
 PERIODS = {  # (week or month, offset from the one holding the data date)
     ("week", 0): {"en": ["this week", "current week"], "fr": ["cette semaine", "semaine en cours"]},

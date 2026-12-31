@@ -824,7 +824,7 @@ sentence, they are left out, as few as can be, and a sentence under their list s
 after `not`, when excluding them would leave no task.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
-compares measures (`float < 10 d`) and reads dates (`starting next week`). The words that name
+compares measures (`float < 10 d`) and reads dates (`starting next week`, `from 3 to 12 March`). The words that name
 a WBS node, a code or a resource must be the file's own. The field uses a keyword grammar; no
 model is involved.
 
@@ -1532,7 +1532,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |
 | A page says "Load at least two XER files to compare them." or a similar sentence | **Changelog**, **Delay analysis**, **PPC & progress** and **Milestone trend** compare updates. | Load at least two updates. |
 | `N tasks renumbered since the baseline: turn on Link by GUID in the Baseline window.` | Activity IDs changed since the baseline. | In the **Baseline** window, select **Link renumbered tasks by GUID**. |
-| "Not found in this schedule, left out: x." | The **Ask the schedule** field finds the word nowhere in the file. | Use the file's own words. A close word of the file is offered in a list, **Did you mean**. |
+| "Not found in this schedule, left out: x." | The **Ask the schedule** field finds the word nowhere in the file. | Use the file's own words. A close word of the file is offered in a list, **Did you mean**. A digit alone ("level 3") is left out too: it is in too many names. |
 | A download button is replaced by an error `<what> not written: it still holds values of ...` | The anonymiser found original values left in the output and refused to write it. | Nothing is written. To download the data with its own names, turn off **Anonymous exports**. |
 | The page keeps an older look after an update of xerscope (other fonts) | By the app's own text: an old running copy, or a page that did not load the theme. | Stop the app and start it again with `uv run xerscope app`: it runs the code of the source folder as it is. Then reload the page with the cache bypassed (`Ctrl+Shift+R`). For the local image, run `docker compose up -d --build`. On the **Debug** page, block 12 shows what the running app read: `Config read` must say `yes`. |
 | `check --expect` stops with `<csv>: columns total missing` or `<csv>: add a 'file' column, N files were checked` | The CSV lacks a column. | Give the columns `id`, `found` and `total`, and `file` when several files are checked. |

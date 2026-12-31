@@ -14,7 +14,7 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import pandas as pd
 
@@ -27,7 +27,7 @@ from .labels import say_label
 from .lexer import Item, clause_items
 from .names import Names, Reading
 from .parser import MAX_CHARS, parsed
-from .text import MAX_FUZZY, STOP, closest, tokens
+from .text import MAX_FUZZY, STOP, closest, is_written, tokens
 from .vocab import Vocabulary
 
 LIKELY = 4  # readings of one word tried when looking for the choices that give a task together
@@ -37,8 +37,10 @@ LONGEST_NAME = 6  # words of a name looked up as one
 # "all zones" asks for every zone, not for a branch called "All Zones": no name begins with these
 QUANTIFIERS = frozenset(["all", "every", "any", "tout", "toute", "tous", "toutes"])
 NUMBERED = frozenset(["phase", "lot", "partie"])  # "lot 3" is a name; "a 5" and "de 10" only as the file writes them
+# the verbs of "has not started", "doesn't have" ("is" and "are" are stop words): a file may spell a code like one
+AUXILIARIES = frozenset(["has", "have", "had", "does", "do", "did"])
 # what a planner writes around the names: it filters nothing
-FILLER = frozenset(
+FILLER = AUXILIARIES | frozenset(
     [
         "je",
         "veux",
@@ -94,14 +96,16 @@ class Population:
     nodes: pd.DataFrame  # analysis.schedule.wbs.tree
     baseline: Baseline | None
     vocab: Vocabulary
+    # the tasks of each part of a sentence already read on these rows: the lists of one page run share them
+    flags: dict[Expr, pd.Series] = field(default_factory=dict, compare=False, repr=False)
 
 
 def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     """Return what each word of ``text`` may mean in the schedule of ``vocab``."""
     said = tokens(text[:MAX_CHARS])
     items, used = clause_items(said, vocab)
-    date_said = _date_said(said)
-    slots = {at: _grammar_slot(at, value, date_said, vocab) for at, kind, value in items if kind == "x"}
+    dates = _dates_offered(said, items)
+    slots = {at: _grammar_slot(at, value, dates, vocab) for at, kind, value in items if kind == "x"}
     operators = [item for item in items if item[1] != "x"]
     if any(is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
         used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
@@ -144,7 +148,10 @@ def funnel_of(asked: Asked, picks: Picks, population: Population) -> Funnel:
     """Return the funnel of the readings picked, a step per filter; a slot without a pick filters nothing."""
     masks = _Masks(population)
     funnel = Funnel(population.tasks, population.snapshot.data_date)
-    for label, expr in _filters(asked, picks, masks):
+    chosen = _chosen(asked, picks)
+    labels = {reading.expr: reading.label for reading in chosen.values()}
+    for expr in _filters(asked, chosen, masks):
+        label = labels.get(expr) or _label(expr, labels, population.vocab)
         flags = masks.of(expr)
         funnel.keep(label, "ask", lambda rows, flags=flags: flags.loc[rows.index])  # type: ignore[misc]
     return funnel
@@ -170,28 +177,34 @@ def names_level_of_effort(text: str, vocab: Vocabulary) -> bool:
 # --- the words of the sentence -------------------------------------------------------------------
 
 
-def _grammar_slot(at: int, value: object, date_said: str | None, vocab: Vocabulary) -> Slot:
+def _grammar_slot(at: int, value: object, dates: list[str], vocab: Vocabulary) -> Slot:
     """Return the slot of a phrase the grammar reads: a period on each date it may bound, else one reading."""
-    exprs = _dates(value, date_said) if isinstance(value, Atom) and value.kind == "date" else [value]
+    exprs = _periods(value, dates) if isinstance(value, Atom) and value.kind == "date" else [value]
     readings = tuple(Reading(say_label(expr, vocab), expr) for expr in exprs)  # type: ignore[arg-type]
     return Slot(at, "Dates" if isinstance(value, Atom) and value.kind == "date" else "Condition", readings)
 
 
-def _dates(period: Atom, date_said: str | None) -> list[Expr]:
-    """Return the dates ``period`` may bound; none named: the start first, as a planner reads "in May"."""
+def _periods(period: Atom, dates: list[str]) -> list[Expr]:
+    """Return ``period`` on each of ``dates`` it may bound; one that names its date keeps it."""
     bounds = period.value
     if not isinstance(bounds, tuple) or bounds[0] != "active":
         return [period]
-    columns = [date_said] if date_said else ["start", "active", "finish"]
-    return [Atom("date", (each, *bounds[1:])) for each in columns]
+    return [Atom("date", (each, *bounds[1:])) for each in dates]
 
 
-def _date_said(said: list[str]) -> str | None:
-    """Return the date the sentence names away from the period: "les starts du commissioning en mai"."""
+def _dates_offered(said: list[str], items: list[Item]) -> list[str]:
+    """Return the dates a period may bound, in the order offered.
+
+    The one the sentence names away from the period ("les starts du commissioning en mai"); else, after a word that
+    says complete, the finish first ("terminées en mars", as "terminé en mars"); else the start first, as a planner
+    reads "in May".
+    """
     for column, languages in ANCHORS.items():
         if any(word in phrases for phrases in languages.values() for word in said):
-            return column
-    return None
+            return [column]
+    if any(value == Atom("status", "Complete") for _, _, value in items):
+        return ["finish", "start", "active"]
+    return ["start", "active", "finish"]
 
 
 def _negated(items: tuple[Item, ...]) -> dict[int, bool]:
@@ -259,23 +272,27 @@ def _name_slots(said: list[str], typed: str, used: set[int], names: Names) -> li
     while at < len(said):
         size = 1 if at in used else _longest_name(said, typed, at, used, names)
         name = " ".join(said[at : at + size])
-        if at not in used and not _says_nothing(name):
-            slots.append(Slot(at, name, _readings(said[at : at + size], names)))
+        if at not in used and not _says_nothing(name, names) and not _is_cut_off(name, typed):
+            slots.append(Slot(at, name, _readings(said[at : at + size], typed, names)))
         at += size
     return slots
 
 
-def _readings(words: list[str], names: Names) -> tuple[Reading, ...]:
+def _readings(words: list[str], typed: str, names: Names) -> tuple[Reading, ...]:
     """Return what ``words`` may mean; after a small word, also what the words mean without it ("the design").
 
     Not after "phase", "lot" or "partie": the number alone is another thing ("lot 12" is not the valve 12).
     """
+    if _is_lone_digit(" ".join(words)):
+        return ()  # in too many names to stand for one: it is named as left out
     found = names.readings(" ".join(words))
     rest = " ".join(words[1:])
     is_prefixed = words[0] in STOP and words[0] not in NUMBERED and tuple(words) not in names.vocab.ids
-    if is_prefixed and not _says_nothing(rest):
+    if is_prefixed and not _says_nothing(rest, names) and not _is_lone_digit(rest):
         known = {reading.label for reading in found}
         found += [reading for reading in names.readings(rest) if reading.label not in known]
+    if not found and (written := names.lettered_name(words, typed)):
+        found = [Reading(f'Name contains "{written}"', Atom("word", written))]
     return tuple(found)
 
 
@@ -309,7 +326,9 @@ def _is_one_name(words: list[str], typed: str, names: Names) -> bool:
         return _is_one_name_after_a_small_word(words, typed, names)
     if tuple(words) in names.vocab.ids:
         return True
-    return not names.holds_an_activity_id(words) and bool(names.readings(" ".join(words)))
+    if names.holds_an_activity_id(words):
+        return False
+    return bool(names.readings(" ".join(words))) or names.lettered_name(words, typed) is not None
 
 
 def _is_one_name_after_a_small_word(words: list[str], typed: str, names: Names) -> bool:
@@ -321,59 +340,89 @@ def _is_one_name_after_a_small_word(words: list[str], typed: str, names: Names) 
     if words[0] in QUANTIFIERS:
         return False
     code = names.vocab.ids.get(tuple(words))
-    if code is not None and _is_written(code, typed):
+    if code is not None and is_written(code, typed):
         return True
     whole = names.whole_names(" ".join(words))
     if words[0] not in NUMBERED and words[1][0].isdigit():
-        whole = [name for name in whole if _is_written(name, typed)]
+        whole = [name for name in whole if is_written(name, typed)]
     return bool(whole) and not names.holds_an_activity_id(words)
 
 
-def _is_written(name: str, typed: str) -> bool:
-    """Return whether ``typed`` holds ``name`` as it is, no letter or digit touching it."""
-    return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", typed) is not None
+def _says_nothing(word: str, names: Names) -> bool:
+    """Return whether ``word`` is no name to look up: a small word, a filler or a sign.
+
+    An auxiliary verb is looked up when the file holds a WBS node, a code value or a resource of that spelling ("DO").
+    """
+    if word in AUXILIARIES and names.has_whole_name(word):
+        return False
+    return word in STOP or word in FILLER or not any(sign.isalnum() for sign in word)
 
 
-def _says_nothing(word: str) -> bool:
-    return word in STOP or word in FILLER or len(word) < 2 or not any(sign.isalnum() for sign in word)
+def _is_lone_digit(name: str) -> bool:
+    return len(name) == 1 and name.isdigit()
+
+
+def _is_cut_off(name: str, typed: str) -> bool:
+    """Return whether ``name`` is a letter cut from a word.
+
+    The "s" of "what's", the "n" of "n'a", the "t" French puts between a verb and its pronoun ("a-t-il").
+    """
+    if len(name) != 1 or not name.isalpha() or name == "y":  # the French "y" is no token (text.tokens)
+        return False
+    if name == "t" and re.search(r"\w-t-(?:il|elle|on)s?\b", typed):
+        return True
+    return re.search(rf"(?<!\w){name}['’]\w|\w['’]{name}(?!\w)", typed) is not None
 
 
 # --- the filters picked --------------------------------------------------------------------------
 
 
 class _Masks:
-    """The tasks of a population each expression names, computed once."""
+    """The tasks of a population each expression names, each part of it read once."""
 
     def __init__(self, population: Population):
         self.population = population
         self.context = Context(population.snapshot, population.nodes, population.baseline)
-        self.known: dict[Expr, pd.Series] = {}
 
     def of(self, expr: Expr) -> pd.Series:
-        if expr not in self.known:
-            self.known[expr] = as_flag(mask(expr, self.population.tasks, self.context))
-        return self.known[expr]
+        """Return the rows in the set ``expr`` names: NOT the complement, OR the union, AND the intersection."""
+        flags = self.population.flags
+        if expr not in flags:
+            flags[expr] = self._read(expr)
+        return flags[expr]
+
+    def _read(self, expr: Expr) -> pd.Series:
+        if isinstance(expr, Not):
+            return ~self.of(expr.item)
+        if isinstance(expr, And | Or):
+            joined = self.of(expr.items[0])
+            for part in expr.items[1:]:
+                joined = joined & self.of(part) if isinstance(expr, And) else joined | self.of(part)
+            return joined
+        return as_flag(mask(expr, self.population.tasks, self.context))
 
 
-def _filters(asked: Asked, picks: Picks, masks: _Masks) -> list[tuple[str, Expr]]:
-    """Return the filters of the readings picked, each with its label, joined as the sentence joins them."""
-    chosen = {
+def _chosen(asked: Asked, picks: Picks) -> dict[int, Reading]:
+    """Return the reading picked of each slot that has one."""
+    return {
         slot.at: reading for slot in asked.slots for reading in slot.readings if reading.label == picks.get(slot.at)
     }
+
+
+def _filters(asked: Asked, chosen: dict[int, Reading], masks: _Masks) -> list[Expr]:
+    """Return the filters of the readings picked, joined as the sentence joins them."""
     items: list[Item] = [
         (at, "x", chosen[at].expr) if at in chosen else (at, "u" if kind == "x" else kind, value)
         for at, kind, value in asked.items
     ]
     known = [expr for expr in map(_without_unread, parsed(items)) if expr is not None]
-    labels = {reading.expr: reading.label for reading in chosen.values()}
-    vocab = masks.population.vocab
-    return [(labels.get(expr) or _label(expr, labels, vocab), expr) for expr in _added_when_apart(known, masks)]
+    return _added_when_apart(known, masks)
 
 
 def _kept(asked: Asked, picks: Picks, masks: _Masks) -> pd.Series:
     """Return whether each task passes the filters of the readings picked."""
     kept = pd.Series(True, index=masks.population.tasks.index)
-    for _, expr in _filters(asked, picks, masks):
+    for expr in _filters(asked, _chosen(asked, picks), masks):
         kept &= masks.of(expr)
     return kept
 

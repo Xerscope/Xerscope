@@ -349,7 +349,7 @@ def test_a_misspelt_word_is_offered_and_never_picked(said, offered):
 @pytest.mark.oracle("property")
 def test_a_word_of_the_grammar_that_filters_nothing_is_named():
     vocab = Vocabulary(wbs={}, words=frozenset())
-    assert read("marge > 2 semaines", vocab).unread == ("marge", "semaines")
+    assert read("marge > 2 semaines", vocab).unread == ("marge", "2", "semaines")
     assert read("starting", vocab).unread == ("starting",)
 
 

@@ -4,7 +4,8 @@
 A. Every term keeps its source column (``COLUMNS``, XER table.field). A group never crosses a
    column, so a common word of an activity name never joins a WBS name.
 B. Written rules only, no clustering:
-   - folding: case and accents ("Béton" / "beton" are one word);
+   - folding: case, accents and the letters œ, æ, ø, ß ("Béton" / "beton" are one word, "Œuvre" /
+     "oeuvre" too);
    - plural, French or English: w / w+s, w / w+es, -al / -aux;
    - an abbreviation written with its dot ("Mec.", "Elec.", 3+ letters) and the one longer
      word of the column it begins.
@@ -81,7 +82,7 @@ def add_terms(found: Terms, snapshot: Snapshot) -> None:
         for value in values:
             text = fold(value)
             words.update(w for w in re.findall(r"[a-z]+", text) if len(w) >= 3)
-            abbreviated.update(w for w in re.findall(r"([a-z]+)\.", text) if len(w) >= MIN_ABBREVIATION)
+            abbreviated.update(w for w in re.findall(r"(?<![a-z])([a-z]+)\.", text) if len(w) >= MIN_ABBREVIATION)
 
 
 def variants(snapshots: Iterable[Snapshot]) -> dict[str, list[list[str]]]:

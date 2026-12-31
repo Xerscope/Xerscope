@@ -411,6 +411,24 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - App: a baseline file named by `XERSCOPE_BASELINE` that cannot be opened is said in the sidebar, by its name, instead
   of a traceback on every page.
 - Earned value: with no task of the baseline in the update, the percentages of BAC show a dash, not "nan %".
+- Ask the schedule: a company's lexicon group no longer hides the built-in translation of its words; both are offered,
+  the company's first.
+- Ask the schedule: branches of the same name are each offered, with as much of their path as tells them apart (ten
+  names at most, then the WBS code). Under parents of the same name, only one of them could be picked.
+- Ask the schedule: a sentence joining several names with "or" reads each part once, not once per reading beside it.
+  On a schedule with many branches of one name, the page held several seconds at each click.
+- Search, table filters and Ask the schedule: "oe" finds "œ" and the reverse ("gros oeuvre", "gros œuvre"); the same
+  for æ, ø and ß.
+- Ask the schedule: a WBS code is found as P6 shows it in its row ("ELE"), at any level, no longer only by its full
+  path.
+- Ask the schedule: "terminées en mars" and "done in March" read the finish date first, as "terminé en mars" does;
+  they read the start.
+- Ask the schedule: "sans aucun successeur", "hasn't started", "not yet started", "pas encore commencé" and "all but
+  milestones" kept the opposite tasks.
+- Ask the schedule: names written in Cyrillic, Greek, Chinese or another alphabet are read, and a single character
+  left out is named ("level 3" says that 3 is ignored).
+- Ask the schedule: a date range is read whole, however it is written ("du 3 au 12 mars", "from 3 to 12 March", the
+  label the page writes), and "depuis le", "no earlier than", "after the" are read as bounds. One day alone was kept.
 
 ### Security
 
@@ -478,6 +496,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
 - An anonymous report refuses a title or a comment that names an activity by a numeric ID, or by an ID holding a
   digit or a name of several words written in another case, and says which words to change.
+- Ask the schedule: a file holding a very long name no longer holds the page of the Ask field, its words are read in
+  one pass.
 
 ## [1.0.0-rc.1] - not tagged yet
 

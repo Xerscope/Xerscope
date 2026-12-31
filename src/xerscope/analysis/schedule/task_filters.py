@@ -22,10 +22,15 @@ from ...xer import Snapshot
 LABEL_SEPARATOR = " · "  # between the path and the description of a code value's label
 
 
+# the letters Unicode does not decompose, spelt as CLDR's Latin-ASCII transform spells them
+SPELT_OUT = str.maketrans({"œ": "oe", "æ": "ae", "ø": "o", "ß": "ss"})
+
+
 def fold(text) -> str:
-    """Lower-case without accents, for matching: "Béton" gives "beton"."""
+    """Lower-case without accents nor ligatures, for matching: "Béton" gives "beton", "Œuvre" "oeuvre"."""
     text = "" if text is None or (not isinstance(text, str) and pd.isna(text)) else str(text)
-    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    bare = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    return bare.translate(SPELT_OUT)
 
 
 def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:

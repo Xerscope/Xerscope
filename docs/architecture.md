@@ -720,35 +720,44 @@ sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─�
 ```
 
 - **The lexicon is the file's own** (`analysis/ask/vocab.py: Vocabulary`, built once per update from
-  the snapshot's frames: WBS nodes with their code and name, activity-code values, resources, the
+  the snapshot's frames: WBS nodes with their full code, their own code and their name, activity-code values, resources, the
   Activity IDs, the words of the activity names, whether the file has milestones and LOE, the data
   date). Every layer matches the sentence against these labels and nothing else; an id outside them
   is dropped.
 - **The trade words are data, not code, and none ships with the package.** A company keeps them in
   the folder `XERSCOPE_LEXICON` names, outside the repository, as `[[group]] words = [...]` tables
-  (every word of a group read as every other: "mécanique" finds "Mechanical & electrical"). That
+  (every word of a group read as every other: "mécanique" finds "Mechanical & electrical"). A group adds
+  to the built-in French-English words (`ask/glossary.py`) and comes before them. That
   folder holds `curated/` (edited by hand, read by the app) and `generated/` (the files' own variants,
   written by `xerscope lexicon build` only). `xerscope lexicon FOLDER` checks a folder. The tests use a small
   generic lexicon built in code (`tests/asklex.py`).
 - **The files' own variants** (`ask/generated.py`): words of one source column read as one by
-  written rules only (case and accents, French or English plurals, an abbreviation with its dot and
+  written rules only (case, accents and œ, æ, ø, ß; French or English plurals, an abbreviation with its dot and
   the one longer word it begins), never across columns; derived in memory per session, and written
   to `generated/` by `xerscope lexicon build` (the compose `lexicon-init` service). Near spellings are
   listed for review, never grouped.
 - **The grammar** (`ask/grammar.py`, `ask/parser.py`): juxtaposition is AND, OR binds tighter than
   AND, NOT is the complement in the page's population, parentheses group; comparisons ("float < 10 d",
   "durée supérieure à 20 jours") and dates counted from the data date ("finissent avant fin
-  décembre", "starting next week") are clauses (`ask/clauses.py`). A sentence is read up to
+  décembre", "starting next week", "du 3 au 12 mars") are clauses (`ask/clauses.py`). A sentence is read up to
   `MAX_CHARS` (300) characters, the rest named as left out.
 - **Filters are proposed, never forced** ([ADR-0042](adr/0042-ask-proposes-filters-the-reader-picks.md)). A
   word the file holds in several places ("commissioning": a WBS branch, an activity code, task names) is one
   list (`Slot`) of readings (`Reading`), whole names before parts of names. Values of one name under two
-  activity codes are two readings. A period without its end ("in May") offers Start, Active and Finish.
+  activity codes are two readings. Each branch of a name is also offered alone, named by as much of its path
+  as tells it apart (ten names at most), then by its WBS code. A period without its end ("in May") offers Start, Active and Finish,
+  Finish first after a word that says complete ("terminées en mai").
 - **Each reading carries its count**: the tasks shown if it is picked, the other picks kept (`counts`). The
   first picks (`likeliest`) keep the most specific reading that leaves tasks; a period that would leave none
   is let go, and its list says 0.
 - **A word nothing holds is never silent.** It is named and left out, a NOT before it included; a close word of the
   file or of the grammar is offered as a guess ("Not found: “commisioning”. Did you mean"), never applied by itself.
+  A verb written around names ("has", "do") filters nothing, unless the file has a code or a name spelt so.
+  Words are read in any alphabet, as the file writes them ("10Ω", "КЖ1"); the task names are also found by the
+  parts of one alphabet ("泵P101安装" holds P101). Ø beside a number is the diameter sign, not a letter ("SØ1" keeps
+  its letter). A lone letter that the task names write around a hyphen or a space ("H-pile", "grid line B") is
+  part of the name, not a WBS code; the "y" of French "il y a" is no code either. A character left out is named too
+  ("level 3" says that 3 is ignored): a digit alone is not searched, since it is in too many names.
 - **The output is a `populations.Funnel`** (`funnel_of`): one named step per pick, source `ask`, so the caption
   (`funnel_line`) reads "30 → Critical 18 → Not started 14" and the "Population, step by step" table is the one every
   check shows (`app/page/sets.py`). `app/page/ask_field.py` draws the lists; the page applies the funnel once the

@@ -15,10 +15,17 @@ name said ("commissioning") is several WBS nodes, an activity code value and a w
 Every expected set is read by hand on that table. The status date is 2026-04-01.
 """
 
+import random
+from collections import Counter
+from dataclasses import replace
+
 import pytest
 from xerkit import ROOT_WBS, snap, todo
 
 from xerscope.analysis import query
+from xerscope.analysis.ask import funnel
+from xerscope.analysis.ask.glossary import GLOSSARY
+from xerscope.analysis.ask.lexicon import lexicon_from_groups
 from xerscope.analysis.schedule.wbs import tree
 
 pytestmark = pytest.mark.oracle("property")
@@ -121,9 +128,20 @@ def test_the_picks_give_the_tasks_read_by_hand(update, picked, tasks):
     assert _tasks(*_ask(update, "commissioning en mai"), **picked) == tasks
 
 
-@pytest.mark.parametrize("sentence", ["commissioning en mai", "electrical or civil works", "not civil works in May"])
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "commissioning en mai",
+        "electrical or civil works",
+        "not civil works in May",
+        "not (civil works or electrical) in May",
+        "critical or not started or commissioning",
+    ],
+)
 def test_the_count_beside_each_reading_is_the_funnel_it_gives(update, sentence):
     asked, population = _ask(update, sentence)
+    if "critical" in sentence:
+        population = replace(population, tasks=population.tasks.assign(category="Critical"))
     picks = query.likeliest(asked, population)
     for slot in asked.slots:
         for label, count in query.counts(asked, slot, picks, population).items():
@@ -216,3 +234,135 @@ def test_a_sentence_naming_level_of_effort_is_known_before_the_page_hides_it(sen
     effort = {**_task("L1", "Management", "40", "2026-05-04", "2026-05-08"), "task_type": "TT_LOE"}
     update = snap([*TASKS, effort], wbs=NODES, data_date="2026-04-01 08:00")
     assert query.names_level_of_effort(sentence, query.vocabulary(update, tree(update))) is named
+
+
+TRADE_TASKS = [
+    todo("T1", task_name="Electrical rough-in"),
+    todo("T2", task_name="CFO cabling"),
+    todo("T3", task_name="Zorg"),
+    todo("T4", task_name="Blip"),
+]
+
+
+def _trade_labels(word, *groups):
+    """The readings of ``word`` on the trade schedule with a company's lexicon of ``groups``."""
+    schedule = snap(TRADE_TASKS)
+    nodes = tree(schedule)
+    vocabulary = query.vocabulary(schedule, nodes, lexicon_from_groups(groups))
+    return [reading.label for slot in query.propose(word, vocabulary, nodes).slots for reading in slot.readings]
+
+
+@pytest.mark.parametrize(
+    ("word", "groups", "labels"),
+    [
+        ("électricité", [], ['Name contains "electrical"']),
+        ("électricité", [["électricité", "CFO"]], ['Name contains "cfo"', 'Name contains "electrical"']),
+        ("machin", [["machin", "Zorg"], ["machins", "Blip"]], ['Name contains "zorg"', 'Name contains "blip"']),
+        ("électricité", [["électricité", "electrical"]], ['Name contains "electrical"']),
+        ("bidule", [], []),
+    ],
+)
+def test_a_company_group_adds_to_the_built_in_words_and_comes_first(word, groups, labels):
+    assert _trade_labels(word, *groups) == labels
+
+
+def test_a_group_on_a_built_in_word_takes_no_reading_away():
+    held = [word for word, others in GLOSSARY.items() if "electrical" in others]
+    assert held
+    for word in held:
+        assert set(_trade_labels(word)) <= set(_trade_labels(word, [word, "Zorg"])), word
+
+
+def _floors(electrical_codes=("ELE", "ELE")):
+    """Two data halls, each with a ground floor and an electrical branch: T1 under the first, T2 under the second."""
+    nodes = [
+        *ROOT_WBS,
+        _node("20", "10", "DH1", "Data Hall 1"),
+        _node("30", "10", "DH2", "Data Hall 2"),
+        _node("21", "20", "L1", "Ground floor"),
+        _node("31", "30", "L1", "Ground floor"),
+        _node("22", "21", electrical_codes[0], "Electrical"),
+        _node("32", "31", electrical_codes[1], "Electrical"),
+    ]
+    return snap([todo("T1", wbs_id="22"), todo("T2", wbs_id="32")], wbs=nodes)
+
+
+def test_branches_under_parents_of_the_same_name_are_each_offered():
+    update = _floors()
+    asked, population = _ask(update, "electrical")
+    first, second = "WBS: Data Hall 1 › Ground floor › Electrical", "WBS: Data Hall 2 › Ground floor › Electrical"
+    assert _readings(asked, "electrical") == ["WBS: Electrical (2 branches)", first, second]
+    assert _tasks(asked, population, electrical=first) == "T1"
+    assert _tasks(asked, population, electrical=second) == "T2"
+    assert _readings(_ask(update, "ground floor")[0], "ground floor") == [
+        "WBS: Ground floor (2 branches)",
+        "WBS: Data Hall 1 › Ground floor",
+        "WBS: Data Hall 2 › Ground floor",
+    ]
+
+
+def test_siblings_of_one_name_are_told_apart_by_their_code():
+    nodes = [*ROOT_WBS, _node("20", "10", "Z", "Zone")]
+    nodes += [_node("21", "20", "E1", "Electrical"), _node("22", "20", "E2", "Electrical")]
+    update = snap([todo("T1", wbs_id="21"), todo("T2", wbs_id="22")], wbs=nodes)
+    assert _readings(_ask(update, "electrical")[0], "electrical") == [
+        "WBS: Electrical (2 branches)",
+        "WBS: Zone › Electrical (Z.E1)",
+        "WBS: Zone › Electrical (Z.E2)",
+    ]
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_every_branch_of_a_name_can_be_picked_alone(seed):
+    """A tree of depth 3 whose names are drawn from two words: one reading per node of the name typed."""
+    draw = random.Random(seed)
+    nodes, above = [*ROOT_WBS], ["10"]
+    for depth in range(3):
+        ids = [f"{depth}{parent}-{child}" for parent in above for child in range(3)]
+        for wbs_id in ids:
+            parent = wbs_id[1:].rsplit("-", 1)[0]
+            nodes.append(_node(wbs_id, parent, wbs_id, draw.choice(["Pumps", "Valves"])))
+        above = ids
+    update = snap([todo("T1", wbs_id=above[0])], wbs=nodes)
+    alone = [label for label in _readings(_ask(update, "pumps")[0], "pumps") if "›" in label or "top level" in label]
+    assert len(alone) == len({*alone}) == sum(node["wbs_name"] == "Pumps" for node in nodes[1:])
+
+
+def test_parents_that_go_round_do_not_hold_the_sentence():
+    update = _floors()
+    nodes = tree(update)
+    loop = {"20": "22", "30": "32"}  # each data hall under its own electrical branch
+    nodes["parent"] = [
+        loop.get(wbs_id, parent) for wbs_id, parent in zip(nodes["wbs_id"], nodes["parent"], strict=True)
+    ]
+    asked = query.propose("electrical", query.vocabulary(update, nodes), nodes)
+    assert len(_readings(asked, "electrical")) == 3
+
+
+def test_each_part_of_a_sentence_is_read_once_for_all_the_lists(update, monkeypatch):
+    read_again = Counter()
+
+    def counted(kind, read):
+        def atom(rows, value, context):
+            read_again[kind, value] += 1
+            return read(rows, value, context)
+
+        return atom
+
+    for kind, read in funnel.ATOMS.items():
+        monkeypatch.setitem(funnel.ATOMS, kind, counted(kind, read))
+    asked, population = _ask(update, "electrical or civil works or commissioning")
+    picks = query.likeliest(asked, population)
+    for slot in asked.slots:
+        query.counts(asked, slot, picks, population)
+    assert read_again and set(read_again.values()) == {1}
+
+
+def test_two_sets_of_rows_of_one_update_each_give_their_own_counts(update):
+    asked, population = _ask(update, "electrical or civil works")
+    first_rows = replace(population, tasks=update.activities[update.activities["task_code"] == "B1"])
+    picks = {slot.at: slot.readings[0].label for slot in asked.slots}
+    slot = asked.slots[0]
+    every_row = query.counts(asked, slot, picks, population)[picks[slot.at]]
+    one_row = query.counts(asked, slot, picks, first_rows)[picks[slot.at]]
+    assert (every_row, one_row) == (4, 1)  # B1 B2 C1 C2; B1

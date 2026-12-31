@@ -11,7 +11,7 @@ from ...xer import Snapshot
 from ..schedule.baseline import Baseline
 from ..schedule.populations import Funnel
 from ..schedule.task_filters import fold
-from .grammar import And, Expr, Not, Or
+from .grammar import Atom
 
 
 @dataclass(frozen=True)
@@ -30,18 +30,10 @@ def funnel_line(funnel: Funnel) -> str:
     return " → ".join([str(funnel.start), *(f"{step.label} {step.left}" for step in funnel.steps)])
 
 
-def mask(expr: Expr, rows: pd.DataFrame, context: Context) -> pd.Series:
-    """The rows in the set ``expr`` names: NOT the complement in ``rows``, OR the union, AND
-    the intersection, each atom as ``ATOMS`` reads it (docs/architecture.md, Ask)."""
-    if isinstance(expr, Not):
-        return ~mask(expr.item, rows, context)
-    if isinstance(expr, And | Or):
-        parts = [mask(e, rows, context) for e in expr.items]
-        out = parts[0]
-        for part in parts[1:]:
-            out = out & part if isinstance(expr, And) else out | part
-        return out
-    return ATOMS[expr.kind](rows, expr.value, context).fillna(False).astype(bool)
+def mask(atom: Atom, rows: pd.DataFrame, context: Context) -> pd.Series:
+    """The rows in the set ``atom`` names, as ``ATOMS`` reads it (docs/architecture.md, Ask); NOT, OR and AND
+    of those sets are ``proposals``'."""
+    return ATOMS[atom.kind](rows, atom.value, context).fillna(False).astype(bool)
 
 
 def all_words(rows: pd.DataFrame, words: list[str]) -> pd.Series:
