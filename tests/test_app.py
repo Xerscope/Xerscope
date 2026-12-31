@@ -345,16 +345,16 @@ def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged,
 def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_asked(app, monkeypatch):
     """The page's first run draws the chart without its links and schedules no update; the run the chart
     then asks for (trigger "logic", stored as gantt_logic_asked) gives the driving flags and the path."""
-    from xerscope.analysis.schedule import cpm
+    from xerscope.analysis.schedule.cpm import engine
 
     passes = []
-    scheduled = cpm._schedule
+    scheduled = engine._recalculated
 
     def counted_pass(*arguments, **options):
         passes.append(1)
         return scheduled(*arguments, **options)
 
-    monkeypatch.setattr(cpm, "_schedule", counted_pass)
+    monkeypatch.setattr(engine, "_recalculated", counted_pass)
     app.switch_page("views/gantt.py").run()
     _ok(app)
     first = _gantt_data(app)

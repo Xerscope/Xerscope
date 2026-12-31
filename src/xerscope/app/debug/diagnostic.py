@@ -64,7 +64,7 @@ from xerscope.xer.pmxml import XmlBaseline
 
 FROM_FILE, DEFAULTED, BLANK = "file", "default (blank in file)", "blank in file (no default)"
 
-# Activity inputs the CPM reads (analysis/schedule/cpm.py, Recalculation.__init__): shown next to every difference.
+# Activity inputs the CPM reads (analysis/schedule/cpm/network/activity.py): shown next to every difference.
 INPUT_COLS = [
     "task_type",
     "status_code",

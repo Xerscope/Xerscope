@@ -55,7 +55,7 @@ from ...store import SnapshotStore
 from ...xer import Snapshot
 from ...xer.calendar import WorkCalendar
 from ...xer.model import SCHEDULE_OPTIONS
-from ..schedule.cpm import START_LIKE, Schedule, ScheduleError, has_same_inputs, schedule
+from ..schedule.cpm import EARLY_CONSTRAINTS, Schedule, ScheduleError, has_same_inputs, schedule
 from ..schedule.populations import has_successor_in_project, without
 from .changelog import changelog, is_without_physical_progress, with_earlier_calendar_ids
 
@@ -505,7 +505,7 @@ def _open_end_points_at_the_finish(snapshot: Snapshot, recomputed: Schedule) -> 
 def _constraint_dates_holding(snapshot: Snapshot, recomputed: Schedule, last_tasks: pd.DataFrame) -> list:
     """Return the dates typed on the unstarted ``last_tasks`` that their early dates sit on.
 
-    Primary or secondary constraint, of a type that bounds the early dates (``cpm.START_LIKE``). The early
+    Primary or secondary constraint, of a type that bounds the early dates (``cpm.EARLY_CONSTRAINTS``). The early
     date sits on the typed one when no working time of the activity's calendar lies between the two, so a
     date typed on a Saturday holds Monday 08:00.
     """
@@ -527,7 +527,7 @@ def _dates_sat_on(activity: dict, snapshot: Snapshot, early: pd.Series) -> list:
 
 def _is_sat_on(cstr_type: str, cstr_date: pd.Timestamp, calendar: WorkCalendar, early: pd.Series) -> bool:
     """Return True when the constraint bounds an early date and the one in ``early`` sits on the typed one."""
-    side = START_LIKE.get(cstr_type)
+    side = EARLY_CONSTRAINTS.get(cstr_type)
     if side is None or pd.isna(cstr_date):
         return False
     early_date = early["es" if side == "start" else "ef"]

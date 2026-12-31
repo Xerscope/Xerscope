@@ -24,12 +24,12 @@ from xerkit import FM, SECONDARY_CONSTRAINTS, SM, active, done, hours, snap, tod
 from xerscope.analysis.schedule.cpm import (
     FIELDS,
     CycleError,
-    _cmp_row,
     compare_assignments,
     compare_with_stored,
     critical_path_test,
     schedule,
 )
+from xerscope.analysis.schedule.cpm.comparison import _compared_dates
 from xerscope.xer import load_snapshot
 from xerscope.xer.calendar import TimeAxis, WorkCalendar
 
@@ -939,16 +939,16 @@ def test_loe_late_start_follows_the_late_date_a_finished_predecessor_passes_back
 @pytest.fixture
 def comparisons(monkeypatch):
     """How many times the comparison table is built."""
-    from xerscope.analysis.schedule import cpm
+    from xerscope.analysis.schedule.cpm import comparison
 
     calls = []
-    original = cpm._comparison
+    original = comparison._comparison
 
     def counting(snapshot, recomputed):
         calls.append(snapshot)
         return original(snapshot, recomputed)
 
-    monkeypatch.setattr(cpm, "_comparison", counting)
+    monkeypatch.setattr(comparison, "_comparison", counting)
     return calls
 
 
@@ -959,7 +959,7 @@ def _stored_snapshot():
 @pytest.mark.oracle("property")
 def test_comparison_reads_whole_columns_never_one_cell_at_a_time(monkeypatch):
     """One ``.at`` per value was 6.4 s of the 8.6 s of INT-01 on 30 000 activities (PERF-04, docs/quality-plan.md)."""
-    from xerscope.analysis.schedule import cpm
+    from xerscope.analysis.schedule.cpm import comparison
 
     snapshot = _stored_snapshot()
     recomputed = schedule(snapshot)
@@ -968,7 +968,7 @@ def test_comparison_reads_whole_columns_never_one_cell_at_a_time(monkeypatch):
         raise AssertionError("a cell read with .at")
 
     monkeypatch.setattr(pd.DataFrame, "at", property(refused))
-    table = cpm._comparison(snapshot, recomputed)
+    table = comparison._comparison(snapshot, recomputed)
     assert table["task_code"].tolist() == ["A"] * 6 + ["B"] * 6  # two open activities, the six FIELDS of each
 
 
@@ -1028,11 +1028,9 @@ def test_the_same_working_instant_at_a_different_clock_time_is_a_disagreement():
     day = ((480, 720), (780, 1020))
     calendar = WorkCalendar("W", "Mon-Fri 08-12 13-17", 8.0, (day, day, day, day, day, (), ()), {}, from_data=True)
     axis = TimeAxis(calendar, date(2026, 3, 2), date(2026, 3, 13))
-    shown_differently = _cmp_row(axis, "A", "early_end_date", T("2026-03-04 17:00"), T("2026-03-05 08:00"), hours=False)
-    assert shown_differently["gap_hr"] == 0
-    assert shown_differently["agree"] is False
-    identical = _cmp_row(axis, "A", "early_end_date", T("2026-03-04 17:00"), T("2026-03-04 17:00"), hours=False)
-    assert identical["agree"] is True
+    gap_hr, agree = _compared_dates(axis, T("2026-03-04 17:00"), T("2026-03-05 08:00"))  # shown differently
+    assert (gap_hr, agree) == (0, False)
+    assert _compared_dates(axis, T("2026-03-04 17:00"), T("2026-03-04 17:00")) == (0, True)
 
 
 @pytest.mark.oracle("standard")

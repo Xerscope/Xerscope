@@ -5,7 +5,7 @@ viz, structure, performance at scale, shipped features driven as a planner, cli 
 tests and documentation), every bug claim reproduced by a second reviewer before it is listed here.
 Method unchanged: Problem / Options / Choice / Verification written and agreed before code; one PR
 per item, 400 lines at most, byte-identical moves proved by `scripts/same_code.py`; no exception
-marker added to pass a check. `analysis/schedule/cpm.py` and `analysis/against_baseline/evm.py` belong to the engine session:
+marker added to pass a check. `analysis/schedule/cpm/` and `analysis/against_baseline/evm.py` belong to the engine session:
 their items are handed over, not done here.
 
 Each item carries its status: **Done** (the commit, and the pull request that merged it),
@@ -50,7 +50,7 @@ Risks to decide with the maintainer, same form:
 ## Q2 — Performance outside the engine (ordered by gain per line)
 
 1. **PERF-02** `xer/calendar.py:477`: scalar path with `bisect` on cached lists in `TimeAxis.work`
-   (8.1 µs → 0.5 µs per call): about −40 % on every schedule, `cpm.py` untouched. Proof: same
+   (8.1 µs → 0.5 µs per call): about −40 % on every schedule, the engine untouched. Proof: same
    dates on every reference file, hand cases, timing before/after. S.
    Done in fe91302 (#346): a recalculation of the Hotel reference file 1.0 s → 0.38 s, every
    reference schedule and the P6 corpus unchanged (`tests/test_time_axis_scalar.py`).

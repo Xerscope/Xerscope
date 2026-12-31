@@ -197,7 +197,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/formulas.md` | 3. Earned value (analysis/schedule/baseline.py, analysis/against_baseline/evm.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 4. Progress (analysis/updates/progress.py, store.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 5. Changelog (analysis/updates/changelog.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
-| `docs/formulas.md` | 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`) | planner, developer | reference | `docs/reference/formulas.md` | move |
+| `docs/formulas.md` | 6. CPM output compared with P6 (analysis/schedule/cpm/ `compare_with_stored`, `compare_assignments`) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 7. Known limits | planner, developer | reference | `docs/reference/formulas.md` | move |
 
 ### docs/formula-sheet.md
@@ -429,6 +429,21 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/it-deployment-guide.fr.md` | Journalisation | IT | reference | `docs/reference/deployment.fr.md` | move |
 | `docs/it-deployment-guide.fr.md` | Écarts connus et risques résiduels | IT | explanation | `docs/explanation/deployment-security.fr.md` | move |
 | `docs/it-deployment-guide.fr.md` | Références | IT | explanation | `docs/explanation/deployment-security.fr.md` | move |
+
+### docs/cpm-evidence.md
+
+| File | Section | Reader | Kind | New file | Action |
+|---|---|---|---|---|---|
+| `docs/cpm-evidence.md` | (introduction) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Forward pass (`passes/forward.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Expected finish (`passes/expected_finish.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Lags (`network/lags.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Resource work (`passes/resource_work.py`, `resource_placement.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Backward pass (`passes/backward.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Float (`passes/floats.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | As Late As Possible (`passes/as_late_as_possible.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Level of effort (`passes/level_of_effort.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
+| `docs/cpm-evidence.md` | Driving links and the longest path (`driving.py`) | developer | reference | `docs/reference/cpm-evidence.md` | move |
 
 ### docs/cpm.md
 

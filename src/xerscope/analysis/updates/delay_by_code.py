@@ -41,7 +41,7 @@ FINISH_WAIT_SUFFIX = "~finish-wait"  # Activity ID of the wait inserted before a
 MINUTE_HR = 1 / 60  # P6 schedules to the minute: a smaller gap is rounding
 START_LINKS = ("FS", "SS")  # the links that hold a successor's start
 FINISH_LINKS = {"FF": "FS", "SF": "SS"}  # the links that hold a successor's finish, and how each holds a wait
-START_HOLDING_CONSTRAINTS = ("CS_MSO", "CS_MSOA", "CS_MANDSTART")  # they hold an early start (cpm.START_LIKE)
+START_HOLDING_CONSTRAINTS = ("CS_MSO", "CS_MSOA", "CS_MANDSTART")  # they hold an early start (cpm.EARLY_CONSTRAINTS)
 CONSTRAINT_SLOTS = (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2"))
 
 
@@ -196,8 +196,8 @@ def _held_finishes(half: Snapshot) -> frozenset[str]:
     """Activities complete in the half-step that an open predecessor still holds.
 
     Under Retained Logic such work passes on what that predecessor imposes, lag included, to the
-    complete work after it too (``cpm.Recalculation.retained_bound``): putting its own gain back on
-    a link would remove it.
+    complete work after it too (``cpm/network/lags.py``): putting its own gain back on a link would remove
+    it.
     """
     if half.options.get("progressed", "retained_logic") != "retained_logic":
         return frozenset()

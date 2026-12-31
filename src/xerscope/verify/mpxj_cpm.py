@@ -284,18 +284,18 @@ def _has_lag_running_between_finished(snapshot) -> bool:
     This is UNRESOLVED lag_between_finished.
     """
     from ..analysis.schedule.cpm import Options, Recalculation
+    from ..analysis.schedule.cpm.network.lags import lag_to_take_back
 
     links = snapshot.relationships
     finished = set(snapshot.by_code.index[snapshot.by_code["status_code"] == "TK_Complete"])
     is_candidate = links["pred_code"].isin(finished) & links["succ_code"].isin(finished) & (links["lag_hr"] > 0)
     if snapshot.options.get("progressed", "retained_logic") != "retained_logic" or not is_candidate.any():
         return False
-    cpm_run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
+    run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
     return any(
-        cpm_run.lag_to_take_back(predecessor, link_type, lag_minutes, cpm_run.lag_axis(predecessor, successor)) > 0
-        for successor in links.loc[is_candidate, "succ_code"].unique()
-        for predecessor, link_type, lag_minutes in cpm_run.preds[successor]
-        if predecessor in finished
+        lag_to_take_back(run, link, link.lag_minutes) > 0
+        for link in run.links
+        if link.predecessor.is_finished and link.successor.is_finished
     )
 
 
@@ -328,7 +328,7 @@ def mpxj_inconsistent(snapshot, comparison: pd.DataFrame) -> set[str]:
     """
     from ..analysis.schedule.cpm import Options, Recalculation
 
-    cpm_run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
+    run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
     tasks = snapshot.by_code
     mpxj_by_task = comparison.pivot_table(index="task_code", columns="field", values="mpxj", aggfunc="first")
     unstarted_codes = [
@@ -336,21 +336,21 @@ def mpxj_inconsistent(snapshot, comparison: pd.DataFrame) -> set[str]:
         for code in mpxj_by_task.index
         if tasks.at[code, "task_type"] == "TT_Task" and tasks.at[code, "status_code"] == "TK_NotStart"
     ]
-    wrong_span_codes = _tasks_with_wrong_span(cpm_run, tasks, mpxj_by_task, unstarted_codes)
-    links = _links_between_unstarted(cpm_run, mpxj_by_task, unstarted_codes)
-    return wrong_span_codes | _successors_of_violated_links(cpm_run, mpxj_by_task, links)
+    wrong_span_codes = _tasks_with_wrong_span(run, tasks, mpxj_by_task, unstarted_codes)
+    links = _links_between_unstarted(run, unstarted_codes)
+    return wrong_span_codes | _successors_of_violated_links(run, mpxj_by_task, links)
 
 
-def _tasks_with_wrong_span(cpm_run, tasks, mpxj_by_task, unstarted_codes) -> set[str]:
+def _tasks_with_wrong_span(run, tasks, mpxj_by_task, unstarted_codes) -> set[str]:
     """Tasks whose MPXJ early or late span, in working minutes, is not the remaining duration.
 
     An activity with an expected finish that applies is left out: that date sets its span.
     """
     wrong_span_codes: set[str] = set()
     for code in unstarted_codes:
-        if cpm_run.has_expected_finish(code):
+        if run.activities[code].expected_finish is not None:
             continue
-        axis = cpm_run.cal_ax[code]
+        axis = run.activities[code].axis
         # whole minutes, as TimeAxis.at rounds them: 8.2 h * 60 is 491.99999999999994, not 492
         remaining_minutes = round(float(tasks.at[code, "remain_drtn_hr_cnt"] or 0) * 60)
         early_start, early_finish, late_start, late_finish = (
@@ -364,35 +364,29 @@ def _tasks_with_wrong_span(cpm_run, tasks, mpxj_by_task, unstarted_codes) -> set
     return wrong_span_codes
 
 
-def _links_between_unstarted(cpm_run, mpxj_by_task, unstarted_codes) -> list[tuple]:
-    """(predecessor, successor, link type, lag in minutes) of the links joining two compared unstarted tasks."""
-    links = []
-    for successor in unstarted_codes:
-        links += [
-            (predecessor, successor, link_type, lag_minutes)
-            for predecessor, link_type, lag_minutes in cpm_run.preds[successor]
-            if predecessor in mpxj_by_task.index and predecessor in unstarted_codes
-        ]
-    return links
+def _links_between_unstarted(run, unstarted_codes) -> list:
+    """Return the links joining two compared unstarted tasks."""
+    compared = set(unstarted_codes)
+    return [link for link in run.links if link.predecessor.code in compared and link.successor.code in compared]
 
 
-def _successors_of_violated_links(cpm_run, mpxj_by_task, links) -> set[str]:
+def _successors_of_violated_links(run, mpxj_by_task, links) -> set[str]:
     """Successors whose MPXJ date is earlier than the link and its lag allow.
 
     A mandatory date places its activity whatever the logic (docs/cpm.md): such a successor is held to
     the data date only, before which no unstarted work can start.
     """
-    return {link[1] for link in links if _is_violated(cpm_run, mpxj_by_task, *link)}
+    return {link.successor.code for link in links if _is_violated(run, mpxj_by_task, link)}
 
 
-def _is_violated(cpm_run, mpxj_by_task, predecessor, successor, link_type, lag_minutes) -> bool:
+def _is_violated(run, mpxj_by_task, link) -> bool:
     """Tell whether MPXJ's date of the successor is earlier than this one link allows."""
-    if cpm_run.is_unstarted_under_mandatory(successor):
-        return pd.Timestamp(mpxj_by_task.at[successor, "es"]) < cpm_run.data_date
-    lag_axis = cpm_run.lag_axis(predecessor, successor)
-    from_date = pd.Timestamp(mpxj_by_task.at[predecessor, "ef" if link_type in ("FS", "FF") else "es"])
-    to_date = pd.Timestamp(mpxj_by_task.at[successor, "es" if link_type in ("FS", "SS") else "ef"])
-    return lag_axis.work(to_date) < lag_axis.work(from_date) + round(lag_minutes)
+    predecessor, successor = link.predecessor, link.successor
+    if successor.has_mandatory_first_constraint:
+        return pd.Timestamp(mpxj_by_task.at[successor.code, "es"]) < run.data_date
+    from_date = pd.Timestamp(mpxj_by_task.at[predecessor.code, "es" if link.from_start else "ef"])
+    to_date = pd.Timestamp(mpxj_by_task.at[successor.code, "es" if link.to_start else "ef"])
+    return link.axis.work(to_date) < link.axis.work(from_date) + round(link.lag_minutes)
 
 
 def mpxj_scheduler_source() -> str:

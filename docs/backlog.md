@@ -31,8 +31,7 @@ rule; none is fixed. The 06A205a and 06A209a sheets name no LOE exclusion, so LO
 in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 
 - [ ] **06A401a**: the sheet compares the constraint-method critical path with the
-      contractor's critical path; the code runs the delay-injection test (`cpm.py`
-      `critical_path_test`).
+      contractor's critical path; the code runs the delay-injection test (`cpm/critical_path_test.py`).
 - [ ] **06A210a**: exemption for LOE whose only successors are end-item deliverables or
       contract completion; not modelled.
 - [ ] **DCMA-08**: PAM 200.1 section 4.8 also asks for a baseline start "within the detail
@@ -48,25 +47,25 @@ identical (0 differ). P6 26.8 is not measured on it.
 
 - [ ] **Inferred day of 17 to 23 h**: a calendar without a work week gets one period from 08:00 of `day_hr_cnt`
       hours, cut at midnight, so 17 to 23 h/day give 16 h. No source says how P6 lays such a day out.
-- [ ] **Expected finish that leaves no working time** (`cpm.py
-      set_aside_ignored_expected_finish`): work with a resource assignment ignores it, on the
+- [ ] **Expected finish that leaves no working time** (`cpm/passes/expected_finish.py
+      ignore_if_no_working_time`): work with a resource assignment ignores it, on the
       written account of the corpus author (cpp-cpm-engine changelog v2.9.53, commit 3646369:
       P6 23.12.1 measurements, rows not published). No held-out or probe row tells the two
       readings apart. To measure: one assigned and one unassigned activity, each with an
       expected finish before the data date, under P6 23.12 (confirms the rule) and under 26.8
       (unassigned work there follows the project exports); the free float of the assigned one,
       and whether a Finish On or a Mandatory Finish then applies, as xerscope reads it.
-- [ ] **Critical path test, shortening of resource-dependent work** (`cpm.py _given_up_hr`): work
+- [ ] **Critical path test, shortening of resource-dependent work** (`cpm/critical_path_test.py _given_up_hr`): work
       sized by its assignments is counted as giving up remaining duration only when an expected
       finish sets it in both the plain and the delayed schedule. Once the delayed one no longer
       applies the date, nothing is counted: the stored remaining is not what such work lasts.
-- [ ] **Start constraint on resource-dependent work under P6 26.8** (`cpm.py
-      resource_pin_finish`): the rule is observed on P6 23.12.1 and applied to every version;
+- [ ] **Start constraint on resource-dependent work under P6 26.8** (`cpm/passes/resource_work.py
+      finish_that_pins_start`): the rule is observed on P6 23.12.1 and applied to every version;
       26.8 is not measured. Smallest reading: the probe ZZ-CPP-QE4 after F9 in 26.8, where R's
       late finish is 14:00 with the rule and 15:00 if the constraint only bounded the late start.
-- [ ] **SS / SF lag out of suspended work, shapes not measured** (`cpm.py lag_with_suspension`):
+- [ ] **SS / SF lag out of suspended work, shapes not measured** (`cpm/network/lags.py lag_with_suspension`):
       under Actual Dates, into a level of effort, and on the lag of an assignment without a rate
-      (`cpm.py assignment_of`), the suspension still counts as elapsed. P6 26.8 is measured on no
+      (`cpm/network/recalculation.py _read_assignment`), the suspension still counts as elapsed. P6 26.8 is measured on no
       shape of this rule. A P6 schedule of each, with the early dates that follow the lag, would
       settle them.
 - [ ] **Holiday of a base calendar set back to a working day** (`xer/model.py _inherit_base_exceptions`):
@@ -75,16 +74,16 @@ identical (0 differ). P6 26.8 is not measured on it.
       activity on K from Monday 30 March, F9, export. Its finish is Friday 3 April 17:00 if the day is worked
       (the export must then say so), Monday 6 April 17:00 if not. Then add a holiday to G after K is linked
       and export without opening K: whether K's data holds it tells a copy from a live link.
-- [ ] **Actual Dates on progressed work** (`cpm.py reads_actual_dates`): no P6 output holds it. Smallest
+- [ ] **Actual Dates on progressed work** (`cpm/passes/backward.py _reads_actual_dates`): no P6 output holds it. Smallest
       reading: A (not started) FS B (started out of sequence), scheduled with F9 under Actual Dates; the late
       finish and total float of A, and the early start of B.
-- [ ] **SS lead out of held work under Actual Start or Actual Dates** (`cpm.py start_link`): xerscope takes the
+- [ ] **SS lead out of held work under Actual Start or Actual Dates** (`cpm/network/lags.py start_and_lag`): xerscope takes the
       lead from the actual start, so the successor can start before the predecessor's remaining work. Corpus
       H7-03 A1070 agrees for a successor already started, under Actual Start. No P6 row holds one not started,
       or Actual Dates. Smallest reading: P started, its remaining work held after the data date by an
       unfinished FS predecessor, P -SS -8 h-> S not started; after F9 with each of the two settings, the early
       start of S is the data date (xerscope) or the remaining start of P.
-- [ ] **SF out of work under way under Progress Override** (`cpm.py pred_bounds`): read on one probe activity of
+- [ ] **SF out of work under way under Progress Override** (`cpm/passes/forward.py _bounds_from_logic`): read on one probe activity of
       P6 23.12.1 (ZZ-CPP-SPLO S5). The same pair after F9 in 26.8 would confirm it.
 - [ ] **Delay by code, early start behind an SS or SF out of work under way** (`delay_by_code.py _with_leads`):
       the lead replayed lays at most the lag not yet elapsed, so the gain is read as duration, or under the value
@@ -92,11 +91,11 @@ identical (0 differ). P6 26.8 is not measured on it.
       does not do: what follows the activity led is then no longer held by its remaining work, or by its open
       predecessor, and is charged a delay it does not have. It needs another way to put an early start back
       (ADR-0033); no P6 reading is involved.
-- [ ] **Longest path when As Late As Possible work ends last** (`cpm.py longest_path`): it starts from the finish
+- [ ] **Longest path when As Late As Possible work ends last** (`cpm/driving.py longest_path`): it starts from the finish
       before the slides, and on corpus H10-10 it is empty. A P6 schedule of such a project, its Longest Path
       filter read, would settle it.
-- [ ] **Rules observed, not explained** (`cpm.py expected_finish`, `successor_limits`,
-      `late_bounds`, `floats`): each agrees with the corpus and no Oracle page states it.
+- [ ] **Rules observed, not explained** (docs/cpm-evidence.md, the entries
+      that say so): each agrees with the corpus and no Oracle page states it.
       The free float of started work under
       Progress Override runs past its start-type links and finished successors (H2-05 A1030;
       the former counter-examples H4-08 A1010, H12-07 A1120, H17-04 A1040 now agree); no free
@@ -313,7 +312,7 @@ identical (0 differ). P6 26.8 is not measured on it.
 - [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog.py`
       (`_duration_changes`, `total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
       `forensics.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm.py`, and the messages of
-      `cpm.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
+      `cpm/critical_path_test.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
       a value, so each is switched with its golden values compared.
 - [ ] Two pickers of an earlier update: Changelog (From, one update back) and the Gantt's logic explorer
       (Changes since, the previous update). One helper in `app/page/state.py` would hold the rule on a pick that is
@@ -321,7 +320,8 @@ identical (0 differ). P6 26.8 is not measured on it.
 - [ ] Computations still inside `app/views` (changelog, health, ppc, gantt): pure
       functions per page would be testable without AppTest. One cache policy
       (`parsed_snapshot` and `memo`, both in session state).
-- [ ] `cpm.py`: the status × link × lag × option cases are spread over four methods; a
+- [ ] `cpm/`: the status × link × lag × option cases are spread over `lags.py`, `forward.py`,
+      `backward.py` and `floats.py`; a
       table read by both passes would make each cell a test.
 - [ ] `tests/test_p6_heldout.py` is four of the suite's seven minutes: score the sets in
       parallel.

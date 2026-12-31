@@ -278,7 +278,7 @@ float and duration thresholds in working days of the activity's calendar.
 
 ### 2.4 Integrity (`standards/integrity.toml`, standard id `INTEGRITY`)
 
-Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log". INT-02 and INT-04..08 mirror the log P6 writes at each F9 (section per check in `docs/standards.md`).
+Source string: "xerscope: analysis/schedule/cpm/, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log". INT-02 and INT-04..08 mirror the log P6 writes at each F9 (section per check in `docs/standards.md`).
 
 | Id | Name | Population | Found | Unit | Target | Tests |
 |---|---|---|---|---|---|---|
@@ -302,7 +302,7 @@ Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-schedul
 | `lag` with `unit = "project_pct"` | links `links` | `lag_hr` compared with `value / 100 × project_work_hours`, the working hours from `planned_start` to `finish_date` on the project's default calendar (`Snapshot.project_work_hours`); n/a without those dates | % | same checklist: "lag relationships that exceed 10 % of the project's Total Duration"; maintainer's decision (2026-11-19): total duration = working hours of the project, lag in hours as stored | test_lag_limit_as_a_share_of_the_project_working_hours |
 | `no_resource` with `kind = "labour_units"` | `exclude` applied | `labor_budget_hr` is 0 or blank (and no expense when ``expenses_count``) | % | same checklist: "activities have resource labour units" | test_no_resource_can_require_budgeted_labour_units |
 
-### 2.6 Critical path rules (dcma/fourteen_point.py `dcma_13_cpli`, `dcma_12_critical_path_test`; cpm.py `critical_path_test`)
+### 2.6 Critical path rules (dcma/fourteen_point.py `dcma_13_cpli`, `dcma_12_critical_path_test`; cpm/critical_path_test.py)
 
 **CPLI.** n/a without a data date or without open work. With a Must Finish By
 (`PROJECT.plan_end_date`): `end` = the finish driver (`populations.finish_driver`), the not
@@ -324,7 +324,7 @@ to the baseline finish is xerscope's (UNRESOLVED in `dcma_13_cpli`).
 
 **Critical path test** (`critical_path_output`: n/a without a data date, without open work, or with no
 open activity other than milestones and level of effort: there is nothing to delay).
-`base` = recalculated schedule (cpm.py); a schedule error is a fail. Delayed activity = among
+`base` = recalculated schedule (cpm/); a schedule error is a fail. Delayed activity = among
 not complete, not LOE, not milestone activities on the recalculated longest path, the earliest
 `remaining_start` (ties: lowest `task_code`); none → fail. Delay = `slip_days × hours_per_day`
 of that activity (600 wd in dcma.toml and decm.toml), added to its remaining duration (its
@@ -894,10 +894,10 @@ Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-sta
 start constraint, milestone, several values, not attributed, finish-to-finish) and seeded random networks, 60 of FS
 and SS links and 40 of the four types, whose injected delays must be found again, the expected values coming from a forward pass written in the test.
 
-## 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`)
+## 6. CPM output compared with P6 (analysis/schedule/cpm/ `compare_with_stored`, `compare_assignments`)
 
 The engine recalculates early/late dates and floats as described in the module
-docstring of `cpm.py` (forward and backward pass to the minute on each activity's
+docstring of `cpm/` (forward and backward pass to the minute on each activity's
 calendar; lag calendar, progressed-activity option, constraints, expected finish,
 resource-dependent assignments, LOE, ALAP, Must Finish By, open-ends-critical option).
 
@@ -953,6 +953,6 @@ on a shareable synthetic project (`tests/test_p6_checksched.py`).
 - `pv_curve` and `forecast_curve` hold the value at their instant: a row dated a midnight holds
   the cumulative at the end of the day before.
 - WBS roll-up % complete mixes percent-complete types and is not a P6 field (wbs.py).
-- CPM not modelled: resource leveling and multiple float paths (cpm.py). A relationship to a
+- CPM not modelled: resource leveling and multiple float paths (cpm/). A relationship to a
   project not in the file is not scheduled as a link: the external early start and late finish P6
   stored on the activity act for it, unless `sched_outer_depend_type` is not `SD_Both`.

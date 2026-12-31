@@ -23,7 +23,7 @@ instead (`missing` in `tests/conftest.py`). `root` is set on the one step of the
 P6 witness reports (Verification), which CI never has.
 
 Read [docs/architecture.md](docs/architecture.md) first. Read [docs/cpm.md](docs/cpm.md)
-before touching `analysis/schedule/cpm.py` or `xer/calendar.py`, and
+before touching `analysis/schedule/cpm/` or `xer/calendar.py`, and
 [docs/standards.md](docs/standards.md) before touching a check or a standard.
 
 ## Rules

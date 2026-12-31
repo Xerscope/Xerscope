@@ -1,4 +1,7 @@
-# The CPM engine (`analysis/schedule/cpm.py`)
+# The CPM engine (`analysis/schedule/cpm/`)
+
+The evidence of each rule, by activity and probe: [cpm-evidence.md](cpm-evidence.md). The code: start with
+`cpm/__init__.py`, which gives the reading order.
 
 `schedule(snapshot)` recomputes every activity's early and late dates, total and free
 float, longest path and resource-assignment dates the way Primavera P6 Professional
@@ -277,7 +280,7 @@ work before either.
   - **Progress Override:** its start is an actual, so FS / SS predecessors no longer bound
     it; FF / SF predecessors still bound its finish (H1-11 A1040);
   - its constraints are not applied in the forward pass (reported in `warnings`).
-- **Expected finish** (option "Use Expected Finish Dates"; `expected_finish`): on
+- **Expected finish** (option "Use Expected Finish Dates"; `cpm/passes/expected_finish.py`): on
   task-dependent work, not As Late As Possible, the expected finish stands in for start +
   remaining duration: the early finish is the expected finish, or the early start when it
   falls before it (remaining 0), and the remaining duration is recomputed from it, for the
@@ -309,7 +312,7 @@ work before either.
   Progress Override its FF / SF links still bound the finish).
 - **Resource dependent** (`TT_Rsrc`, Oracle: "scheduled according to the calendars for
   the resources … the latest finish date of all driving resources is used for the early
-  finish"), as the corpus shows P6 23.12 placing it (`rsrc_early`): the logic's bound is
+  finish"), as the corpus shows P6 23.12 placing it (`place_early`): the logic's bound is
   taken on the activity's own calendar; each driving assignment (`rollup_dates_flag`) is
   placed from there on its resource's calendar (`RSRC.clndr_id`), plus its lag, for
   remaining units / units per hour (without a rate, the working time of its own remaining
@@ -317,12 +320,12 @@ work before either.
   at the earliest assignment start, on its own calendar, and the assignments then run
   forward from that start (a finish bound is met, not tight). P6 places the work a second
   time from the activity calendar's next opening and shows that placement
-  (`first_placement`). An expected finish measures the remaining work on the resource
+  (`_dates_for_successors` in `cpm/passes/resource_work.py`). An expected finish measures the remaining work on the resource
   calendar from the first placement, and applies even when it falls on the finish the
   units and rate give (no free float: H26-03 A1300, H29-02 A1300, H29-10 A1410, H30-06
   A1260, H30-12 A1600); one before the start keeps the file's remaining
   duration. A finish constraint on unstarted work moves it by its start
-  (`moved_by_finish_floors`). Without a driving assignment that has a duration the
+  (`place_early_after_finish_floors`). Without a driving assignment that has a duration the
   activity is scheduled on its own calendar (warned). Witnesses: H8-03 A1240, H10-02
   A1360, H26-11 A1090, H14-05 A1040.
 
@@ -440,7 +443,7 @@ all `ScheduleError` is raised.
 
 The same working minute can be written two ways (Monday 17:00 or Tuesday 08:00). P6's
 choice matters, because a later lag on another calendar starts from the written time.
-Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
+Each rule below is pinned by a real file (files `forward.py`, `backward.py`, `expected_finish.py` of `cpm/passes/`):
 
 | What | Rule | Evidence |
 |---|---|---|
@@ -456,7 +459,7 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
 | finish milestone, late | a period end | Hotel |
 | task with no remaining duration (not a milestone) | early dates at a period start, late dates at a period end: the evening before an FS successor's 08:00 late start | P6 Professional 24 export (three open activities, FS successors); SS / FF / SF bounds unverified |
 | expected finish earlier than the early start (task-dependent without resource assignment, no FF / SF predecessor, no ALAP) | ERMHDR major version < 26 (or absent): remaining brought to 0, EF = ES; ≥ 26: expected finish ignored, EF = ES + the stored remaining (`Options.collapse_early_expected_finish`, `KEEP_EARLY_EXPECTED_FINISH_FROM`) | < 26: P6 23.12 corpus, H1-02 A1170 (94 of 94 cases). ≥ 26: 26.x project exports (26.5 / 26.8, Project Management Cloud), 112 cases over 14 updates, all FS lag 0, no ALAP; source level observed. 24 / 25 unverified |
-| expected finish leaving no working time after the remaining start, on work with a resource assignment | every version: ignored, the remaining duration is kept (`set_aside_ignored_expected_finish`) | a written account of P6 23.12.1 measurements, rows not published (cpp-cpm-engine changelog v2.9.53, commit 3646369); 24, 25 and 26 are not covered by it |
+| expected finish leaving no working time after the remaining start, on work with a resource assignment | every version: ignored, the remaining duration is kept (`ignore_if_no_working_time`) | a written account of P6 23.12.1 measurements, rows not published (cpp-cpm-engine changelog v2.9.53, commit 3646369); 24, 25 and 26 are not covered by it |
 | expected finish off the activity's calendar (a holiday, a weekend, after hours) or on a period start | the expected finish ends the previous working period before the remaining is derived from it (08:00 -> 17:00 the day before); an FF bound is compared with it in working time (except on resource-dependent work, above) | 26.x project exports: 4 activities on 2 calendars (finish 31 Dec in a Christmas break stored 24 Dec 17:00; 17:48 stored 17:00); source level observed |
 
 ## Conventions no reference file settles
@@ -483,7 +486,7 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
   are not published; no held-out or probe row tells the two readings apart. The 26.5 / 26.8
   project exports ignore an expected finish earlier than the early start, without telling assigned
   work apart. MPXJ applies a date on the opening the remaining work starts at
-  (`expected_finish_on_remaining_start`). The free float of such work is
+  (`cpm/passes/expected_finish.py`). The free float of such work is
   not given: it has none, as under an applied expected finish. The smallest P6 reading that
   would confirm the rule: one assigned and one unassigned activity, each with an expected finish
   before the data date, scheduled by P6 23.12 with the option on.
@@ -505,7 +508,7 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
   state it).
 - **LOE late start behind a finished SS predecessor:** an SS link from a finished activity
   holds the late start at the late date that activity passes back to its other successors
-  (`lcarry`, Retained Logic) plus the lag, never past the late finish. Witnesses: H8-07
+  (`passed_late`, Retained Logic) plus the lag, never past the late finish. Witnesses: H8-07
   A1230, H12-12 A1330, H26-11 A1220, H8-02 A1240 (observed, no Oracle page states it).
 - **An activity whose `clndr_id` is not in the file's CALENDAR table:** read on the
   project's calendar, then the file's first calendar, then the standard one

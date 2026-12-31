@@ -341,14 +341,14 @@ Table 9. Related documents
 | Formulas 2.3 | [Formulas, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formulas 2.4 | [Formulas, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formulas 2.5 | [Formulas, rules for a company standard](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
-| Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
+| Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
 | Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisupdatesprogresspy-storepy) |
 | Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
 | Formulas 5.2 | [Formulas, longest path of each update](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formulas 5.3 | [Formulas, where the recalculation departs from the file](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
-| Formulas 6 | [Formulas, CPM output compared with P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
+| Formulas 6 | [Formulas, CPM output compared with P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpm-compare_with_stored-compare_assignments) |
 | Formulas 7 | [Formulas, known limits](formulas.md#7-known-limits) |
 | Standards | [Standards in xerscope](standards.md): one section per standard, the comparison of the standards and the sources |
 | Standards, sources | [Standards, sources](standards.md#sources): the Oracle pages, the DECM sheets, PAM 200.1 and report R1 |
@@ -1206,7 +1206,7 @@ flowchart TD
 - **Needs**: one update.
 - **Source**: Oracle P6 scheduling rules, validated against P6 output; xerscope for the conventions
   no reference settles.
-- **Code**: `analysis/schedule/cpm.py`, `schedule`.
+- **Code**: `analysis/schedule/cpm/`, `schedule`.
 - **Deeper reading**: CPM.
 - **Open point**: resource leveling and multiple float paths are not modelled. A relationship to a
   project that is not in the file acts through the external early start and late finish P6 stored
@@ -1232,7 +1232,7 @@ flowchart TD
 - **Needs**: one update that P6 has scheduled; a file without stored dates prints
   `no stored dates to compare (never scheduled in P6?)`.
 - **Source**: xerscope.
-- **Code**: `analysis/schedule/cpm.py`, `compare_with_stored`.
+- **Code**: `analysis/schedule/cpm/`, `compare_with_stored`.
 - **Deeper reading**: Formulas 6.
 
 ### Assignment dates compared with the recalculation
@@ -1249,7 +1249,7 @@ flowchart TD
 - **Target and status**: none here; INT-03 sets it.
 - **Needs**: one update with resource assignments.
 - **Source**: xerscope.
-- **Code**: `analysis/schedule/cpm.py`, `compare_assignments`.
+- **Code**: `analysis/schedule/cpm/`, `compare_assignments`.
 - **Deeper reading**: Formulas 6.
 
 ### Recalculation departures

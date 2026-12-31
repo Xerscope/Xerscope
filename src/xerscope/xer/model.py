@@ -137,11 +137,11 @@ AMOUNT_COLS = {
 # TASKRSRC / RSRC rsrc_type, P6's "Resource Type"; "role" and "" are role assignments (_assignments)
 RSRC_TYPE = {"RT_Labor": "Labor", "RT_Equip": "Nonlabor", "RT_Mat": "Material", "role": "Role", "": "Role"}
 LAG_CALENDARS = {"rcal_Predecessor", "rcal_Successor", "rcal_24Hour", "rcal_ProjDefault"}
-# SCHEDOPTIONS.sched_float_type; which float each one reports is analysis/schedule/cpm.py's FLOAT_TYPE
+# SCHEDOPTIONS.sched_float_type; which float each one reports is FLOAT_TYPE of analysis/schedule/cpm/options.py
 FLOAT_TYPES = ("FT_FF", "FT_SS", "FT_Min", "FT_Start", "FT_Total")
 CRITICAL_PATH_TYPES = ("CT_TotFloat", "CT_DrivPath")
 # SCHEDOPTIONS column -> (the codes P6 writes, how an unknown one reads). No reading: any other
-# value keeps its own meaning (analysis/schedule/cpm.py), so only the case is rewritten.
+# value keeps its own meaning (analysis/schedule/cpm/), so only the case is rewritten.
 SCHEDOPTIONS_CODES = {
     "sched_calendar_on_relationship_lag": (LAG_CALENDARS, "successor activity calendar used"),
     "sched_float_type": (FLOAT_TYPES, "read as finish float"),
@@ -1651,7 +1651,7 @@ def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     relationships["lag_hr"] = _lag_hours(relationships["lag_hr_cnt"], lag_names, inputs)
     # Lag hours -> days. Oracle: "Lag entered in a unit other than hours is converted
     # to hours based on the predecessor activity's calendar", whatever calendar the lag
-    # is then scheduled on (that one is the CPM's business, analysis/schedule/cpm.py).
+    # is then scheduled on (that one is the CPM's business, analysis/schedule/cpm/).
     lag_hours_per_day = relationships["pred_task_id"].map(hours_per_day_by_id)
     relationships["lag_d"] = hours_to_days(
         relationships["lag_hr"], lag_hours_per_day.astype(float).fillna(default_hours)

@@ -1,9 +1,9 @@
 """Placing resource-dependent work on its assignments' calendars (CPM engine).
 
 Pure functions: they receive the driving assignments of one activity, the activity's time axis and
-its bounds, and return dates; they keep no state. ``analysis/schedule/cpm.py`` computes the bounds, calls them
+its bounds, and return dates; they keep no state. ``cpm/passes/resource_work.py`` computes the bounds, calls them
 and records what they return. The rules each one follows, and their sources in the P6 corpus, are
-given where the engine calls them (``Recalculation.rsrc_early``, ``Recalculation.place_late``).
+in docs/cpm-evidence.md.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ class Assignment:
     rsrc: str
     axis: TimeAxis
     lag_minutes: float  # remaining assignment lag, minutes
-    duration_minutes: float  # remaining duration, minutes (None = the activity's)
+    duration_minutes: float | None  # remaining duration, minutes (None = the activity's)
     driving: bool
 
 

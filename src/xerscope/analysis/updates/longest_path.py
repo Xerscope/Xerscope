@@ -23,7 +23,7 @@ import pandas as pd
 
 from ...store import SnapshotStore
 from ...xer import Snapshot
-from ..schedule.cpm import LATE_LIKE, MANDATORY, ScheduleError, schedule
+from ..schedule.cpm import LATE_CONSTRAINTS, MANDATORY, ScheduleError, schedule
 from ..schedule.populations import Funnel, activity_funnel, flagged_activities
 from .progress import committed, kept_count, percent_kept
 
@@ -177,7 +177,7 @@ def dates_missed_off_path(snapshot: Snapshot) -> pd.DataFrame:
     work = snapshot.activities
     is_late = pd.Series(False, index=work.index)
     for type_column, date_column in (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2")):
-        side = work[type_column].map(LATE_LIKE | MANDATORY)
+        side = work[type_column].map(LATE_CONSTRAINTS | MANDATORY)
         is_late |= (side == "start") & ~work["is_started"].astype(bool) & (work["start"] > work[date_column])
         is_late |= (side == "finish") & (work["finish"] > work[date_column])
     is_open = ~work["is_complete"].astype(bool) & ~work["is_loe"].astype(bool) & ~work["task_code"].isin(codes)

@@ -239,8 +239,8 @@ carry no pointer logic of their own.
 
 | Module | Input → output | Notes |
 |---|---|---|
-| `schedule/cpm.py` | snapshot → `Schedule` (`schedule`): early/late dates, floats, longest path, `rem_override_hr` (remaining set by an expected finish), assignment dates; `early_dates`, the same early dates and finish without the passes behind them; `compare_with_stored`, `compare_assignments`; `critical_path_test` | see [cpm.md](cpm.md) |
-| `schedule/resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are given where `cpm.py` calls them |
+| `schedule/cpm/` | snapshot → `Schedule` (`schedule`): early/late dates, floats, longest path, `rem_override_hr` (remaining set by an expected finish), assignment dates; `early_dates`, the same early dates and finish without the passes behind them; `compare_with_stored`, `compare_assignments`; `critical_path_test`. One file per pass, in the order of `engine.run_all_passes` | see [cpm.md](cpm.md), and [cpm-evidence.md](cpm-evidence.md) for the P6 output behind each rule |
+| `schedule/resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are in [cpm-evidence.md](cpm-evidence.md) |
 | `updates/changelog.py` | two snapshots → one row per change (`changelog`), the calendars matched by name, the later one read on the earlier one's ids (`with_earlier_calendar_ids`, ADR-0003); the changes made to the plan over a series (`plan_changes`: dates and floats the calculation moves left out); `summary`, `category_totals`, `weekly_change_matrix` over the series | dates and durations in working days |
 | `updates/forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
 | `updates/delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
@@ -302,9 +302,9 @@ and checks the code against it, both ways, so a change here must be made there t
   frames, it does not compute schedule results.
 - `report/` imports `store.py`, `xer/`, `analysis/` and `viz/`: it gathers their results into one file and calculates
   no schedule result ([report.md](report.md)).
-- `verify/` imports `xer/`, `analysis/schedule/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
+- `verify/` imports `xer/`, `analysis/schedule/cpm/` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
-- `sample.py` imports `xer/`, `analysis/schedule/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
+- `sample.py` imports `xer/`, `analysis/schedule/cpm/`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see

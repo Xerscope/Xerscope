@@ -27,7 +27,7 @@ TWO_FILE_JOINS_ON_TASK_ID = {
 # Divisions by ``hours_per_day`` outside xer/calendar.py on main at 43d5c06. A count only goes
 # down: the division moves to ``calendar.hours_to_days``, which rounds the same way everywhere.
 MAX_BARE_DIVISIONS = {
-    "analysis/schedule/cpm.py": 1,
+    "analysis/schedule/cpm/critical_path_test.py": 1,
     "analysis/quality/dcma/fourteen_point.py": 1,
     "analysis/against_baseline/evm.py": 1,
     "analysis/updates/forensics.py": 1,

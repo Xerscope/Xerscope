@@ -357,14 +357,14 @@ Tableau 9. Documents associés
 | Formules 2.3 | [Formules, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
-| Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
+| Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogresspy-storepy) |
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
 | Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
-| Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
+| Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpm-compare_with_stored-compare_assignments) |
 | Formules 7 | [Formules, limites connues](formulas.md#7-known-limits) |
 | Standards | [Les standards dans xerscope](standards.md) (en anglais) : une section par standard, la comparaison des standards et les sources |
 | Standards, sources | [Standards, sources](standards.md#sources) : les pages Oracle, les fiches DECM, PAM 200.1 et le rapport R1 |
@@ -1297,7 +1297,7 @@ prédécesseur dans le même cas).
 - **Prérequis** : une mise à jour.
 - **Source** : règles de calcul d'Oracle P6, validées par rapport à des sorties de P6 ; xerscope
   pour les conventions qu'aucune référence ne tranche.
-- **Code** : `analysis/schedule/cpm.py`, `schedule`.
+- **Code** : `analysis/schedule/cpm/`, `schedule`.
 - **Pour approfondir** : CPM.
 - **Point ouvert** : le nivellement des ressources et les Multiple Float Paths (chemins de Float
   multiples) ne sont pas modélisés. Une relation vers un projet absent du fichier agit par les dates
@@ -1325,7 +1325,7 @@ prédécesseur dans le même cas).
 - **Prérequis** : une mise à jour que P6 a calculée ; un fichier sans dates enregistrées affiche
   `no stored dates to compare (never scheduled in P6?)`.
 - **Source** : xerscope.
-- **Code** : `analysis/schedule/cpm.py`, `compare_with_stored`.
+- **Code** : `analysis/schedule/cpm/`, `compare_with_stored`.
 - **Pour approfondir** : Formules 6.
 
 ### Dates d'affectation comparées au recalcul
@@ -1342,7 +1342,7 @@ prédécesseur dans le même cas).
 - **Cible et statut** : aucune ici ; INT-03 la fixe.
 - **Prérequis** : une mise à jour avec des affectations de ressources.
 - **Source** : xerscope.
-- **Code** : `analysis/schedule/cpm.py`, `compare_assignments`.
+- **Code** : `analysis/schedule/cpm/`, `compare_assignments`.
 - **Pour approfondir** : Formules 6.
 
 ### Divergences du recalcul

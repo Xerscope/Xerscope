@@ -14,7 +14,7 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from xerkit import SM, active, done, hours, labour_assignment, snap, todo, xer_text
 
-from xerscope.analysis.schedule.cpm import Recalculation, ScheduleError, early_dates, schedule
+from xerscope.analysis.schedule.cpm import ScheduleError, early_dates, engine, schedule
 from xerscope.analysis.updates import delay_by_code as delay_by_code_module
 from xerscope.analysis.updates.delay_by_code import NO_VALUE, delay_by_code, own_delays
 from xerscope.analysis.updates.forensics import progressed
@@ -492,8 +492,8 @@ def test_the_search_of_own_delays_runs_no_backward_pass(monkeypatch):
     old, new = chain_of_late_work()
     half = progressed(old, new)
     schedule(old), schedule(half)  # the two updates are fully scheduled, outside the count
-    calls, backward = [], Recalculation.backward
-    monkeypatch.setattr(Recalculation, "backward", lambda self: calls.append(backward(self)))
+    calls, backward = [], engine.backward_pass
+    monkeypatch.setattr(engine, "backward_pass", lambda run: calls.append(backward(run)))
     assert own_delays(old, half).duration_hr == {"A": 8.0, "B": 8.0, "C": 8.0}
     assert calls == []
 

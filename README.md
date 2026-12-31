@@ -154,7 +154,7 @@ src/xerscope/
 ├── report/         the report of an update: layout file, sections, one HTML file
 ├── store.py        snapshots → weekly history frames
 ├── analysis/       schedule/ (one update alone: populations.py, baseline.py, baseline_resolution.py,
-│                   cpm.py + resource_placement.py, wbs.py, task_filters.py), updates/ (an update
+│                   cpm/ + resource_placement.py, wbs.py, task_filters.py), updates/ (an update
 │                   with another: changelog.py, forensics.py, longest_path.py, progress.py…),
 │                   quality/ (an update with a standard: p6/ dcma/ decm/ integrity.py, one function
 │                   per check; rules.py, the registry and the rules for your own standard;

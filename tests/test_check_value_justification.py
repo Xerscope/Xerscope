@@ -184,9 +184,7 @@ FITNESS = cvj.FITNESS
 
 def baseline(mypy=100, **module):
     row = {"mi": 45.0, "mi_rank": "A", "cc_max": 12, "cc_over_15": 0, "clones": 0, "near_clones": 0} | module
-    return json.dumps(
-        {"modules": {"analysis/schedule/cpm.py": row}, "global": {"mypy_errors": mypy, "import_contracts": 11}}
-    )
+    return json.dumps({"modules": {"config.py": row}, "global": {"mypy_errors": mypy, "import_contracts": 11}})
 
 
 def test_a_fitness_measure_that_gets_worse_needs_its_line():
@@ -194,14 +192,11 @@ def test_a_fitness_measure_that_gets_worse_needs_its_line():
     assert cvj.check(files, "") == (
         [],
         [
-            "fitness/analysis/schedule/cpm.py.cc_max: 12 -> 14 — <source>",
+            "fitness/config.py.cc_max: 12 -> 14 — <source>",
             "fitness/global.mypy_errors: 100 -> 102 — <source>",
         ],
     )
-    body = (
-        "fitness/analysis/schedule/cpm.py.cc_max: 12 -> 14 — one more branch, PR3\n"
-        "fitness/global.mypy_errors: 100 -> 102 — PR1"
-    )
+    body = "fitness/config.py.cc_max: 12 -> 14 — one more branch, PR3\nfitness/global.mypy_errors: 100 -> 102 — PR1"
     assert cvj.check(files, body) == ([], [])
 
 
@@ -212,7 +207,7 @@ def test_a_fitness_measure_that_improves_needs_no_line():
 def test_a_lower_maintainability_rank_needs_its_line_and_a_better_one_does_not():
     assert cvj.check({FITNESS: (baseline(), baseline(mi_rank="B"))}, "") == (
         [],
-        ['fitness/analysis/schedule/cpm.py.mi_rank: "A" -> "B" — <source>'],
+        ['fitness/config.py.mi_rank: "A" -> "B" — <source>'],
     )
     assert cvj.check({FITNESS: (baseline(mi_rank="C"), baseline(mi_rank="A"))}, "") == ([], [])
 
@@ -262,14 +257,14 @@ def test_a_new_module_has_free_functions_up_to_15(maximum, needs_a_line):
 def test_the_row_of_a_module_that_is_still_in_src_needs_its_lines_to_go():
     """Without its row, a module is only held to the rule of a new one: what it carried is no longer held."""
     without = json.loads(baseline())
-    del without["modules"]["analysis/schedule/cpm.py"]
+    del without["modules"]["config.py"]
     files = {FITNESS: (baseline(), json.dumps(without))}
-    assert cvj.check(files, "", modules={"analysis/schedule/cpm.py"})[1] == [
-        f"fitness/analysis/schedule/cpm.py.{measure}: {old} -> absent — <source>"
+    assert cvj.check(files, "", modules={"config.py"})[1] == [
+        f"fitness/config.py.{measure}: {old} -> absent — <source>"
         for measure, old in (("cc_max", 12), ("cc_over_15", 0), ("clones", 0), ("mi_rank", '"A"'))
     ]
     assert cvj.check(files, "", modules=set())[1] == []
-    assert "analysis/schedule/cpm.py" in cvj.source_modules()
+    assert "config.py" in cvj.source_modules()
 
 
 MUTATION = "tests/mutation_baseline.json"

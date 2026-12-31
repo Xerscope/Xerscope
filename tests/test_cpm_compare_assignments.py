@@ -32,15 +32,15 @@ def test_each_date_of_each_assignment_is_set_against_the_recalculation():
 
 
 def test_the_table_is_built_once_per_snapshot_and_each_caller_gets_a_copy(monkeypatch):
-    """Health Integrity then Debug ask for it: one row built per date, not two."""
+    """Health Integrity then Debug ask for it: each of the four fields compared once, not twice."""
     built = []
-    original = cpm._cmp_row
-    monkeypatch.setattr(cpm, "_cmp_row", lambda *row, **kw: built.append(1) or original(*row, **kw))
+    original = cpm.comparison._compared_field
+    monkeypatch.setattr(cpm.comparison, "_compared_field", lambda *field: built.append(1) or original(*field))
     snapshot = two_assigned_activities()
     first = cpm.compare_assignments(snapshot)
     first["agree"] = None
     second = cpm.compare_assignments(snapshot)
-    assert len(built) == 8
+    assert len(built) == 4
     assert second["agree"].notna().all()
 
 

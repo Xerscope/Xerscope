@@ -1,4 +1,4 @@
-"""Software audit of the CPM engine (analysis/schedule/cpm.py): robustness, termination, determinism,
+"""Software audit of the CPM engine (analysis/schedule/cpm/): robustness, termination, determinism,
 complexity, caching. Not P6 semantics.
 
 Every case is a schedule built with xerkit. A test that documents a defect is marked
@@ -205,8 +205,8 @@ def test_lag_on_a_zero_duration_milestone():
 
 def test_unknown_relationship_type_is_ignored_on_both_passes_and_reported():
     """AUDIT-CPM-06. A ``PR_XX`` type has no rule in either pass: the engine leaves the link out
-    (``_network``) instead of letting ``pred_bounds`` read it as SF (which moved B to Tuesday) while
-    the backward pass dropped it. Reported by the engine, or by the model when it drops the row first."""
+    (``network/graph.read_links``) instead of letting a pass read it as SF (which moved B to Tuesday)
+    while the backward pass dropped it. Reported by the engine, or by the model when it drops the row first."""
     tasks = [todo("A", cstr_type="CS_MSOA", cstr_date="2026-03-03 08:00", **hours(16)), todo("B", **hours(8))]
     s = snap(tasks, [("A", "B", "XX", 8)])
     sch = schedule(s)
@@ -376,14 +376,14 @@ def two_tasks_then_a_finish(finish: dict):
 def delayed_runs(monkeypatch):
     """The delays (Activity ID -> hours) of each delayed recalculation run by the test, in order."""
     delays = []
-    recalculate = cpm._schedule
+    recalculate = cpm.engine._recalculated
 
     def recorded(snapshot, extra_hours, *args, **kwargs):
         if extra_hours:
             delays.append(extra_hours)
         return recalculate(snapshot, extra_hours, *args, **kwargs)
 
-    monkeypatch.setattr(cpm, "_schedule", recorded)
+    monkeypatch.setattr(cpm.engine, "_recalculated", recorded)
     return delays
 
 

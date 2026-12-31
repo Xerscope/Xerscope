@@ -17,6 +17,9 @@ import pytest
 from xerkit import hours, labour_assignment, snap, todo
 
 from xerscope.analysis.schedule.cpm import Options, Recalculation, schedule
+from xerscope.analysis.schedule.cpm.passes.backward import backward_pass
+from xerscope.analysis.schedule.cpm.passes.floats import compute_floats
+from xerscope.analysis.schedule.cpm.passes.forward import forward_pass
 
 T = pd.Timestamp
 
@@ -111,9 +114,9 @@ def test_a_slide_rewrites_only_the_late_dates_of_its_own_assignments():
     snapshot = snap(tasks, resources=[RESOURCE], assign=[labour_assignment(code, "R1", 16) for code in "FG"])
     recalculation = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
     recalculation.assignment_late = _NeverEmptied()
-    recalculation.forward()
-    recalculation.backward()
+    forward_pass(recalculation)
+    backward_pass(recalculation)
     placed = dict(recalculation.assignment_late)
-    recalculation.floats()
-    assert recalculation.early_start["F"] > recalculation.early_start["G"]  # F did slide
+    compute_floats(recalculation)
+    assert recalculation.activities["F"].early_start > recalculation.activities["G"].early_start  # F did slide
     assert recalculation.assignment_late == placed

@@ -27,7 +27,14 @@ import pandas as pd
 import pytest
 from xerkit import CALENDAR_IDS, CONSTRAINT_TYPES, snap
 
-from xerscope.analysis.schedule.cpm import LATE_LIKE, MANDATORY, START_LIKE, CalendarAxes, axis_date_range, schedule
+from xerscope.analysis.schedule.cpm import (
+    EARLY_CONSTRAINTS,
+    LATE_CONSTRAINTS,
+    MANDATORY,
+    CalendarAxes,
+    axis_date_range,
+    schedule,
+)
 
 TYPES = ["FS", "FS", "FS", "SS", "FF", "SF"]
 SEEDS = range(60)
@@ -202,7 +209,7 @@ def test_options_constraints_calendars(seed):
         # P6 ignores a finish constraint on a start milestone and a start constraint on a
         # finish milestone (held-out corpus H6-03 A1130; its dialog refuses them)
         tt = act.at[c, "task_type"]
-        side = START_LIKE.get(typ) or LATE_LIKE.get(typ) or MANDATORY.get(typ)
+        side = EARLY_CONSTRAINTS.get(typ) or LATE_CONSTRAINTS.get(typ) or MANDATORY.get(typ)
         if (tt == "TT_Mile" and side == "finish") or (tt == "TT_FinMile" and side == "start"):
             continue
         # compared in working time: a start "on" Friday 17:00 shows as Monday 08:00, as in P6

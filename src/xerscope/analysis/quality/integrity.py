@@ -35,7 +35,7 @@ def int_01_recalculated(context) -> RuleOutput:
     Open tasks whose stored dates or float differ from a P6-style recalculation.
 
     A difference means the file was edited after the last F9, or uses a scheduling
-    feature xerscope does not model (see analysis/schedule/cpm.py). Exact to the minute.
+    feature xerscope does not model (see analysis/schedule/cpm/). Exact to the minute.
     """
     try:
         comparison = compare_with_stored(context.snapshot)
@@ -124,7 +124,7 @@ def int_04_relationship_loops(context) -> RuleOutput:
     Excludes: tasks downstream of a loop, level of effort (its links are not part of the network).
 
     Mirrors the P6 log error 'Activities that have invalid relationship loops'. The loops are read from
-    the links alone (analysis/schedule/cpm.py: loop_members), on the network the CPM schedules: a file the
+    the links alone (``cpm.loop_members``), on the network the CPM schedules: a file the
     engine refuses for another reason (no date, a lag out of range) has its loops counted all the same.
     """
     members = loop_members(context.snapshot)

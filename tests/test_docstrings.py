@@ -16,14 +16,6 @@ MAX_LINES = 12
 # Docstrings over MAX_LINES on main at f98589e. An entry goes when its docstring is shortened
 # (a worked example moves to docs/, next to the test that proves its values); none is added.
 LONG = {
-    "analysis/schedule/cpm.py:Recalculation.backward",
-    "analysis/schedule/cpm.py:Recalculation.floats",
-    "analysis/schedule/cpm.py:Recalculation.forward",
-    "analysis/schedule/cpm.py:Recalculation.level_of_effort",
-    "analysis/schedule/cpm.py:Recalculation.pred_bounds",
-    "analysis/schedule/cpm.py:Recalculation.rsrc_early",
-    "analysis/schedule/cpm.py:_late",
-    "analysis/schedule/cpm.py:schedule",
     "analysis/quality/dcma/fourteen_point.py:dcma_11_missed_tasks",
     "analysis/quality/dcma/fourteen_point.py:dcma_13_cpli",
     "analysis/quality/dcma/fourteen_point.py:dcma_14_bei",
@@ -38,7 +30,7 @@ LONG = {
     "viz/charts.py:build_mta",
     "xer/calendar.py:TimeAxis",
 }
-MAX_DEBT = 239  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
+MAX_DEBT = 231  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
 
 
 def _docstrings(tree: ast.AST, prefix: str = ""):
