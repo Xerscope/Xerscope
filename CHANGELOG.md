@@ -159,6 +159,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- PPC & progress: with "Link renumbered tasks by GUID", a task renumbered in the week is one row and earns its change in
+  EV. A 100 h task going from 50 to 60 % under a new Activity ID earned 60 h, as if it started from nothing.
 - Custom rule `bei`: `missing_baseline` written with `due_from = "baseline"`, which does not read it, is refused.
 - Audit: picking `due_from = "baseline"` on a `bei` check that holds `missing_baseline` no longer stops the page.
 - Custom rules `dangling` and `missing_logic` read a link to another project by its type at a dangling end.

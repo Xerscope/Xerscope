@@ -3,11 +3,12 @@
 import pandas as pd
 import pytest
 from conftest import notices, widget_named
-from xerkit import snap, todo
+from xerkit import active, snap, todo
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import ev_point
-from xerscope.analysis.schedule.baseline import relinked, renumbered
+from xerscope.analysis.schedule.baseline import relinked, renumbered, under_earlier_ids
+from xerscope.analysis.schedule.task_filters import CodeFilter
 
 WEEK = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-13 17:00", "target_work_qty": "80"}
 
@@ -44,6 +45,21 @@ def test_a_new_code_already_used_in_the_old_file_is_not_a_renumbering():
 
 def test_a_file_without_guid_column_finds_nothing():
     assert renumbered(snap([todo("A")]), snap([todo("A2")])).empty
+
+
+@pytest.mark.oracle("property")
+def test_a_later_update_is_read_under_the_earlier_ids_with_its_activity_codes():
+    """B becomes B2 and keeps its code value CIV; A and the added C keep their IDs."""
+    earlier = snap([todo("A", guid="g1"), todo("B", guid="g2")])
+    later = snap(
+        [todo("A", guid="g1"), todo("B2", guid="g2"), todo("C", guid="g3")],
+        codes=[("A", "Lot", "ELEC"), ("B2", "Lot", "CIV"), ("C", "Lot", "CIV")],
+    )
+    read = under_earlier_ids(earlier, later)
+    assert list(read.activities["task_code"]) == ["A", "B", "C"]
+    assert CodeFilter("Lot", ("CIV",)).tasks(read) == {"B", "C"}
+    assert list(later.activities["task_code"]) == ["A", "B2", "C"]  # the update itself is not changed
+    assert under_earlier_ids(earlier, earlier) is earlier
 
 
 def test_linking_by_guid_counts_the_renumbered_task_as_p6_does_when_the_baseline_was_renumbered():
@@ -248,6 +264,41 @@ def test_the_changelog_and_the_delay_analysis_name_a_renumbered_task(tmp_path, m
         (said,) = _renumbering_notices(at)
         assert said.startswith("1 Task ID changed since the update compared with: read as deleted and added.")
         assert "A100*[1] → X100" in said
+
+
+def _weekly_progress(at) -> pd.DataFrame:
+    """The "Progress by task" table of the PPC page, by Activity ID."""
+    shown = next(frame.value for frame in at.dataframe if "earned_hr_week" in frame.value and "pct_prev" in frame.value)
+    return shown.set_index("task_code")
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("is_linked", "expected"),
+    [
+        # one task read in both updates, under the Activity ID of W-1: 100 h x (60 - 50) %
+        (True, {"OLD": (50, 60, 10)}),
+        # deleted, its 50 h given back; NEW is not in the baseline (docs/formulas.md, "Progress delta")
+        (False, {"OLD": (50, 0, -50), "NEW": (0, 60, 0)}),
+    ],
+)
+def test_the_week_of_a_renumbered_task_earns_the_change_in_ev(is_linked, expected, tmp_path, monkeypatch):
+    """OLD, 100 h at 50 %, becomes NEW at 60 % with its GUID. Linked, EV goes from 50 to 60 h: the week earned 10,
+    not the 60 of a task that would start from nothing."""
+    task = {"guid": "g1", "target_work_qty": "100", "complete_pct_type": "CP_Phys"}
+    before = [active("OLD", phys_complete_pct="50", **task)]
+    after = [active("NEW", phys_complete_pct="60", **task)]
+    at = _series_app(tmp_path, monkeypatch, before, after)
+    at.button(key="baseline_button").click()
+    at.run()
+    widget_named(at, "guid_link").set_value(is_linked)
+    at.run()
+    at.button(key="files_done").click()
+    at.run()
+    at.switch_page("views/ppc.py").run()
+    assert not at.exception
+    progress = _weekly_progress(at)[["pct_prev", "pct_now", "earned_hr_week"]]
+    assert {code: tuple(row) for code, row in progress.iterrows()} == expected
 
 
 @pytest.mark.oracle("property")

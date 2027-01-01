@@ -191,7 +191,9 @@ nouvelle. Les pages du journal des modifications, de l'analyse des retards et du
 pourcentage du plan réalisé) le signalent. Pour une Baseline, vous pouvez changer ce comportement avec
 **Link renumbered tasks by GUID** (Lier par GUID les tâches renumérotées). Quand cette case est
 cochée, une activité de la mise à jour qui porte le `TASK.guid` d'une activité de la Baseline sous
-un nouvel Activity ID est mesurée par rapport à cette activité de la Baseline. La case est décochée
+un nouvel Activity ID est mesurée par rapport à cette activité de la Baseline, et **Progress by task**
+(Avancement par tâche) de la page PPC suit une activité renumérotée pendant la semaine, sous son ancien
+Activity ID. La case est décochée
 par défaut. Elle est sans effet avec une Baseline lue dans un export P6 XML, où le GUID est vide.
 
 ### Standards et contrôles

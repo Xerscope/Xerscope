@@ -19,12 +19,12 @@ from xerscope.analysis.updates.progress import (
     committed,
     committed_milestones,
     date_variances,
+    linked_progress_delta,
     lookahead_of_week,
     lookahead_series,
     moved_variances,
     ppc_counts,
     ppc_of_week,
-    progress_delta,
     progress_of_code,
     progressed_tasks,
     project_progress,
@@ -442,9 +442,16 @@ commitments, milestones = (
 )
 unplanned = of_filter(unplanned, current)
 renumbered_tasks = memo(("ppc_renumbered", week), renumbered, previous, current, baseline=False)
-progress = memo(("ppc_progress", week), progress_delta, previous, current, baseline_for(current))
+progress, closing = memo(
+    ("ppc_progress", week),
+    linked_progress_delta,
+    previous,
+    current,
+    baseline_for(current, link=False),
+    st.session_state.get("guid_link", False),
+)
 if code_filter is not None:
-    progress = progress_of_code(progress, code_filter, previous, current)
+    progress = progress_of_code(progress, code_filter, previous, closing)
 progress = of_sentence(progress)
 wbs_progress = rollup_delta(progress)
 week_ppc = ppc_of_week(ppc, week_index)

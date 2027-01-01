@@ -7,13 +7,11 @@ says whether each week's schedule was held, not how late the project is on its c
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pandas as pd
 
 from xerscope.analysis.against_baseline.confidence import ADDED, REBUDGETED, compared_tasks
 from xerscope.analysis.against_baseline.evm import CodeFilter, elapsed_share
-from xerscope.analysis.schedule.baseline import renumbered
+from xerscope.analysis.schedule.baseline import under_earlier_ids
 from xerscope.analysis.schedule.ev_techniques import performance_pct
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
@@ -34,7 +32,7 @@ def weeks_on_their_schedule(
     for index in range(1, len(store)):
         opening, closing = store[index - 1], store[index]
         if link_by_guid:
-            closing = _under_the_old_ids(opening, closing)
+            closing = under_earlier_ids(opening, closing)
         work = work_of_the_week(opening, closing)
         if code_filter is not None:
             work = work[work.index.isin(code_filter.tasks(opening))]
@@ -68,7 +66,7 @@ def tasks_of_the_weeks(
         opening, closing = store[index - 1], store[index]
         if closing.data_date not in set(weeks["data_date"]):
             continue
-        linked = _under_the_old_ids(opening, closing) if link_by_guid else closing
+        linked = under_earlier_ids(opening, closing) if link_by_guid else closing
         tasks = tasks_of_the_week(opening, linked)
         if code_filter is not None:
             added = code_filter.tasks(linked) - set(opening.by_code.index)
@@ -89,15 +87,6 @@ def tasks_of_the_week(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
     done_now_hr = tasks["budget_now_hr"] * tasks["pct_now"] / 100
     counted_again = tasks["change"].isin([REBUDGETED, ADDED])
     return tasks.assign(ev_now_hr=tasks["ev_now_hr"].mask(counted_again, done_now_hr - done_before_hr))
-
-
-def _under_the_old_ids(opening: Snapshot, closing: Snapshot) -> Snapshot:
-    """Return ``closing`` with each task renumbered since ``opening`` under the Activity ID it had there."""
-    pairs = renumbered(opening, closing)
-    if pairs.empty:
-        return closing
-    old_ids = dict(zip(pairs["new_code"], pairs["old_code"], strict=True))
-    return replace(closing, tasks=closing.tasks.assign(task_code=closing.tasks["task_code"].replace(old_ids)))
 
 
 def _work_of_every_task(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:

@@ -332,7 +332,7 @@ uses = [
     "analysis.updates.progress.commitments.committed",
     "analysis.updates.progress.commitments.committed_milestones",
     "analysis.updates.progress.commitments.unplanned_work",
-    "analysis.updates.progress.delta.progress_delta",
+    "analysis.updates.progress.delta.linked_progress_delta",
     "analysis.updates.progress.delta.progress_of_code",
     "analysis.updates.progress.delta.progressed_tasks",
     "analysis.updates.progress.delta.project_progress",

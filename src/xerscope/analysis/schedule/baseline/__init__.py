@@ -24,7 +24,7 @@ Read in this order:
 4. ``from_file``: the P6 Project Baseline held by the update's file; how a baseline is named and dated.
 5. ``pointers``: which updates name which Project Baseline.
 6. ``same_plan``: whether two baselines ask for the same thing.
-7. ``renumbering``: activities whose Activity ID changed since the baseline was made.
+7. ``renumbering``: activities whose Activity ID changed since the baseline or an earlier update.
 8. ``parts``: a baseline cut down to some of its activities.
 9. ``kinds``: how the baseline of an update relates to it, as the app shows it.
 
@@ -49,7 +49,7 @@ from .kinds import (
 from .parts import held_by_both, restricted
 from .plan import Baseline
 from .pointers import absent_project_baselines, other_project_baselines, project_codes, uses_project_baseline
-from .renumbering import RENUMBERED_COLUMNS, relinked, renumbered
+from .renumbering import RENUMBERED_COLUMNS, relinked, renumbered, under_earlier_ids
 from .same_plan import COPY_COLUMNS, FIELD_SEPARATOR, PLAN_AMOUNTS, PLAN_DATES, content_digest, is_same_plan
 
 __all__ = [
@@ -86,5 +86,6 @@ __all__ = [
     "relinked",
     "renumbered",
     "restricted",
+    "under_earlier_ids",
     "uses_project_baseline",
 ]

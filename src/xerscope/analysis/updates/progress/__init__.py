@@ -24,7 +24,14 @@ docs/formulas.md, "4. Progress", gives every formula and the tests that hold it.
 """
 
 from .commitments import committed, committed_milestones, unplanned_work
-from .delta import progress_delta, progress_of_code, progressed_tasks, project_progress, rollup_delta
+from .delta import (
+    linked_progress_delta,
+    progress_delta,
+    progress_of_code,
+    progressed_tasks,
+    project_progress,
+    rollup_delta,
+)
 from .lookahead import LOOKAHEAD_COLUMNS, LOOKAHEAD_HORIZONS, lookahead_of_week, lookahead_series, planned_for_week
 from .milestones import (
     baseline_date_and_gap,
@@ -60,6 +67,7 @@ __all__ = [
     "date_variances",
     "finish_shift_since_first",
     "kept_count",
+    "linked_progress_delta",
     "lookahead_of_week",
     "lookahead_series",
     "milestone_codes",

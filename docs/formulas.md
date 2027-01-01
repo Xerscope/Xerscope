@@ -674,8 +674,10 @@ the longest delay. The list is xerscope's: neither P6 nor the PAM defines it. Pi
 
 A baseline without labour hours (`bac_hours` 0) is read as no baseline. A deleted activity
 contributes `−pct_prev` points and negative earned hours. `progressed_tasks`: the rows where
-`pct_delta`, `earned_hr_week` or `actual_hr_week` is not 0. Pinned by
-test_progress_delta_weighted_by_hours, test_progress_delta_with_a_baseline_adds_up_to_ev,
+`pct_delta`, `earned_hr_week` or `actual_hr_week` is not 0. With "Link renumbered tasks by GUID"
+(`linked_progress_delta`), `cur` is read under the Activity IDs of `prev` and the baseline is linked to it: a task
+renumbered in the week is one row, under its ID of W-1, and earns its change in EV. Pinned by
+test_the_week_of_a_renumbered_task_earns_the_change_in_ev, test_progress_delta_weighted_by_hours, test_progress_delta_with_a_baseline_adds_up_to_ev,
 test_progress_delta_gives_back_the_hours_of_a_deleted_activity.
 
 **Date variances** (`date_variances(store, index)`), per activity of update W except LOE (its

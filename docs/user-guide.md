@@ -160,7 +160,8 @@ An activity renumbered between two files therefore counts as one deleted and one
 the Changelog, Delay analysis and percent plan complete (PPC) pages say so. For a baseline you can change
 that with **Link renumbered tasks by GUID**. When it is selected, an update activity that
 carries a baseline activity's `TASK.guid` under a new Activity ID is measured against that
-baseline activity. The checkbox is cleared by default, and has no effect with a baseline read
+baseline activity, and **Progress by task** of the PPC page follows an activity renumbered during the
+week, under its earlier Activity ID. The checkbox is cleared by default, and has no effect with a baseline read
 from a P6 XML export, where the GUID is blank.
 
 ### Standards and checks

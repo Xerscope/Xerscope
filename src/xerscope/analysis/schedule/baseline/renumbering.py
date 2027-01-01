@@ -1,4 +1,4 @@
-"""Activities whose Activity ID changed since the baseline was made, paired by GUID."""
+"""Activities whose Activity ID changed since the baseline or an earlier update, paired by GUID."""
 
 from __future__ import annotations
 
@@ -49,6 +49,21 @@ def relinked(baseline: Baseline, snapshot: Snapshot) -> Baseline:
         assignment_costs=costs.assign(task_code=costs["task_code"].replace(new_codes)),
         snapshot=replace(baseline.snapshot, tasks=renamed_tasks),
     )
+
+
+def under_earlier_ids(earlier: Snapshot, later: Snapshot) -> Snapshot:
+    """Return ``later`` with each activity renumbered since ``earlier`` under the Activity ID it had there.
+
+    The week between two updates then reads one activity, not one deleted and one added. Its activities and
+    their activity codes are renamed, the other tables stay as read. ``later`` itself when none is renumbered.
+    """
+    pairs = renumbered(earlier, later)
+    if pairs.empty:
+        return later
+    earlier_codes = dict(zip(pairs["new_code"], pairs["old_code"], strict=True))
+    tasks = later.tasks.assign(task_code=later.tasks["task_code"].replace(earlier_codes))
+    task_codes = later.task_codes.assign(task_code=later.task_codes["task_code"].replace(earlier_codes))
+    return replace(later, tasks=tasks, task_codes=task_codes)
 
 
 def _by_guid(snapshot: Snapshot) -> pd.DataFrame:

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from ....xer import Snapshot
-from ...schedule.baseline import Baseline
+from ...schedule.baseline import Baseline, relinked, under_earlier_ids
 from ...schedule.ev_techniques import performance_pct
 from ...schedule.task_filters import CodeFilter
 
@@ -37,6 +37,21 @@ def progress_delta(previous: Snapshot, current: Snapshot, baseline: Baseline | N
     delta["new"] = ~codes.isin(previous.by_code.index)
     delta["deleted"] = ~codes.isin(current.by_code.index)
     return delta.reset_index()
+
+
+def linked_progress_delta(
+    previous: Snapshot, current: Snapshot, baseline: Baseline | None, link_by_guid: bool
+) -> tuple[pd.DataFrame, Snapshot]:
+    """Return ``progress_delta`` and the later update as the delta reads it.
+
+    With ``link_by_guid``, a task renumbered in the week is one task, under its earlier Activity ID, in the later
+    update and in the baseline: it earns its change in EV. ``baseline``: as read, not linked to either update.
+    """
+    if not link_by_guid:
+        return progress_delta(previous, current, baseline), current
+    closing = under_earlier_ids(previous, current)
+    linked_baseline = relinked(baseline, closing) if baseline is not None else None
+    return progress_delta(previous, closing, linked_baseline), closing
 
 
 def _activities_of_either_update(previous: Snapshot, current: Snapshot, codes: pd.Index) -> pd.DataFrame:
