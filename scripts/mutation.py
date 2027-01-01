@@ -12,7 +12,8 @@ them with tests/mutation_baseline.json.
 --check fails when the score of a module is lower than in the baseline, when a module of the
 baseline was not measured, or when a mutant was left unchecked (an interrupted run). A higher
 score is listed so the baseline can be regenerated and the gain kept. A module absent from the
-baseline is listed, not checked.
+baseline is listed, not checked. A module that became a folder of the same name (progress.py, now
+progress/) is compared by the total of the files of the folder.
 """
 
 import argparse
@@ -24,6 +25,7 @@ ROOT = Path(__file__).parents[1]
 KILLED = {1, 3}  # mutmut 3.10.0, stats.status_by_exit_code: a failed test, or an internal error of pytest
 SURVIVED = {0}
 NO_TESTS = {5, 33}  # no test reaches the mutated function
+COLUMNS = ["mutants", "killed", "survived", "no_tests", "unchecked"]
 
 
 def measure(mutants: Path) -> dict[str, dict[str, int]]:
@@ -48,8 +50,22 @@ def score(row) -> str:
     )
 
 
+def follow_split_modules(current, baseline):
+    """``current`` and ``baseline``, each module split into a folder since named after it, the files added up."""
+    current, baseline = dict(current), dict(baseline)
+    for name in [name for name in baseline if name not in current]:
+        folder = name.removesuffix(".py") + "/"
+        files = [file for file in current if file.startswith(folder)]
+        if files:
+            rows = [current.pop(file) for file in files]
+            current[folder] = {column: sum(row[column] for row in rows) for column in COLUMNS}
+            baseline[folder] = baseline.pop(name)
+    return current, baseline
+
+
 def compare(current, baseline):
     """(regressions, improvements) of current against baseline, one line each."""
+    current, baseline = follow_split_modules(current, baseline)
     worse, better = [], []
     for name, before in baseline.items():
         now = current.get(name)
@@ -66,9 +82,6 @@ def compare(current, baseline):
             (worse if gap < 0 else better).append(f"{name}: {score(before)} -> {score(now)}")
     better += [f"{name} (new): {score(now)}" for name, now in current.items() if name not in baseline]
     return worse, better
-
-
-COLUMNS = ["mutants", "killed", "survived", "no_tests", "unchecked"]
 
 
 def markdown(result, worse=(), better=()):

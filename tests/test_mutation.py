@@ -132,3 +132,14 @@ def test_a_module_left_without_a_mutant_is_a_regression(before, now, expected):
 @pytest.mark.oracle("property")
 def test_one_mutant_left_and_killed_is_no_regression():
     assert compare({"src/a.py": row(1, 1)}, {"src/a.py": row(1055, 856)})[0] == []
+
+
+@pytest.mark.oracle("property")
+def test_a_module_split_into_a_folder_is_compared_by_the_total_of_its_files():
+    """a.py, 150/200 = 75.0 %, became the folder a/. Its files: 90/100 and 50/100, 140/200 = 70.0 % in all."""
+    split = {"src/a/first.py": row(100, 90), "src/a/second.py": row(100, 50), "src/b.py": BASELINE["src/b.py"]}
+    assert compare(split, BASELINE) == (["src/a/: 150/200 (75.0 %) -> 140/200 (70.0 %)"], [])
+    kept = split | {"src/a/second.py": row(100, 60)}
+    assert compare(kept, BASELINE) == ([], [])
+    unfinished = split | {"src/a/second.py": row(100, 60, unchecked=1)}
+    assert compare(unfinished, BASELINE) == (["src/a/: 1 mutants left unchecked"], [])
