@@ -34,9 +34,10 @@ from xerkit import done, xer_text
 from xerscope.analysis.readings import READINGS
 
 PAST, SHOWN = "2026-06-01 08:00", "2026-09-28 08:00"
-SECTION = "Forecast against actual finishes"
+SECTION = "How late past forecast finishes were"
 LABELS = [
-    "Forecast", "Forecast finishes", "Tasks", "Finished by the date", "1 week later", "2 weeks later", "4 weeks later",
+    "How far ahead", "Forecast finishes", "Tasks", "Finished by the date", "1 week later", "2 weeks later",
+    "4 weeks later",
 ]  # fmt: skip
 CIV_ROW = ["4 to 8 weeks", 20, 20, 5, 55, 95, 95]
 ELE_ROWS = [["Up to 2 weeks", 9, 9, None, None, None, None], ["2 to 4 weeks", 10, 10, 40, 40, 40, 100]]
@@ -112,7 +113,7 @@ def is_said(sentence: str, elements: list) -> bool:
 
 
 @pytest.mark.oracle("standard")
-def test_the_table_stands_under_the_one_by_update_between_its_sentence_and_its_line(two_files, monkeypatch):
+def test_the_table_has_its_section_between_its_sentence_and_its_line(two_files, monkeypatch):
     """Known answer, by hand. CIV, 20 tasks: 1, 11, 19 and 19, 5, 55, 95 and 95 %. ELE, 10 tasks: 4, 4, 4 and 10; 9
     tasks give no share. The 3 deleted tasks and the 2 without a date are in the line, which says which dates are
     read."""
@@ -121,8 +122,8 @@ def test_the_table_stands_under_the_one_by_update_between_its_sentence_and_its_l
     section = section_of(at)
     tables = [i for i, element in enumerate(section) if element.type == "dataframe"]
     place = next(i for i, element in enumerate(section) if has_lead_times(element))
-    assert tables == [tables[0], place]
-    assert is_said(CIV_SENTENCE, section[tables[0] : place])
+    assert tables == [place]
+    assert is_said(CIV_SENTENCE, section[:place])
     under = " ".join(texts(section[place + 1 :]))
     assert FOUR_WEEKS_OVER.search(under)
     assert {"2", "3"} <= set(re.findall(r"\b\d+\b", under))
@@ -152,14 +153,13 @@ def test_the_table_does_not_change_with_the_weeks_picked(two_files, monkeypatch)
 @pytest.mark.oracle("standard")
 def test_without_a_forecast_old_enough_one_line_says_so(tmp_path, monkeypatch):
     """Equivalence class: 20 days after 1 June is 21 June, 27 days before the status date of 18 July. No empty table,
-    and one line more than the table by update, which says what a forecast needs to be read."""
+    and one line, which says what a forecast needs to be read."""
     codes = [f"CIV{number:02d}" for number in range(1, 11)]
     write_file(tmp_path, PAST, [due_at(code, day(20)) for code in codes])
     write_file(tmp_path, "2026-07-18 08:00", [due_at(code, "2026-08-14 17:00") for code in codes])
     section = section_of(open_page(tmp_path, monkeypatch))
-    tables = [i for i, element in enumerate(section) if element.type == "dataframe"]
-    assert len(tables) == 1 and not has_lead_times(section[tables[0]])
-    lines = [text for text in texts(section[tables[0] + 1 :]) if FOUR_WEEKS_OVER.search(text)]
+    assert not any(element.type == "dataframe" for element in section)
+    lines = [text for text in texts(section) if FOUR_WEEKS_OVER.search(text)]
     assert len(lines) == 1
 
 

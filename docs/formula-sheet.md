@@ -2242,7 +2242,7 @@ flowchart TD
   line under the table with their forecast finishes; downloads **Download CSV** and **Download the
   parts (CSV)**, which alone hold `already_due` and `forecast_ratio`. Section **Forecast against actual
   finishes** gives, per earlier update, `finished_then`, `forecast_finishes`, `actual_finishes` and
-  `actual_forecast_pct`, with **Download the past forecasts (CSV)**; then, by lead time (`Up to 2 weeks`,
+  `actual_forecast_pct`, with **Download the past forecasts (CSV)**. Section **How late past forecast finishes were** gives, by lead time (`Up to 2 weeks`,
   `2 to 4 weeks`, `4 to 8 weeks`), the share **Finished by the date**, **1 week later**, **2 weeks later**
   and **4 weeks later**, with **Download the lead times (CSV)**. Section **Tasks forecast to
   finish** lists the tasks `forecast_finishes` counts, with its steps and **Download the tasks (CSV)**.

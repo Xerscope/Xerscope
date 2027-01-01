@@ -196,6 +196,7 @@ def show_past_promises(store, snapshot, baseline, weeks: int, part: WorkPart | N
 
 def show_lead_times(store, snapshot, part: WorkPart | None, earlier: list) -> None:
     """Show how late the finishes the ``earlier`` updates forecast were made, by lead time, and the CSV."""
+    ui.section("How late past forecast finishes were")
     key = ("pace_lead_times", snapshot.source, part)
     forecasts = memo(key, past_forecasts, store, snapshot, part, baseline=False)
     table = finishes_by_lead_time(forecasts)

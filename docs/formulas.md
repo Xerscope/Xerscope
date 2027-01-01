@@ -686,7 +686,7 @@ beside the curve, the share and the eight are xerscope's. No average of the shar
 forecast to come: that would be another forecast, with nothing to calibrate it. Pinned by tests/test_past_promises.py.
 
 *Past forecasts by lead time* (`past_forecasts(store, update, part)`, `finishes_by_lead_time(forecasts)`,
-`analysis/against_baseline/completion_rate/forecast_lead_times.py`), under the table above, with D the status date of the update shown:
+`analysis/against_baseline/completion_rate/forecast_lead_times.py`), section *How late past forecast finishes were*, with D the status date of the update shown:
 one forecast per update j dated before D and task it shows not complete with `finish > Dj`, milestones and LOE left out, the
 part of the task read in j. The days are calendar days, counted from day to day, the hours ignored.
 

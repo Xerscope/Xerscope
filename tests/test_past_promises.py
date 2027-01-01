@@ -718,7 +718,10 @@ def test_the_section_stands_between_the_parts_and_the_tasks(sample_dir, monkeypa
     at = _page(sample_dir, monkeypatch)
     headings = [heading.value for heading in at.subheader]
     place = headings.index(SECTION)
-    assert (headings[place - 1], headings[place + 1]) == ("By part of the work", "Tasks forecast to finish")
+    assert (headings[place - 1], headings[place + 1 : place + 3]) == (
+        "By part of the work",
+        ["How late past forecast finishes were", "Tasks forecast to finish"],
+    )
     assert _says(at, "The update of 21 Sep 2026 forecast 6 finishes by 19 Oct 2026; the site finished 4 (67 %).")
     _pick_civil_works(at)
     readings = [json.loads(chart.proto.spec)["layout"]["meta"]["reading"] for chart in at.get("plotly_chart")]

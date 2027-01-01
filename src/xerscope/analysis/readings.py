@@ -409,6 +409,10 @@ SECTION_CAPTIONS: dict[str, str] = {
         "What each earlier update forecast for its next weeks, beside what the site then finished, for the weeks and "
         "the part picked. A finish reported late was forecast and is not counted as made since: it lowers the share."
     ),
+    "How late past forecast finishes were": (
+        "The time to keep after a date, as the earlier updates show it, by how far ahead they gave the date. Past "
+        "updates only: no guarantee for the dates ahead."
+    ),
     "Tasks forecast to finish": (
         "The tasks behind the number of forecast finishes, for the weeks picked and the whole project or one part of "
         "the table above, by finish: those already due come first."
@@ -1291,16 +1295,17 @@ READINGS: dict[str, Reading] = {
         how=(
             "One row per lead time: the calendar days from the status date of a past update to the finish it forecast. "
             "Each past update counts its open tasks, so one task can count several times; Tasks counts it once. The "
-            "percentages add up from left to right: made by the day forecast, then at most 7, 14 and 28 days later. A "
-            "task still open is late in every column. The weeks picked change nothing here."
+            "percentages are cumulative: made by the day forecast, then at most 7, 14 and 28 days later. A task still "
+            "open is late in every column. Milestones and level of effort left out. The weeks picked change nothing "
+            "here."
         ),
         meaning=(
-            "How long after its date a finish was made, in the updates loaded. It says nothing of the dates "
-            "ahead. It is not the BEI of the DCMA 14-Point (DCMA-14), which reads the baseline's dates."
+            "How long after its date a finish was made, in the updates loaded. The next dates may be held "
+            "better or worse. It is not the BEI of the DCMA 14-Point (DCMA-14), which reads the baseline's dates."
         ),
         conclude=(
-            "keep that margin after a date of the same lead time when you book a crane, a delivery or the next trade, "
-            "or ask why the dates move."
+            "read the row of your date and keep that time after it when you book a crane, a delivery or the next "
+            "trade, or ask why the dates move."
         ),
         source=(
             "An xerscope indicator, in none of P6, DCMA 14-Point and DECM. The dates are P6's; the lead times, the 28 "

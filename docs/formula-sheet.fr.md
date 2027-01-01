@@ -2413,7 +2413,8 @@ flowchart TD
   parties), qui seuls contiennent `already_due` et `forecast_ratio`. La section **Forecast against
   actual finishes** (Fins prévues et fins réelles) donne, par mise à jour précédente, `finished_then`,
   `forecast_finishes`, `actual_finishes` et `actual_forecast_pct`, avec **Download the past forecasts
-  (CSV)** (Télécharger les prévisions passées) ; puis, selon l'horizon de la prévision (`Up to 2 weeks`,
+  (CSV)** (Télécharger les prévisions passées). La section **How late past forecast finishes were** donne,
+  selon l'horizon de la prévision (`Up to 2 weeks`,
   `2 to 4 weeks`, `4 to 8 weeks`), la part **Finished by the date** (Finies à la date), **1 week later**,
   **2 weeks later** et **4 weeks later** (1, 2 et 4 semaines plus tard), avec **Download the lead times
   (CSV)** (Télécharger les horizons de prévision). La section **Tasks forecast to finish** (Tâches dont la

@@ -943,6 +943,8 @@
   "popover: How to read",
   "dataframe: 7 rows | data_date, until, finished_then, forecast_finishes, actual_finishes, actual_forecast_pct",
   "button: Prepare anonymized downloads",
+  "subheader: How late past forecast finishes were",
+  "caption: The time to keep after a date, as the earlier updates show it, by how far ahead they gave the date. Past updates only: no guarantee for the dates ahead.",
   "popover: How to read",
   "dataframe: 1 rows | lead_time, forecasts, different_tasks, by_the_date_pct, one_week_later_pct, two_weeks_later_pct, four_weeks_later_pct",
   "caption: Only the finishes whose forecast date is at least 28 days before this status date: each had the same four weeks to be made after that date.",

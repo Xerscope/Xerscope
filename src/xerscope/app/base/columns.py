@@ -623,7 +623,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     ),
     # how late the past forecasts were made (analysis/against_baseline/completion_rate/forecast_lead_times.py)
     "lead_time": (
-        "Forecast",
+        "How far ahead",
         "text",
         "Calendar days from the status date of the past update to the finish it forecast: 0 to 14, 15 to 28, 29 to 56.",
     ),
