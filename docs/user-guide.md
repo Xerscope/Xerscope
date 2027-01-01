@@ -743,8 +743,8 @@ baseline rates. Follow these steps on the **Completion rate** page:
    status date of the earlier update to the finish it forecast: *Up to 2 weeks*, *2 to 4 weeks*, *4 to 8 weeks*. Read
    **Finished by the date**, then **1 week later**, **2 weeks later** and **4 weeks later**: keep that margin after a date
    of the same lead time when you book a crane, a delivery or the next trade, or ask why the dates move. Only the finishes
-   forecast for at least 28 days before the status date count, and the weeks picked change nothing. Under 10 different
-   tasks the percentages are blank. These are past updates, not a forecast.
+   whose forecast date is at least 28 days before the status date count, and the weeks picked change nothing. Under 10
+   different tasks the percentages are blank. These are past updates, not a forecast.
 8. In **Tasks forecast to finish**, read the tasks, those already due first, with their % complete and their total float.
    Select a row: the button above the table opens it in the Gantt. To see them all there, open **Population, step by
    step** and select the last step; **Back to Completion rate** returns to the same part.

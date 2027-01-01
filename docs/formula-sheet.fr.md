@@ -2413,10 +2413,10 @@ flowchart TD
   parties), qui seuls contiennent `already_due` et `forecast_ratio`. La section **Forecast against
   actual finishes** (Fins prévues et fins réelles) donne, par mise à jour précédente, `finished_then`,
   `forecast_finishes`, `actual_finishes` et `actual_forecast_pct`, avec **Download the past forecasts
-  (CSV)** (Télécharger les prévisions passées) ; puis, selon l'avance de la prévision (`Up to 2 weeks`,
+  (CSV)** (Télécharger les prévisions passées) ; puis, selon l'horizon de la prévision (`Up to 2 weeks`,
   `2 to 4 weeks`, `4 to 8 weeks`), la part **Finished by the date** (Finies à la date), **1 week later**,
   **2 weeks later** et **4 weeks later** (1, 2 et 4 semaines plus tard), avec **Download the lead times
-  (CSV)** (Télécharger les avances). La section **Tasks forecast to finish** (Tâches dont la
+  (CSV)** (Télécharger les horizons de prévision). La section **Tasks forecast to finish** (Tâches dont la
   fin est prévue) liste les activités que `forecast_finishes` compte, avec ses étapes et **Download the
   tasks (CSV)** (Télécharger les tâches).
 - **Formule** : pour les 4, 8 et 13 semaines calendaires après la Data Date, `forecast_finishes` est le
@@ -2428,7 +2428,7 @@ flowchart TD
   Pour une mise à jour précédente, `actual_finishes` est le nombre de fins réelles que cette mise à jour
   date dans les semaines de l'autre, et `actual_forecast_pct` = 100 × `actual_finishes` /
   `forecast_finishes` : deux comptes, ni un BEI ni un PPC. `no_float_left` compte les fins prévues dont
-  la marge totale dans le fichier est de 0 ou moins. Selon l'avance, en jours calendaires entre la Data
+  la marge totale dans le fichier est de 0 ou moins. Selon l'horizon, en jours calendaires entre la Data
   Date d'une mise à jour précédente et le Finish qu'elle donne à une activité non terminée, chaque part est
   100 × prévisions dont la fin réelle tombe au plus 0, 7, 14 ou 28 jours après ce Finish / prévisions, pour
   les Finish datés d'au moins 28 jours avant la Data Date ; vide sous dix activités différentes.

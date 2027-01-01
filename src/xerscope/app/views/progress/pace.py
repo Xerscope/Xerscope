@@ -202,8 +202,8 @@ def show_lead_times(store, snapshot, part: WorkPart | None, earlier: list) -> No
     left_out = lead_times_left_out(forecasts)
     if table.empty:
         nothing = (
-            "No finish to count by lead time: it takes one forecast up to 8 weeks ahead and dated at least 28 days "
-            "before this status date."
+            "No finish to count by lead time: it takes one forecast up to 8 weeks ahead, whose forecast date is "
+            "at least 28 days before this status date."
         )
         st.caption(f"{nothing} {left_out}".strip())
         return
@@ -212,8 +212,8 @@ def show_lead_times(store, snapshot, part: WorkPart | None, earlier: list) -> No
         st.markdown(sentence)
     ui.table(table, key="pace_lead_times", reading="pace_lead_times")
     counted = (
-        "Only the finishes forecast for at least 28 days before this status date: each had the same four weeks to be "
-        "made after its date."
+        "Only the finishes whose forecast date is at least 28 days before this status date: each had the same four "
+        "weeks to be made after that date."
     )
     st.caption(f"{counted} {left_out}".strip())
     csv_download(

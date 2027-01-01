@@ -90,8 +90,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   durations, their difference and the tasks on the longest path.
 - Completion rate: how long after its date a past forecast finish was made, by lead time (up to 2 weeks, 2 to 4, 4 to 8):
   the share finished by the date, then 1, 2 and 4 weeks later, for the whole project or one part, with a sentence and a
-  CSV. Only the finishes forecast for at least 28 days before the status date count; under 10 different tasks the
-  percentages are blank. It describes past updates and says nothing of the dates ahead.
+  CSV. Only the finishes whose forecast date is at least 28 days before the status date count; under 10 different
+  tasks the percentages are blank. It describes past updates and says nothing of the dates ahead.
 
 ### Changed
 

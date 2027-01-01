@@ -206,6 +206,22 @@ def test_the_line_names_only_what_was_left_out(outcome):
 
 
 @pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("after", "said"),
+    [([], "1 task no longer"), ([done("T01", act_end_date="")], "1 complete task without")],
+    ids=["deleted", "undated"],
+)
+def test_the_line_counts_a_task_once_however_many_updates_forecast_it(after, said):
+    """Known answer, by hand: T01, forecast by the updates of 1 and 8 June and then left out, is two rows and one
+    task."""
+    past = [snap(forecast_on(28, 1), data_date=date) for date in (PAST, "2026-06-08 08:00")]
+    shown = snap([*after, due_at("LAST", "2026-12-18 17:00")], data_date=SHOWN)
+    forecasts = read(SnapshotStore([*past, shown]))
+    assert len(forecasts) == 2
+    assert said in forecast_lead_times.left_out_note(forecasts)
+
+
+@pytest.mark.oracle("standard")
 @pytest.mark.parametrize(("lead", "shown_on"), [(57, SHOWN), (20, "2026-07-18 08:00")])
 def test_the_line_counts_no_task_the_table_would_not_have_read(lead, shown_on):
     """Equivalence classes: deleted tasks forecast 57 days ahead, or 27 days before the status date, are not missing

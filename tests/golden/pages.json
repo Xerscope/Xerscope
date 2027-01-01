@@ -945,7 +945,7 @@
   "button: Prepare anonymized downloads",
   "popover: How to read",
   "dataframe: 1 rows | lead_time, forecasts, different_tasks, by_the_date_pct, one_week_later_pct, two_weeks_later_pct, four_weeks_later_pct",
-  "caption: Only the finishes forecast for at least 28 days before this status date: each had the same four weeks to be made after its date.",
+  "caption: Only the finishes whose forecast date is at least 28 days before this status date: each had the same four weeks to be made after that date.",
   "button: Prepare anonymized downloads",
   "subheader: Tasks forecast to finish",
   "caption: The tasks behind the number of forecast finishes, for the weeks picked and the whole project or one part of the table above, by finish: those already due come first.",

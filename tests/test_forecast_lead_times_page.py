@@ -164,6 +164,39 @@ def test_without_a_forecast_old_enough_one_line_says_so(tmp_path, monkeypatch):
 
 
 @pytest.mark.oracle("standard")
+def test_without_a_row_the_line_still_counts_the_tasks_left_out(tmp_path, monkeypatch):
+    """Equivalence class: 5 tasks forecast for 21 June, 3 deleted and 2 complete without a date on 28 September. No
+    table by lead time, and both numbers."""
+    codes = [f"CIV{number:02d}" for number in range(1, 6)]
+    write_file(tmp_path, PAST, [due_at(code, day(20)) for code in codes])
+    after = [done(code, act_end_date="") for code in codes[3:]]
+    write_file(tmp_path, SHOWN, [*after, due_at("CIV99", "2026-10-09 17:00")])
+    section = section_of(open_page(tmp_path, monkeypatch))
+    assert not any(has_lead_times(element) for element in section)
+    assert is_said("3 tasks no longer in this update", section)
+    assert is_said("2 complete tasks without an actual finish", section)
+
+
+@pytest.mark.oracle("standard")
+def test_the_table_is_the_one_of_the_update_picked(two_files, monkeypatch):
+    """State transition, 28 September, 20 July, 28 September. By hand, on 20 July (day 49): the ELE forecasts of days 7
+    and 20 are over 28 days old and all still open, 0 %; the CIV ones of day 42 are 7 days old, so not read."""
+    tasks = [due_at(f"ELEA{number:02d}", "2026-10-09 17:00") for number in range(1, 11)]
+    tasks += [due_at(f"ELEB{number:02d}", "2026-10-09 17:00") for number in range(1, 10)]
+    write_file(two_files, "2026-07-20 08:00", tasks)
+    at = open_page(two_files, monkeypatch)
+    picker = at.selectbox(key="pace_snap")
+    latest = picker.value
+    (middle,) = [label for label in picker.options if label.endswith("2026-07-20.xer")]
+    of_latest = lead_time_rows(at)
+    at.selectbox(key="pace_snap").set_value(middle).run()
+    assert not at.exception, [error.value for error in at.exception]
+    assert lead_time_rows(at) == [ELE_ROWS[0], ["2 to 4 weeks", 10, 10, 0, 0, 0, 0]]
+    at.selectbox(key="pace_snap").set_value(latest).run()
+    assert lead_time_rows(at) == of_latest != []
+
+
+@pytest.mark.oracle("standard")
 def test_the_csv_holds_the_table_and_names_the_files_it_was_read_from(two_files, monkeypatch):
     """Contract: the rows shown, as sources both files (one for the forecasts, one for what came of them), and none of
     the words the page dropped."""
