@@ -477,7 +477,14 @@ def _assignment_inputs(snapshot: Snapshot, codes: pd.Index) -> dict[tuple[str, s
             "budget": assignments["target_qty"].astype(float).fillna(0.0),
         }
     )
-    return values.groupby(["task_code", "who"]).agg(list).to_dict("index")
+    inputs: dict[tuple[str, str], dict] = {}
+    # one pass over the rows: a groupby that builds lists takes five times as long
+    for row in values.dropna(subset=["task_code", "who"]).to_dict("records"):
+        key = row.pop("task_code"), row.pop("who")
+        lists = inputs.setdefault(key, {name: [] for name in row})
+        for name, value in row.items():
+            lists[name].append(value)
+    return inputs
 
 
 def _listed(values: list) -> str:
