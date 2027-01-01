@@ -431,7 +431,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   Logic's: `logic_graph_words.js` (every help text), `logic_graph_cards.js` (cards, links, tooltips).
 - **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all it waits for and all it drives, and the
   dates as both components write them.
-- **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
+- **`charts/`:** one module per subject: S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
   updates, the finish trend, the half-step and slip charts of the Delay analysis (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on
   the light and the dark background: the Gantt bars and the check-status labels in
@@ -441,7 +441,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   follow a theme switch without a rerun. The series palette is a fixed
   categorical order, validated for colour-blind separation; status hues never decorate.
   There is one y-axis per chart. The labels at the end of the lines stand in the right margin, stacked so that
-  none covers another (`_add_end_labels`); Plotly does neither, and the browser alone knows the plot's height:
+  none covers another (`add_end_labels`); Plotly does neither, and the browser alone knows the plot's height:
   the least it can be, on a phone, is a constant per chart.
 
 ## 7. `app/`: Streamlit
@@ -537,14 +537,14 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`base/column_labels.py`:** `COLUMNS`, the one column-label dictionary (`task_code` → "Task ID", dates and units
   formatted the same everywhere); `base/ui.py` reads it.
 - **`base/theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
-  `viz/charts.py` as CSS variables, and the font fallback.
+  `viz/charts/` as CSS variables, and the font fallback.
 - **`base/glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
   column or card whose label holds one, and the Glossary expander under each page.
 - **`base/table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
   column (`keep_mask`); no Streamlit.
 - **`base/code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
 - **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
-  their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
+  their line colour), sent by `theme.apply_style()` with the colours of `viz/charts/`.
 
 ### `app/files/`: the files the reader opens
 

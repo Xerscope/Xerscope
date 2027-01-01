@@ -1,7 +1,7 @@
 /* What .streamlit/config.toml cannot set: the KPI readout, heading tracking, the selected segment in
    the accent, a fainter chart grid, the milestone picker's tags in the colour of their line, the
    sidebar's current page, and short transitions and fades. --accent, --s1..--s6 and --status-*
-   are written by ui.apply_style() from viz/charts.py: --s* and --status-* hold on both themes,
+   are written by ui.apply_style() from viz/charts/: --s* and --status-* hold on both themes,
    --accent is a light-dark() pair that follows the color-scheme Streamlit sets on the app.
    Everything else is mixed with transparency or inherits the page's text colour, so a theme
    switch needs no rerun.

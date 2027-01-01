@@ -706,10 +706,19 @@ With a baseline it adds (`milestones_against_baseline`) the milestone's date in 
 `baseline_wd` = −(working days from that date to the latest forecast), then `plan_before_wd`, the same against the last
 earlier update's baseline that differs (`evm.plan_before`). Pinned by tests/test_baseline_moves.py.
 Pinned by test_mta_drops_a_milestone_complete_before_the_data_date. Each line keeps its own
-series colour (`viz/charts.py` `build_mta`); the last point and the end label show the sign of the drift since the
+series colour (`viz/charts/milestones.py` `build_mta`); the last point and the end label show the sign of the drift since the
 first update (`slip_wd`): red < 0 (later), green > 0 (earlier), grey when the date did not move in the last update
 (`last_week_wd` is 0), no mark when it never drifted. The label adds the last move. Pinned by
 `test_viz.py` test_mta_lines_keep_their_own_colour_and_the_last_point_shows_the_drift_since_the_first.
+
+**Milestone trend chart** (`build_mta`): both axes run over the same dates, so the reporting line (forecast = status
+date) is the diagonal from corner to corner; below it is the past. The span is the project start and finish, widened
+to any update or forecast outside it so no point is cut; a missing bound comes from the points; one date only gets a
+day either side. A line's colour is that of its position in the user's pick order, so the picker's tags can match, else
+of its position in the trend. The drift since the first update marks the last point and the end label, the line colour
+unchanged; a date that did not move in the last update keeps the bigger point, as the end of a drifting line. A
+milestone back 7 wd after a jump of 25 still drifts 18 wd later, and reads red. Lines with the same dates hide each
+other: the unified hover lists every line at a reporting date, and each keeps its end label.
 
 **Finish shift** (`SnapshotStore.summary.finish_shift_wd`):
 `−working_days(previous finish_date, this finish_date)` on this (newer) update's project

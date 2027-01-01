@@ -2,7 +2,7 @@
 
 Three checks, as tests/test_glossary.py checks the help of every card:
 
-- static: each ``build_`` function of viz/charts.py gives its figure a reading key that
+- static: each ``build_`` function of viz/charts/ gives its figure a reading key that
   analysis/readings.py READINGS knows, the Gantt has a reading, and no source is a web address
   or an unknown name;
 - rendered: on each page of the demo series, the popovers labelled "How to read" are one per chart,
@@ -29,7 +29,7 @@ from xerscope.app.base import ui
 pytestmark = pytest.mark.oracle("characterization")
 
 PACKAGE = Path(xerscope.__file__).parent
-CHARTS = PACKAGE / "viz" / "charts.py"
+CHARTS = sorted((PACKAGE / "viz" / "charts").glob("*.py"))  # one module per subject
 READING_LABEL = "How to read"
 TABLE_KEY_PREFIXES = (
     "params_",
@@ -57,9 +57,9 @@ KNOWN_SOURCES = (
 
 
 def reading_keys(builder: ast.FunctionDef) -> list[object]:
-    """The reading key of each ``_with_house_style(figure, key, ...)`` call of ``builder``."""
+    """The reading key of each ``with_house_style(figure, key, ...)`` call of ``builder``."""
     calls = [node for node in ast.walk(builder) if isinstance(node, ast.Call)]
-    styled = [call for call in calls if getattr(call.func, "id", "") == "_with_house_style"]
+    styled = [call for call in calls if getattr(call.func, "id", "") == "with_house_style"]
     keyed = [call.args[1] for call in styled if len(call.args) > 1 and isinstance(call.args[1], ast.Constant)]
     return [key.value for key in keyed]
 
@@ -81,13 +81,14 @@ def builders_without_reading(source: str) -> list[str]:
 
 
 def test_every_builder_gives_its_figure_a_reading_key():
-    assert len(builders(CHARTS.read_text(encoding="utf-8"))) == 11  # + build_activity_history
-    assert builders_without_reading(CHARTS.read_text(encoding="utf-8")) == []
+    sources = [path.read_text(encoding="utf-8") for path in CHARTS]
+    assert sum(len(builders(source)) for source in sources) == 11  # + build_activity_history
+    assert [name for source in sources for name in builders_without_reading(source)] == []
 
 
 def test_a_builder_planted_without_a_reading_key_is_found():
     planted = "def build_planted(frame):\n    return go.Figure()\n"
-    assert builders_without_reading(CHARTS.read_text(encoding="utf-8") + planted) == ["build_planted"]
+    assert builders_without_reading(CHARTS[-1].read_text(encoding="utf-8") + planted) == ["build_planted"]
 
 
 def test_the_gantt_has_a_reading():

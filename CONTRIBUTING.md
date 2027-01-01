@@ -60,7 +60,7 @@ before touching `analysis/schedule/cpm/` or `xer/calendar/`, and
    with their formulas and their fixed help in `analysis/readings.py` (`KPI_FORMULAS`, `KPI_HELP`), a section
    heading through `ui.section` with its caption there (`SECTION_CAPTIONS`), tables through `ui.table`,
    downloads through `downloads.csv_download` (`app/page/downloads.py`); a chart is built from the helpers of
-   `viz/charts.py` (`_line`, `_with_house_style`, `_widen_dates`, `SERIES`, `STATUS`). A
+   `viz/charts/style.py` (`update_line`, `with_house_style`, `widen_dates`, `SERIES`, `STATUS`). A
    filter written by hand where a named step exists, or a second copy of a helper, is a
    defect of the change even when its numbers are right; so is a chart or a table that
    repeats what the one beside it shows. The pull request lists what was reused.

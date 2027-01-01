@@ -66,7 +66,7 @@ reading), `analysis/updates/changelog/`, `analysis/updates/longest_path.py`, `an
 
 **Pages.** `app/views/*.py` are scripts run by `st.navigation`. They call analyses through
 `app/page/cache.py` (`memo`, `ScoreJob`) and draw through `app/base/ui.py` (`md_text`, `table`, `kpis`),
-`viz/charts.py`, `viz/gantt.py`, `app/page/explanation_panel.py`, `app/page/sets.py`, `app/page/task_panel.py`,
+`viz/charts/*.py`, `viz/gantt.py`, `app/page/explanation_panel.py`, `app/page/sets.py`, `app/page/task_panel.py`,
 `app/page/activity_details.py`, `app/base/code_picker.py`; the update is picked with `app/page/state.py`
 (`snapshot_picker`).
 
@@ -594,12 +594,26 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | Module | Layer | Role | Imports | Imported by | Tests |
 |---|---|---|---|---|---|
 | `viz/__init__.py` | `viz` |  | `viz.charts`, `viz.gantt`, `viz.logic_graph` | `app.base.ui`, `app.page.ask_field`, `app.views.gantt`, `app.views.overview`, `app.views.tasks` | `test_analysis_and_viz.py`, `test_ask_names_after_small_words.py`, `test_fuzz_ask.py`, `test_gantt_logic.py`, `test_logic_graph.py`, `test_logic_history.py`, `test_query.py`, `test_shift_calendar.py`, `test_viz.py` |
-| `viz/charts.py` | `viz` | Trend charts: S-curve, performance indices, milestone trend, PPC, metric history. |  | `app.base.theme`, `app.base.ui`, `app.page.task_panel`, `app.views.earned_value`, `app.views.forensics`, `app.views.health`, `app.views.milestones`, `app.views.ppc`, `report.html`, `report.month_sections`, `report.sections`, `viz`, `viz.gantt_logic` | `test_analysis_and_viz.py`, `test_app.py`, `test_baseline_moves.py`, `test_docstrings.py`, `test_page_words.py`, `test_readings.py`, `test_report.py`, `test_report_month.py`, `test_task_panel.py`, `test_untrusted_text.py`, `test_viz.py` |
 | `viz/dates.py` | `viz` | Dates as the Gantt's sheet and Trace Logic write them: "7 Oct 26". |  | `viz.logic_graph`, `viz.task_sheet` | `test_task_sheet.py` |
 | `viz/gantt.py` | `viz` | Gantt grouped by WBS, as in P6's Activities view: a tree grid on the left, the | `analysis.schedule.wbs`, `config`, `viz.gantt_logic` | `app.views.gantt`, `app.views.tasks`, `viz`, `viz.logic_graph` | `test_analysis_and_viz.py`, `test_app.py`, `test_own_words.py`, `test_query.py`, `test_viz.py` |
 | `viz/gantt_logic.py` | `viz` | The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars. | `viz.charts` | `viz.gantt`, `viz.logic_graph` | `test_gantt_logic.py` |
 | `viz/logic_graph.py` | `viz` | Trace Logic: one activity, its predecessors on the left, its successors on the right. | `viz.dates`, `viz.gantt`, `viz.gantt_logic` | `viz` | `test_logic_history.py` |
 | `viz/task_sheet.py` | `viz` | The sheet beside the Gantt: the task picked, all it waits for and all it drives (``gantt_side.js`` draws it). | `viz.dates` | `app.views.gantt` | `test_task_sheet.py` |
+
+### `viz/charts/`
+
+| Module | Layer | Role | Imports | Imported by | Tests |
+|---|---|---|---|---|---|
+| `viz/charts/__init__.py` | `viz` | Draw the trend charts of the pages and reports. | `viz.charts.activity`, `viz.charts.finish`, `viz.charts.index_trend`, `viz.charts.metric_trend`, `viz.charts.milestones`, `viz.charts.ppc`, `viz.charts.scurve`, `viz.charts.style` | `app.base.theme`, `app.base.ui`, `app.page.task_panel`, `app.views.earned_value`, `app.views.forensics`, `app.views.health`, `app.views.milestones`, `app.views.ppc`, `report.html`, `report.month_sections`, `report.sections`, `viz`, `viz.gantt_logic` | `test_analysis_and_viz.py`, `test_baseline_moves.py`, `test_page_words.py`, `test_report.py`, `test_report_month.py`, `test_untrusted_text.py`, `test_viz.py` |
+| `viz/charts/activity.py` | `viz` | Draw one activity across the updates. | `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/end_labels.py` | `viz` | The text written where each line ends, on the right of the plot. |  | `viz.charts.index_trend`, `viz.charts.milestones`, `viz.charts.scurve` |  |
+| `viz/charts/finish.py` | `viz` | Draw the project finish across the updates. | `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/index_trend.py` | `viz` | Draw the performance indices of each update on one ratio axis. | `viz.charts.end_labels`, `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/metric_trend.py` | `viz` | Draw one check of a standard across the updates. | `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/milestones.py` | `viz` | Draw the milestone trend analysis (MTA). | `viz.charts.end_labels`, `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/ppc.py` | `viz` | Draw the Percent Plan Complete (PPC) of each week. | `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/scurve.py` | `viz` | The S-curve: what was planned (PV), earned (EV) and spent (AC), and where the hours end. | `viz.charts.end_labels`, `viz.charts.style` | `viz.charts` |  |
+| `viz/charts/style.py` | `viz` | What every chart shares: the colours, the house style, a date axis wide enough, text from a file. |  | `viz.charts`, `viz.charts.activity`, `viz.charts.finish`, `viz.charts.index_trend`, `viz.charts.metric_trend`, `viz.charts.milestones`, `viz.charts.ppc`, `viz.charts.scurve` |  |
 
 ### `xer/`
 
@@ -711,7 +725,7 @@ every cited file exists.
 | The app fails on a rerun after files change | `app/files/loading.py`, `app/base/reading.py` | `test_app_robustness.py`, `test_loading.py` |
 | A table filter matches nothing, or sorts numbers as text | `app/base/table_filters.py`, `app/base/ui.py` (`filter_kind`, `numbers_as_text`) | `test_table_filters.py`, `test_table_contract.py` |
 | Text read from a file shows formatted on a page | `app/base/ui.py` (`md_text`, `label_text`), then the page that writes it | `test_app_robustness.py` |
-| A chart or its labels read wrong | `viz/charts.py`, `viz/gantt.py` | `test_viz.py` |
+| A chart or its labels read wrong | `viz/charts/*.py`, `viz/gantt.py` | `test_viz.py` |
 | Sign-in on the remote stack behaves wrongly | `app/access/sign_in.py`, `app/views/sessions.py` | `test_sign_in.py` |
 | An anonymised download is refused, or still holds original text | `anonymize/` (`Anonymizer`), `app/page/downloads.py` | `test_anonymize.py`, `test_anonymous_file_names.py`, `test_downloads.py` |
 | A CSV opens with a formula, or with an unwanted apostrophe | `csv_safe.py` (`FORMULA_STARTS`), `export.py` (`csv_bytes`) | `test_audit_edges_app.py`, `test_downloads.py` |

@@ -447,8 +447,8 @@ class Reading:
     source: str = ""
 
 
-# Figures by the key their builder sets (viz/charts.py ``reading``), tables by the key a page passes
-# to ``ui.table``.
+# Figures by the key their builder sets (viz/charts/, the ``reading`` of ``with_house_style``), tables by the
+# key a page passes to ``ui.table``.
 
 # Which baseline a page's figures are computed against, and why (the baseline each page reads).
 CHECKS_BASELINE = (

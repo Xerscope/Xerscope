@@ -26,17 +26,17 @@ disableDataExport = true
 
 # Light and dark themes; Streamlit follows the browser and the user can switch in Settings.
 # Warm paper by day, anthracite by night, hairlines, square corners, one blue accent: linkColor, the same as
-# ACCENT in viz/charts.py (#2456D6 in light mode, #7FA8FF in dark mode). primaryColor fills checkboxes,
+# ACCENT in viz/charts/ (#2456D6 in light mode, #7FA8FF in dark mode). primaryColor fills checkboxes,
 # toggles and selected chips under white text, so it stays a deep blue in both modes (>= 4.5:1
 # under white, >= 3:1 on the page). Amber is the longest path's, on the Gantt only.
 # Red, amber and green are reserved for status (fail / warning / pass) and never decorate.
-# The chart and Gantt colours in viz/charts.py and viz/gantt.py must match these
+# The chart and Gantt colours in viz/charts/ and viz/gantt.py must match these
 # (tests/test_analysis_and_viz.py).
 [theme]
 # Latin subsets, SIL OFL 1.1: app/static/OFL-*.txt. Hanken Grotesk (headings, large figures) and IBM Plex
 # Sans (text) are variable fonts, weight axis in the file; IBM Plex Mono (codes, figures in tables) comes
 # in two weights.
-# The same family is set on the Plotly charts (viz/charts.py) and the Gantt (viz/gantt.css).
+# The same family is set on the Plotly charts (viz/charts/) and the Gantt (viz/gantt.css).
 font = "IBM Plex Sans, sans-serif"
 headingFont = "Hanken Grotesk, sans-serif"
 codeFont = "IBM Plex Mono, monospace"
