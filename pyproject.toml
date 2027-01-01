@@ -199,7 +199,6 @@ convention = "pep257"
 "src/xerscope/verify/p6_corpus.py" = ["D205", "D209"]
 "src/xerscope/verify/shapes.py" = ["D103", "D205", "D209"]
 "src/xerscope/viz/__init__.py" = ["D104"]
-"src/xerscope/viz/charts.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/viz/gantt.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/xer/__init__.py" = ["D104", "D205", "D209", "D401"]
 "src/xerscope/xer/parser.py" = ["D101", "D103", "D205", "D209", "D401"]

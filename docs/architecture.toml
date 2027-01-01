@@ -264,6 +264,7 @@ uses = [
     "analysis.against_baseline.earned_schedule_min_max.EarnedScheduleMinMax",
     "analysis.against_baseline.earned_schedule_min_max.earned_schedule_min_max",
     "analysis.against_baseline.ev_anomalies.ev_anomalies",
+    "analysis.against_baseline.ev_since_baseline.PaceHeld",
     "analysis.against_baseline.ev_since_baseline.gains_since_baseline",
     "analysis.against_baseline.ev_since_baseline.pace_held",
     "analysis.against_baseline.evm.activity_values.earned",
@@ -275,6 +276,7 @@ uses = [
     "analysis.against_baseline.evm.plan_reached.EarnedSchedule",
     "analysis.against_baseline.evm.plan_reached.copied_lag",
     "analysis.against_baseline.evm.plan_reached.earned_schedule",
+    "analysis.against_baseline.evm.point.EvPoint",
     "analysis.against_baseline.evm.point.ev_point",
     "analysis.against_baseline.evm.point.priced_assignment_count",
     "analysis.against_baseline.evm.series.bei_series",
@@ -302,6 +304,8 @@ uses = [
     "analysis.readings.es_min_max_reading",
     "analysis.readings.p6_finish_reading",
     "analysis.readings.schedule_reading",
+    "analysis.schedule.baseline.plan.Baseline",
+    "analysis.schedule.task_filters.CodeFilter",
 ]
 
 [pages.ppc]
