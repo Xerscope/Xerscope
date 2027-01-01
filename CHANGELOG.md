@@ -83,6 +83,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   a sentence names those with a total float of 0 or less: the ones to ask a recovery date for. Blank, not 0, when the
   task is complete or deleted, or when the file holds no float. A link leads to the commitments made on the previous
   longest path, on Delay analysis. The PPC figures do not change.
+- Overview, **To look at**: how many tasks not started have a shorter remaining duration than in the first update loaded,
+  with the link to Delay analysis, which gives the finish with their first durations.
 - Delay analysis: the remaining durations shortened before the start. Under the cards, when there are any: how many tasks
   not started have a shorter remaining duration than in the first update loaded, or the first one that shows them not
   started, the finish with their first durations, and how many working days earlier or later the

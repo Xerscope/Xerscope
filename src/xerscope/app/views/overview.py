@@ -5,12 +5,14 @@ import streamlit as st
 from xerscope.analysis import standard_score
 from xerscope.analysis.quality.explain import critical_definition
 from xerscope.analysis.readings import KPI_FORMULAS, OVERVIEW_KPI_HELP
+from xerscope.analysis.updates.duration_cuts import duration_cuts, shortened_reading
 from xerscope.analysis.updates.progress import finish_shift_since_first
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
 from xerscope.app.base.session import counted
 from xerscope.app.files.loading import background_jobs
 from xerscope.app.page.cache import (
+    memo,
     ppc_by_week,
     project_point,
     score_errors,
@@ -27,6 +29,7 @@ from xerscope.xer.load_warnings import LIMITS
 # the page that explains each subject of the "To look at" list
 PAGE_OF_SUBJECT = {
     "Finish": ("forensics", "Delay analysis"),
+    "Remaining durations": ("forensics", "Delay analysis"),
     "Commitments": ("ppc", "PPC & progress"),
     "Earned value": ("earned_value", "Earned value"),
     "Schedule quality": ("health", "Schedule health"),
@@ -167,7 +170,13 @@ def week_alerts() -> list[tuple[str, str]]:
         return []
     lost = in_words(last["finish_shift_wd"])
     moved = [("Finish", f"The finish went later in this update: {lost}.")] if lost.endswith("lost") else []
-    return moved + performance_alerts(ppc_by_week(store)["ppc_week"], spi)
+    return moved + shortened_durations() + performance_alerts(ppc_by_week(store)["ppc_week"], spi)
+
+
+def shortened_durations() -> list[tuple[str, str]]:
+    """The tasks not started with a shorter remaining duration than at first: an earlier finish may rest on them."""
+    cuts = memo(("forensics_cuts", latest.label), duration_cuts, list(store), baseline=False)
+    return [] if cuts.empty else [("Remaining durations", shortened_reading(cuts, store.first))]
 
 
 def show_to_look_at() -> None:

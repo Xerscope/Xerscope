@@ -1560,7 +1560,7 @@ Table 16. Steps of the half-step reading
 
 - **Identifier**: `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`); `finish_without_cuts`
   (`date`, `shift_wd`).
-- **Shown**: **Delay analysis** page, sentence under the cards, only when a task is shortened;
+- **Shown**: **Overview** page, **To look at**, the count alone; **Delay analysis** page, sentence under the cards, only when a task is shortened;
   closed list **Tasks with a shortened remaining duration**, with **Remaining duration, first update
   (wd)**, **Remaining duration (wd)**, **Shortened by (wd)** and **On longest path**; download
   **Download shortened durations (CSV)**.

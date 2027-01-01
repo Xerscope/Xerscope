@@ -1674,7 +1674,8 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 - **Identifiant** : `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`) ; `finish_without_cuts`
   (`date`, `shift_wd`).
-- **Affichage** : page **Delay analysis**, phrase sous les cartes, seulement quand une tâche est
+- **Affichage** : page **Overview**, **To look at** (À regarder), le nombre seul ;
+  page **Delay analysis**, phrase sous les cartes, seulement quand une tâche est
   raccourcie ; liste fermée **Tasks with a shortened remaining duration** (Tâches dont la durée restante
   a été raccourcie), avec **Remaining duration, first update (wd)** (Durée restante, première mise à
   jour), **Remaining duration (wd)** (Durée restante), **Shortened by (wd)** (Raccourcie de) et **On

@@ -7,7 +7,7 @@ import streamlit as st
 from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.updates.delay_by_code import delay_by_code
-from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts, has_first_durations
+from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts, shortened_reading
 from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
@@ -31,7 +31,6 @@ from xerscope.analysis.updates.longest_path import (
 )
 from xerscope.analysis.updates.progress import kept_count
 from xerscope.app.base import ui
-from xerscope.app.base.session import counted
 from xerscope.app.page.cache import (
     memo,
 )
@@ -149,13 +148,6 @@ def written_days(shift_wd) -> str:
     return "less than 0.1 wd" if days == "0.0" else f"{days} wd"
 
 
-def first_durations_read_in(first_update, cuts) -> str:
-    """Name the update the first durations of ``cuts`` come from: a task added later is not in the first one loaded."""
-    if has_first_durations(first_update, cuts):
-        return f"the first update loaded ({ui.fmt_date(first_update.data_date)})"
-    return f"the first update loaded that shows {'it' if len(cuts) == 1 else 'each of them'} not started"
-
-
 def show_shortened_durations(read, new, cuts, first_update) -> None:
     """Say how many tasks not started have a shorter remaining duration than at first, and list them.
 
@@ -164,10 +156,7 @@ def show_shortened_durations(read, new, cuts, first_update) -> None:
     if cuts.empty:
         return
     without_cuts = finish_without_cuts_or_none(new, cuts)
-    st.markdown(
-        f"The remaining duration of {counted(len(cuts), 'task')} not started is shorter than in "
-        f"{first_durations_read_in(first_update, cuts)}. {finish_with_first_durations(read, without_cuts, len(cuts))}"
-    )
+    st.markdown(f"{shortened_reading(cuts, first_update)} {finish_with_first_durations(read, without_cuts, len(cuts))}")
     rows = cuts.rename(columns={"planned_d": "remaining_d"}).assign(
         on_longest_path=is_on_longest_path(new, cuts["task_code"])
     )[SHORTENED_COLUMNS]

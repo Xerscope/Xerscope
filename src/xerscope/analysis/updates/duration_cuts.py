@@ -63,6 +63,18 @@ def finish_without_cuts(snapshot: Snapshot, cuts: pd.DataFrame) -> FinishWithout
     return FinishWithoutCuts(finish, finish_move_wd(snapshot, plain.finish, finish))
 
 
+def shortened_reading(cuts: pd.DataFrame, first_update: Snapshot) -> str:
+    """Say how many tasks are in ``cuts``, which is not empty, and the update their first durations come from.
+
+    A task added later is not in ``first_update``, the first one loaded: no date is given then.
+    """
+    tasks = "1 task" if len(cuts) == 1 else f"{len(cuts)} tasks"
+    shorter = f"The remaining duration of {tasks} not started is shorter than in the first update loaded"
+    if has_first_durations(first_update, cuts):
+        return f"{shorter} ({first_update.data_date:%d %b %Y})."
+    return f"{shorter} that shows {'it' if len(cuts) == 1 else 'each of them'} not started."
+
+
 def has_first_durations(update: Snapshot, cuts: pd.DataFrame) -> bool:
     """Tell whether ``update`` gives the first remaining duration of every task of ``cuts``.
 
