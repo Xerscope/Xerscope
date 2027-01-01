@@ -204,6 +204,15 @@ def test_a_commitment_missed_two_weeks_running_counts_twice():
     assert (missed["first_planned"][0].day, missed["forecast_now"][0].day) == (3, 17)
 
 
+@pytest.mark.oracle("standard")
+def test_the_month_counts_a_start_planned_at_a_status_date_in_the_week_it_opens(figures):
+    """Module docstring: B, planned to start on Monday 9 March at the status date, is of the week to the 16th, and
+    started on the 9th (D11, 26 December 2026). Weeks: A's start and finish, 2 of 2; B's start, 1 of 1; nothing. No
+    commitment missed (1 if B were due by the 9th)."""
+    assert list(zip(figures.ppc["kept"], figures.ppc["committed"], strict=True)) == [(2, 2), (1, 1), (0, 0)]
+    assert figures.missed.empty
+
+
 @pytest.mark.oracle("property")
 def test_only_open_work_past_its_late_date_is_late():
     """Late dates: B 6 March, passed on the 9th; D 9 March 08:00, the status date itself; E 10 March, not passed."""

@@ -1,7 +1,8 @@
 """PPC Start / Finish / W-W-1 and the weekly date variances, checked by hand on tiny XER pairs.
 
-Updates W-1 and W are successive weekly XER. Committed: in W-1, a planned start (finish) on or
-before W's data date; an activity started in W-1 commits only its finish, a complete one nothing.
+Updates W-1 and W are successive weekly XER. Committed: in W-1, a planned start before W's data
+date (a start at it is of the next week: decision D11 of the maintainer, 26 December 2026) or a
+planned finish on or before it; an activity started in W-1 commits only its finish, a complete one nothing.
 Kept: in W, an actual start (finish) on or before W's data date; a started / complete status
 without the actual date is a miss. PPC Start = starts kept / starts committed, PPC Finish =
 finishes kept / finishes committed, PPC W/W-1 = (starts kept + finishes kept) / (starts
@@ -49,7 +50,7 @@ def test_start_and_finish_commitments_and_ratios():
     """DD W-1 03-02, DD W 03-09.
     W-1: A not started 03-02 -> 03-06; B not started 03-05 -> 03-20; C started, finish 03-06;
     D complete; E not started 03-10 -> 03-20.
-    Committed: A start 03-02 <= 03-09, A finish 03-06 <= 03-09, B start 03-05 <= 03-09,
+    Committed: A start 03-02 < 03-09, A finish 03-06 <= 03-09, B start 03-05 < 03-09,
     C finish 03-06 (start already done, not committed); D nothing; E start 03-10 > 03-09.
     W: A complete 03-02 / 03-06, B not started, C complete 03-06, E not started.
     Kept: A start, A finish, C finish; missed: B start.
@@ -87,14 +88,15 @@ def test_start_and_finish_commitments_and_ratios():
     assert row["ppc_week"] == pytest.approx(75.0)
 
 
-def test_planned_on_the_data_date_is_committed_and_actual_on_it_is_kept():
-    """DD W 03-09 08:00. W-1: F not started, start 03-09 08:00 (= DD W, so <= : committed),
-    finish 03-20; G not started, start 03-09 08:00.
-    W: F started 03-09 08:00 (= DD W, so <= : kept); G not started (missed).
-    PPC Start 1/2 = 50 %; no finish committed."""
+def test_a_start_planned_on_the_data_date_is_of_the_next_week_and_an_actual_on_it_is_kept():
+    """Decision D11 (26 December 2026): a start planned at the status date counts in the next week.
+    DD W 03-09 08:00. W-1: F not started, start 03-09 07:59 (< DD W: committed), finish 03-20;
+    G not started, start 03-09 08:00 (= DD W: not committed).
+    W: F started 03-09 08:00 (= DD W, so <= : kept); G not started, and not missed.
+    PPC Start 1/1 = 100 %; no finish committed."""
     prev = snap(
         [
-            todo("F", early_start_date="2026-03-09 08:00", early_end_date="2026-03-20 17:00"),
+            todo("F", early_start_date="2026-03-09 07:59", early_end_date="2026-03-20 17:00"),
             todo("G", early_start_date="2026-03-09 08:00", early_end_date="2026-03-20 17:00"),
         ],
         data_date=DD_W1,
@@ -107,8 +109,8 @@ def test_planned_on_the_data_date_is_committed_and_actual_on_it_is_kept():
         data_date=DD_W,
     )
     row = week(prev, cur)
-    assert counts(row) == (2, 1, 0, 0)
-    assert row["ppc_start"] == pytest.approx(50.0)
+    assert counts(row) == (1, 1, 0, 0)
+    assert row["ppc_start"] == pytest.approx(100.0)
 
 
 def test_actual_after_the_data_date_is_missed():
@@ -195,7 +197,7 @@ def test_late_commitments_stay_committed_by_default():
 
 
 def test_late_commitments_left_out_with_the_option():
-    """With the option, only planned dates > DD W-1 (03-09 08:00) commit: T start 03-10,
+    """With the option, only starts >= and finishes > DD W-1 (03-09 08:00) commit: T start 03-10,
     T finish 03-13; B start 03-04 and C finish 03-05 are out.
     Kept: T start, T finish. PPC Start 1/1, PPC Finish 1/1, PPC W/W-1 2/2 = 100 %."""
     row = week(*late_pair(), include_overdue=False)
@@ -227,18 +229,18 @@ def boundary_pair():
 
 
 @pytest.mark.oracle("standard")
-def test_a_date_equal_to_the_previous_data_date_is_overdue_not_a_commitment_with_the_option():
-    """Without the option, a planned date equal to DD W-1 (03-09 08:00) is already due, not
-    new: D finish and E start (both 03-09 08:00) are out, only T (03-10, 03-13) commits.
-    Starts 1/1, finishes 1/1, PPC W/W-1 100 %."""
+def test_at_the_previous_data_date_a_start_is_of_the_week_and_a_finish_is_overdue_with_the_option():
+    """Without the late commitments, a finish planned at DD W-1 (03-09 08:00) was due the week before: D
+    is out. A start planned at it is of this week (decision D11, 26 December 2026): E is in, with T
+    (03-10, 03-13). Starts E, T = 2/2, finishes T = 1/1, PPC W/W-1 100 %."""
     row = week(*boundary_pair(), include_overdue=False)
-    assert counts(row) == (1, 1, 1, 1)
+    assert counts(row) == (2, 2, 1, 1)
     assert row["ppc_week"] == pytest.approx(100.0)
 
 
 @pytest.mark.oracle("standard")
 def test_a_date_equal_to_the_previous_data_date_is_committed_by_default():
-    """Control of the case above: by default every date <= DD W (03-16) commits, so D finish and
+    """Control of the case above: by default every date up to DD W (03-16) commits, so D finish and
     E start join T's. Starts E, T = 2/2; finishes D, T = 2/2."""
     row = week(*boundary_pair())
     assert counts(row) == (2, 2, 2, 2)

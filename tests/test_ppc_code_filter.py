@@ -1,8 +1,8 @@
 """PPC restricted to an activity code (CodeFilter), checked by hand on tiny XER series.
 
 Definition (docstring of ``progress.committed``, docs/formulas.md section 4): W-1's commitments
-for the week to W's data date are a start (not started in W-1, planned start on or before W's
-data date) and a finish (not complete in W-1, planned finish on or before it); kept: the actual
+for the week to W's data date are a start (not started in W-1, planned start before W's
+data date) and a finish (not complete in W-1, planned finish on or before that date); kept: the actual
 start (finish) on or before W's data date. PPC Start = starts kept / starts committed, PPC Finish
 = finishes kept / finishes committed, PPC W/W-1 = kept / committed.
 

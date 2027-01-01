@@ -2778,7 +2778,7 @@ def test_ppc_tables_keep_their_filters_under_their_own_names(app):
     under that name, not under the file and line of the call. On the demo's last week only the
     table of variances (24 rows), the lookahead's (14: the weeks that reach 1, 2 and 4 updates
     before) and what the baseline asks for (13) are long
-    enough to carry filters: the weeks (7 rows), the commitments (4), the WBS (7)
+    enough to carry filters: the weeks (7 rows), the commitments not completed (1) and kept (2), the WBS (7)
     and the tasks that progressed (4) are not, and no milestone was committed nor unplanned work
     started."""
     app.switch_page("views/ppc.py").run()
@@ -3437,7 +3437,9 @@ def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
 @pytest.mark.oracle("property")
 def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
     """Demo series: 15 working days lost since the first update, 2 in the last (tests/test_weekly.py). "To look at"
-    gives each figure under a threshold with its page; the P6 checks join it once computed (score 29 %, 5 of 17)."""
+    gives each figure under a threshold with its page. PPC of the last week: C3020 started and E1020 finished,
+    E1030 not, 2 of 3; E1050, planned to start at the status date, is of the next week (D11). The P6 checks join it
+    once computed (score 29 %, 5 of 17)."""
     app.switch_page("views/overview.py").run()
     _ok(app)
     assert app.title[0].value == "The project finishes on 23 Mar 2027: 15 working days lost since the first update"
@@ -3448,7 +3450,7 @@ def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
 
     performance = [
         ("**Finish**", "The finish went later in this update: 2 working days lost."),
-        ("**Commitments**", "PPC is 50 %, under the 80 % target; 3 of the 6 periods read are below it."),
+        ("**Commitments**", "PPC is 67 %, under the 80 % target; 3 of the 6 periods read are below it."),
         ("**Earned value**", "SPI is 0.68: less work earned than planned to date."),
     ]
     assert to_look_at() == performance

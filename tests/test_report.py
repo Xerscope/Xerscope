@@ -171,12 +171,13 @@ def test_every_kind_has_a_title_and_a_content_and_every_builtin_layout_is_valid(
 @pytest.mark.oracle("property")
 def test_the_summary_says_what_a_hand_count_gives(figures):
     """M was due to end Friday 6 March; on Monday 9 it has 4 d left, so it ends Thursday 12: 4 working days
-    lost, passed on to E and to the project (Friday 13 to Thursday 19 March)."""
+    lost, passed on to E and to the project (Friday 13 to Thursday 19 March). Two commitments, M's start (kept) and
+    its finish; E, planned to start on Monday 9 at the status date, is of the next week (D11, 26 December 2026)."""
     assert summary_sentences(figures)[0].startswith("The forecast finish is 19 Mar 2026: 4 working days lost")
     assert "Progress accounts for -4.0 wd and replanning for 0 wd." in summary_sentences(figures)
     values = figures.by_code.values.set_index("code_value")["alone_wd"].to_dict()
     assert values == {"CIVIL WORKS": -4.0}
-    assert "1 of 3 commitments were kept (PPC 33 %, target 80 %)." in summary_sentences(figures)
+    assert "1 of 2 commitments were kept (PPC 50 %, target 80 %)." in summary_sentences(figures)
 
 
 @pytest.mark.oracle("property")

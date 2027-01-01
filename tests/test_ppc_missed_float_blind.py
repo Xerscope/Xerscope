@@ -1,6 +1,7 @@
-"""The total float of the missed commitments on the PPC page, checked by hand on tiny XER series.
+"""The total float of the commitments on the PPC page, checked by hand on tiny XER series.
 
-Written from the contract, without reading the page. The table "Commitments" shows each task's
+Written from the contract, without reading the page. The missed are in the section "Not completed this week", the
+kept and the deleted in the expander "Commitments kept (N)" (``test_ppc_not_completed_page``). Both show each task's
 Total Float in the update that judges the commitment (W), in days of the task's own calendar:
 ``total_float_hr_cnt / day_hr_cnt`` (docs/formulas.md, "Total float (days)"). A completed task has no
 float in P6, a task deleted since has none to read: blank, never 0. Rows: missed first, then the
@@ -35,6 +36,7 @@ import pandas as pd
 import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
+from test_ppc_not_completed_page import kept_rows, missed_codes, missed_grids
 from xerkit import active, done, todo, xer_text
 
 import xerscope
@@ -101,9 +103,10 @@ def page(tmp_path_factory):
         yield ppc_page(patch, tmp_path_factory.mktemp("missed_float"), series())
 
 
-def commitments_grid(at: AppTest):
-    """The table "Commitments" of the page: the milestones, listed apart, are not in these files."""
-    return next(grid for grid in at.dataframe if {"commitment", "planned_date"} <= set(grid.value.columns))
+def floats_of(at: AppTest) -> pd.Series:
+    """The float shown for each task, among the missed or in the expander of the kept and the deleted."""
+    tables = [missed_grids(at)[0].value, kept_rows(at)]
+    return pd.concat([table.set_index("task_code")["total_float_d"] for table in tables])
 
 
 def texts(at: AppTest) -> list[str]:
@@ -131,7 +134,7 @@ def one_week(patch: pytest.MonkeyPatch, folder: Path, before: list[dict], week: 
 def test_the_float_is_the_one_of_the_judging_update_in_days_of_the_task_s_calendar(page):
     """Equivalence partitioning, calendars of 8 h and 10 h: -72 / 8 = -9.0; 24 / 8 = 3.0; 20 / 10 = 2.0 (2.5
     if read on 8 h); -80 / 8 = -10.0. The 5.0 of W-1 and the 1.0 of the update after W would be the wrong file's."""
-    floats = commitments_grid(page).value.set_index("task_code")["total_float_d"]
+    floats = floats_of(page)
     assert floats[["A20", "A05", "A10", "A40", "K1"]].to_dict() == pytest.approx(
         {"A20": -9.0, "A05": 3.0, "A10": 3.0, "A40": 2.0, "K1": -10.0}
     )
@@ -149,36 +152,25 @@ def test_the_float_is_the_one_of_the_judging_update_in_days_of_the_task_s_calend
 )
 def test_a_float_that_cannot_be_read_is_blank_not_zero(page, task_code, why):
     """Equivalence partitioning, the tasks without a float to read (docs/formulas.md: NaN when complete)."""
-    floats = commitments_grid(page).value.set_index("task_code")["total_float_d"]
+    floats = floats_of(page)
     assert pd.isna(floats[task_code]), why
 
 
 @pytest.mark.oracle("property")
 def test_the_missed_come_first_then_the_lowest_float_then_the_task_id(page):
     """Decision table on (missed, float, Task ID). Missed: A20 -9, A40 2, then A05 and A10 at 3 by Task ID, then
-    the blanks A30 and A60 by Task ID. Kept, after them although K1 has the lowest float of all: K1 -10, K2 blank.
+    the blanks A30 and A60 by Task ID. Kept, apart although K1 has the lowest float of all: K1 -10, K2 blank.
     The place of A70, deleted, is not stated beyond its blank: left out."""
-    rows = commitments_grid(page).value
-    still_there = rows[rows["in_update"].astype(bool)]
-    assert list(still_there["task_code"]) == ["A20", "A40", "A05", "A10", "A30", "A60", "K1", "K2"]
+    assert missed_codes(page) == ["A20", "A40", "A05", "A10", "A30", "A60"]
+    assert [code for code in kept_rows(page)["task_code"] if code != "A70"] == ["K1", "K2"]
 
 
 @pytest.mark.oracle("property")
 def test_the_column_has_its_usual_name_and_its_help_says_when_it_is_blank(page):
     """Use case: a reader who meets a blank opens the help of the column header."""
-    column = json.loads(commitments_grid(page).proto.columns).get("total_float_d", {})
+    column = json.loads(missed_grids(page)[0].proto.columns).get("total_float_d", {})
     assert column.get("label") == "Total float (wd)"
     assert "blank" in (column.get("help") or "").lower()
-
-
-@pytest.mark.oracle("property")
-def test_the_float_stands_right_after_the_task_id(page):
-    """Contract: the second column a reader sees, so that no scrolling is needed to reach it."""
-    grid = commitments_grid(page)
-    settings = json.loads(grid.proto.columns)
-    names = list(grid.proto.column_order) or list(grid.value.columns)
-    labels = [settings.get(name, {}).get("label") for name in names if not settings.get(name, {}).get("hidden")]
-    assert labels[:2] == ["Task ID", "Total float (wd)"]
 
 
 # The sentence -------------------------------------------------------------------------------------
@@ -239,7 +231,7 @@ def test_the_sentence_reads_the_rows_the_table_shows(tmp_path, monkeypatch):
     at.text_input(key="ppc_ask").set_value("rebar").run()
     at.button(key="ppc_ask_apply").click().run()
     assert not at.exception
-    assert list(commitments_grid(at).value["task_code"]) == ["A10"]
+    assert missed_codes(at) == ["A10"]
     sentence = missed_sentence(at)
     assert re.search(r"\b1 commitment missed", sentence), sentence
     assert "A20" not in sentence

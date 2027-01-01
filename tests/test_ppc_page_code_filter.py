@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
+from test_ppc_not_completed_page import SECTION, missed_grids, section, texts
 from xerkit import FM, todo, xer_text
 
 import xerscope
@@ -173,6 +174,16 @@ def test_civil_keeps_what_each_block_reads_in_its_own_update(ppc_page):
         "progress": {"A"},
         "variances": {"B"},
     }
+
+
+@pytest.mark.oracle("property")
+def test_the_commitments_not_completed_follow_the_task_code(ppc_page):
+    """B alone missed its start and its finish. CIV keeps it; MEC, whose C was kept, has nothing missed: a line, no
+    table."""
+    for value, missed in (("civ", ["B", "B"]), ("mec", [])):
+        pick(ppc_page, value)
+        assert [code for grid in missed_grids(ppc_page) for code in grid.value["task_code"]] == missed
+    assert "No commitment missed." in texts(section(ppc_page, SECTION))
 
 
 def test_mechanics_keeps_what_each_block_reads_in_its_own_update(ppc_page):

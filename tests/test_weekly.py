@@ -661,18 +661,22 @@ def _kept(c: pd.DataFrame) -> dict[tuple[str, str], bool]:
     return {(code, kind): bool(kept) for code, kind, kept in rows}
 
 
-def test_ppc_start_on_the_status_date_is_committed_and_an_actual_a_minute_after_is_missed():
-    """xerscope definition (docs/formulas.md section 4): "committed_starts = activities whose start
-    update W-1 planned on or before the status date (data date) of W and not started in W-1;
-    kept = actually started at W's data date." W-1 (Mon 2 Mar 08:00) plans AT and MIN to start
-    Mon 9 Mar 08:00, W's data date: both committed. W: AT actual start 08:00, on the data date:
-    kept; MIN actual start 08:01, a minute after: missed. Their finishes (Fri 13) are after W:
-    not committed. PPC Start 1 / 2 = 50 %; PPC Finish n/a (none committed); PPC W/W-1
-    (1 + 0) / (2 + 0) = 50 %."""
-    plan = dict(early_start_date="2026-03-09 08:00", early_end_date="2026-03-13 17:00")
-    w1 = snap([todo("AT", **plan), todo("MIN", **plan)])
+def test_ppc_start_kept_on_the_status_date_is_missed_a_minute_after_and_planned_on_it_is_next_week_s():
+    """xerscope definition (docs/formulas.md section 4): a start commits when W-1 planned it before
+    the status date (data date) of W (decision D11, 26 December 2026: at it, the next week);
+    kept = actually started at W's data date. W-1 (Mon 2 Mar 08:00) plans AT and MIN to start
+    Mon 9 Mar 07:59, a minute before W's data date: both committed; ON at 08:00: not. W: AT and ON
+    actual start 08:00, on the data date: AT kept; MIN actual start 08:01, a minute after: missed.
+    Their finishes (Fri 13) are after W: not committed. PPC Start 1 / 2 = 50 %; PPC Finish n/a
+    (none committed); PPC W/W-1 (1 + 0) / (2 + 0) = 50 %."""
+    plan = dict(early_start_date="2026-03-09 07:59", early_end_date="2026-03-13 17:00")
+    w1 = snap([todo("AT", **plan), todo("MIN", **plan), todo("ON", **plan | {"early_start_date": "2026-03-09 08:00"})])
     w2 = snap(
-        [active("AT", act_start_date="2026-03-09 08:00"), active("MIN", act_start_date="2026-03-09 08:01")],
+        [
+            active("AT", act_start_date="2026-03-09 08:00"),
+            active("MIN", act_start_date="2026-03-09 08:01"),
+            active("ON", act_start_date="2026-03-09 08:00"),
+        ],
         data_date="2026-03-09 08:00",
     )
     assert _kept(committed(w1, w2)) == {("AT", "Start"): True, ("MIN", "Start"): False}
