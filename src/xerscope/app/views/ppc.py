@@ -48,10 +48,10 @@ from xerscope.viz.charts import PPC_TARGET, build_ppc
 
 COMMITMENT_COLUMNS = [
     "task_code",
+    "total_float_d",  # of the commitments only: the milestones' rows hold none, the table leaves it out
     "task_name",
     "commitment",
     "kept",
-    "total_float_d",  # of the commitments only: the milestones' rows hold none, the table leaves it out
     "planned_date",
     "actual_date",
     "forecast_now",

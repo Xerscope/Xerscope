@@ -1692,23 +1692,24 @@ Tableau 16. Étapes de la lecture par demi-pas
 ### Durées restantes raccourcies
 
 - **Identifiant** : `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`) ; `finish_without_cuts`
-  (`date`, `shift_wd`) ; colonne `first_remaining_d`.
+  (`date`, `shift_wd`).
 - **Affichage** : page **Delay analysis**, phrase sous les cartes, seulement quand une tâche est
-  raccourcie ; section **Longest path**, colonne **First remaining duration (wd)** (Première durée
-  restante).
+  raccourcie ; liste fermée **Tasks with a shortened remaining duration** (Tâches dont la durée restante
+  a été raccourcie), avec **Remaining duration, first update (wd)** (Durée restante, première mise à
+  jour), **Remaining duration (wd)** (Durée restante), **Shortened by (wd)** (Raccourcie de) et **On
+  longest path** (Sur le Longest Path) ; téléchargement **Download shortened durations (CSV)**.
 - **Formule** : raccourcie de = durée restante dans la première mise à jour où la tâche n'est pas
   commencée − la même dans la mise à jour lue, au-delà de 1 minute. Fin avec les premières durées : la
   mise à jour recalculée avec ces heures rajoutées ; `shift_wd` = −(jours ouvrés de la fin recalculée
   à cette fin), sur le calendrier du projet.
 - **Entonnoir** : activités de la mise à jour lue → hors jalons, hors Level of Effort → non commencées
   → raccourcies de plus de 1 minute.
-- **Cible et statut** : aucun. La colonne est vide pour une tâche commencée ou non raccourcie.
+- **Cible et statut** : aucun.
 - **Prérequis** : deux mises à jour.
 - **Source** : UFGS 01 32 01.00 10, 3.9.1, pour le raccourcissement des durées d'activité ; aide
   d'Oracle P6 EPPM 26, Durations Columns, pour la durée restante avant le début ; xerscope pour le
   nombre et la fin.
-- **Code** : `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`,
-  `first_remaining_d`.
+- **Code** : `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`.
 - **Pour approfondir** : Formules 5.11.
 
 ## Valeur acquise et Earned Schedule
@@ -2404,7 +2405,9 @@ flowchart TD
 - **Affichage** : page **Completion rate** (Rythme d'achèvement), la phrase et la section **The whole
   project** (Le projet entier) ; section **By part of the work** (Par partie des travaux) pour les
   mêmes colonnes par WBS de niveau 1 ou par code d'activité, avec **Total float ≤ 0** (Marge totale
-  ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), qui classent les parties ;
+  ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), qui classent les parties,
+  celles qui affichent `Not enough history` étant nommées sur une ligne sous le tableau avec leurs fins
+  prévues ;
   téléchargements **Download CSV** (Télécharger le CSV) et **Download the parts (CSV)** (Télécharger les
   parties), qui seuls contiennent `already_due` et `forecast_ratio`. La section **Forecast against
   actual finishes** (Fins prévues et fins réelles) donne, par mise à jour précédente, `finished_then`,

@@ -6,11 +6,13 @@ import streamlit as st
 
 from xerscope.analysis.against_baseline.completion_rate.asked_finishes import WorkPart, finishes_asked_funnel
 from xerscope.analysis.against_baseline.completion_rate.pace import (
+    SHORT_HISTORY,
     WINDOWS_WEEKS,
     left_out_note,
     pace_by_part,
     pace_of_project,
     rates_sentence,
+    short_history_note,
 )
 from xerscope.analysis.against_baseline.completion_rate.past_promises import (
     last_forecast_over,
@@ -72,6 +74,8 @@ def show_whole_project(rows, snapshot, baseline) -> None:
     """Show the table of the 4, 8 and 13 weeks to come (``pace_of_project``), its note, its CSV and the page beside."""
     ui.section(WHOLE_PROJECT)
     ui.table(rows, key="pace_windows", columns=SHOWN, reading="pace_windows")
+    if baseline is not None and not baseline.is_planned:
+        st.caption("PPC & progress counts only the finishes the baseline dates in these weeks.")
     note = left_out_note(snapshot)
     if note:
         st.caption(note)
@@ -84,8 +88,7 @@ def show_whole_project(rows, snapshot, baseline) -> None:
     st.page_link(
         "views/ppc.py",
         label="See PPC & progress",
-        help="It counts the finishes the baseline dates in the next four weeks, so its numbers differ from these. Use "
-        "it to see which of them the update gives late.",
+        help="Use it to see which of the baseline's next finishes the update gives late.",
     )
 
 
@@ -116,16 +119,24 @@ def weeks_picker() -> int:
 
 
 def show_by_part(rows, snapshot, baseline, grouping: str, weeks: int) -> None:
-    """Show the same comparison for each part of the work (``pace_by_part``), the least float first, and its CSV."""
+    """Show the same comparison for each part of the work (``pace_by_part``), the least float first, and its CSV.
+
+    The parts without enough history to compare go to one line under the table; the CSV keeps them.
+    """
     ui.section("By part of the work")
     last_weeks = {"actual_last_weeks": f"actual_last_{weeks}_weeks"}  # the header names the weeks picked
+    note = short_history_note(rows)
     ui.table(
-        rows.rename(columns=last_weeks),
+        rows[rows["pace_reading"] != SHORT_HISTORY].rename(columns=last_weeks),
         key="pace_parts",
         columns=[last_weeks.get(column, column) for column in SHOWN_BY_PART],
         reading="pace_parts",
-        empty="No part to show: the update holds no task but milestones and level of effort.",
+        empty="No part can be compared with its past yet."
+        if note
+        else "No part to show: the update holds no task but milestones and level of effort.",
     )
+    if note:
+        st.caption(ui.md_text(note))
     csv_download(
         rows.assign(split_by=grouping, weeks=weeks),
         f"completion_rate_by_part_{ui.stamp(snapshot.data_date)}.csv",
@@ -144,7 +155,7 @@ def part_picker(parts: list[str], grouping: str) -> WorkPart | None:
         "Part of the work",
         [WHOLE_PROJECT, *parts],
         key="pace_part",
-        help="Whose past forecasts and tasks the two sections below show: the whole project, or one row of By part of "
+        help="Whose past forecasts and tasks the two sections below show: the whole project, or one part of By part of "
         "the work. Pick a part to draw its past forecasts too.",
     )
     return None if value == WHOLE_PROJECT else WorkPart(grouping, value)

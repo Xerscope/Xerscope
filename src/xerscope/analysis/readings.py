@@ -399,7 +399,7 @@ SECTION_CAPTIONS: dict[str, str] = {
     # progress/pace
     "The whole project": (
         "The finishes this update forecasts in the next 4, 8 and 13 weeks, beside the actual and the baseline rates "
-        "over as much working time. Milestones and LOE left out."
+        "over as much working time. Milestones and level of effort left out."
     ),
     "By part of the work": (
         "The same comparison for each WBS level 1, or each value of the task code picked in Group by, over the weeks "
@@ -987,16 +987,27 @@ READINGS: dict[str, Reading] = {
             "xerscope's reading, docs/formulas.md §5.1"
         ),
     ),
+    "forensics_shortened": Reading(
+        how=(
+            "One row per task not started whose remaining duration is shorter than in the first update loaded that "
+            "shows it, largest difference first: both durations, their difference in days of the task's calendar, and "
+            "whether it is on the longest path of this update. Milestones and level of effort left out."
+        ),
+        conclude="start with the tasks on the longest path: ask which crews make the shorter durations possible.",
+        source=(
+            "The durations are P6's; the list is an xerscope indicator, in none of P6, DCMA 14-Point and DECM "
+            "(docs/formulas.md §5.11)."
+        ),
+    ),
     "forensics_path": Reading(
         how=(
             "One row per open task on the longest path of either update: its change (stayed, entered, left: "
             "finished, left: still open, left: deleted), its total float in the earlier update, then the task as "
-            "the later update holds it, with its first remaining duration when it was shortened before the start. "
-            "Once asked for, the critical path drag: the working days the finish comes forward with the remaining "
-            "duration of this task alone at 0, largest first. The first remaining duration and the drag are xerscope "
-            "indicators, in none of P6, DCMA 14-Point and DECM."
+            "the later update holds it. Once asked for, the critical path drag: the working days the finish comes "
+            "forward with the remaining duration of this task alone at 0, largest first. The drag is an xerscope "
+            "indicator, in none of P6, DCMA 14-Point and DECM."
         ),
-        source="AACE RP 29R-03 3.4.E.9 and SVP 2.3.B.6; S. Devaux for the drag; docs/formulas.md §5.2, §5.7 and §5.11",
+        source="AACE RP 29R-03 3.4.E.9 and SVP 2.3.B.6; S. Devaux for the drag; docs/formulas.md §5.2 and §5.7",
     ),
     "forensics_path_commitments": Reading(
         how=(
@@ -1146,7 +1157,7 @@ READINGS: dict[str, Reading] = {
         source="Last Planner System (PPC); docs/formulas.md §4",
     ),
     "ppc_commitments": Reading(
-        how="Per commitment: kind, kept, total float of the task in W, forecast at W−1, actual, forecast now, status "
+        how="Per commitment: total float of the task in W, kind, kept, forecast at W−1, actual, forecast now, status "
         "now, in update. The missed first, the lowest float first: a missed task with a float of 0 or less is the one "
         "to ask a recovery date for. The float is blank, not 0, when the task is complete or deleted, or when the file "
         "holds none.",
@@ -1202,9 +1213,8 @@ READINGS: dict[str, Reading] = {
         how=(
             "One row per number of weeks to come. Forecast finishes: every open task this update forecasts to finish "
             "by then, whatever its baseline date. The actual rates are the finishes made in as much working time of "
-            "the project calendar, so a shutdown to come shortens the past periods too. Highest baseline rate: the "
-            "busiest period of the whole baseline. PPC & progress gives other counts for the next four weeks: it "
-            "counts the finishes the baseline dates in them."
+            "the project calendar, so a shutdown to come shortens the past periods too. Highest rate planned in "
+            "the baseline: the busiest period of the whole baseline."
         ),
         meaning=(
             "Within the highest actual rate: the site already finished as many. Above the highest actual rate: more "
@@ -1227,7 +1237,8 @@ READINGS: dict[str, Reading] = {
             "One row per part of the work, each compared with its own past and its own share of the baseline, over the "
             "weeks picked. A task of the baseline counts in the part it has in this update, or in the baseline's file "
             "when it was deleted since. The parts with the most tasks at a total float of 0 or less come first, then "
-            "those with the lowest total float, blank last."
+            "those with the lowest total float, blank last. The parts whose history is under twice the weeks picked "
+            "and that forecast more than they ever finished are named under the table, with their forecast finishes."
         ),
         meaning=(
             "The first rows are where a late finish may move the project's; the order does not say who will be late. "
@@ -1278,17 +1289,18 @@ READINGS: dict[str, Reading] = {
     ),
     "pace_asked": Reading(
         how=(
-            "One row per open task this update forecasts to finish by the end of the weeks picked, milestones and LOE "
-            "left out: as many rows as Forecast finishes in the tables above. Already due: the finish is on or before "
-            "the status date. Population, step by step says what was left out, and opens the tasks in the Gantt."
+            "One row per open task this update forecasts to finish by the end of the weeks picked, milestones and "
+            "level of effort left out: as many rows as Forecast finishes in the tables above. Already due: the finish "
+            "is on or before the status date. Population, step by step says what was left out, and opens the tasks in "
+            "the Gantt."
         ),
         conclude=(
             "go through the list with the trade, the tasks already due first: they are open and need a new date. Then "
             "act on those with no float left; a delay on a task with float does not move the finish yet."
         ),
         source=(
-            "The dates are P6's; milestones and LOE are left out, as in BEI (DCMA-14); the list is xerscope's "
-            "(docs/formulas.md §4)."
+            "The dates are P6's; milestones and level of effort are left out, as in BEI (DCMA-14); the list is "
+            "xerscope's (docs/formulas.md §4)."
         ),
     ),
     "ppc_progress": Reading(

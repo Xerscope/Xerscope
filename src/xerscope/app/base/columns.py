@@ -515,13 +515,14 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
             "Term: S. Devaux; docs/formulas.md §5.7."
         ),
     ),
-    "first_remaining_d": (
-        "First remaining duration (wd)",
+    # the tasks whose remaining duration was shortened before the start (analysis/updates/duration_cuts.py)
+    "first_d": (
+        "Remaining duration, first update (wd)",
         "d1",
-        "Remaining duration in the first update loaded that holds the task not started, in days of its calendar. Blank "
-        "when the task has started or is not shorter now. An xerscope indicator, in none of P6, DCMA "
-        "14-Point and DECM; the practice is named in UFGS 01 32 01.00 10, 3.9.1.",
+        "Remaining duration in the first update loaded that shows the task not started, in days of the task's calendar "
+        "in the update read.",
     ),
+    "cut_d": ("Shortened by (wd)", "d1", "First remaining duration less the one of the update read."),
     "path_source": ("Path read from", "text", ""),
     "on_path": ("On the path", "int", ""),
     "stayed": ("Stayed", "int", ""),
@@ -588,15 +589,15 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "The most finishes made in any past period of as much working time.",
     ),
     "highest_baseline_rate": (
-        "Highest baseline rate",
+        "Highest rate planned in the baseline",
         "int",
         "The most finishes the baseline plans in any period of as much working time, over the whole plan.",
     ),
     "pace_reading": (
         "Compared with the past",
         "text",
-        "The forecast finishes against the highest actual rate, then against the highest baseline rate. The words are "
-        "xerscope's.",
+        "The forecast finishes against the highest actual rate, then against the highest rate planned in "
+        "the baseline. The words are xerscope's.",
     ),
     "finished": ("Finished", "int", "Tasks complete with an actual finish on or before the status date."),
     "open_tasks": ("Open tasks", "int", "Tasks not complete, whatever their forecast finish."),

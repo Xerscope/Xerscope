@@ -84,9 +84,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   recalculation). Blank for a level of effort, a milestone or a complete task, and when the recalculated finish is not
   P6's.
 - Delay analysis: the remaining durations shortened before the start. Under the cards, when there are any: how many tasks
-  not started have a shorter remaining duration than in the first update loaded, and the finish with their first
-  durations beside the finish shown. In the table **Longest path**, the column **First remaining duration (wd)**, blank
-  for a task not shortened. Source of the term: UFGS 01 32 01.00 10, 3.9.1, "shortening activity durations".
+  not started have a shorter remaining duration than in the first update loaded, the finish with their first durations,
+  and how many working days earlier or later the shorter ones bring it. The closed list **Tasks with a shortened
+  remaining duration**, with its CSV, gives both durations, their difference and the tasks on the longest path.
 
 ### Changed
 
@@ -145,6 +145,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   follows the weeks picked and says what came of the last forecast that is over. The tasks show their % complete, with
   the button to the Gantt above the table; the chart of the past forecasts is drawn for one part only; three limits
   stay in view, the others are folded. The ratio to the average and the finishes already due are in the CSV only.
+- Completion rate: a line under the whole project says what PPC & progress counts, with a baseline. The sentence no longer
+  gives the baseline's rate, which stays in the table as **Highest rate planned in the baseline**. The parts without
+  enough history to compare are named in one line under the table, with their forecast finishes. No count changes.
+- PPC & progress: in **Commitments**, **Total float (wd)** stands right after the Task ID.
 
 ### Fixed
 

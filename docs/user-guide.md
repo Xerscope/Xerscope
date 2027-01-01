@@ -597,8 +597,10 @@ steps on the **Delay analysis** page:
 2. Read the caption **Finish held by** (the last task, Must Finish By or a mandatory finish).
    Then read the cards: **Finish before replanning** with the week's slip, **Finish shown**,
    **Longest path float** and **Tasks matched**. Under them, a sentence appears when tasks not
-   started have a shorter remaining duration than in the first update loaded: how many, and the
-   finish with their first durations. Before accepting the update, ask which crews make the shorter
+   started have a shorter remaining duration than in the first update loaded: how many, the finish
+   with their first durations, and how many working days earlier or later the shorter ones bring it.
+   Open **Tasks with a shortened remaining duration** for the list, largest difference first, with the
+   tasks on the longest path ticked. Before accepting the update, ask which crews make the shorter
    durations possible.
 3. In the **Step by step** section, read what each kind of change did to the finish: progress,
    scope, durations, logic, constraints, then calendars and options.
@@ -608,8 +610,6 @@ steps on the **Delay analysis** page:
    forward if this task's remaining duration were 0, largest first. It is a maximum, and the days of two
    tasks do not add up. It is blank for a level of effort, a milestone, a complete or deleted task, and
    for every task when the recalculated finish is not P6's. For lags and constraints, use `xerscope recovery`.
-   **First remaining duration (wd)** is filled
-   only for a task not started whose remaining duration was shortened.
 5. In the **Slip by task code** section, pick an activity code, such as a discipline or a
    contractor, to read the slip due to progress by value of that code.
 6. In the **Every update** section, click **Compute the series on the N updates**, then read the
@@ -699,8 +699,9 @@ progress** page:
    not follow.
 6. In the **Commitments** section, read the sentence: how many commitments were missed, and which of their
    tasks have a total float of 0 or less. Ask for a recovery date on those first. The table lists the missed
-   first, the lowest **Total float (wd)** first, as the update that closes the week gives it; it is blank, not 0,
-   when the task is complete or deleted, or when the file holds no float. The link under the table opens
+   first, the lowest **Total float (wd)**, beside the Task ID, first, as the update that closes the week
+   gives it; it is blank, not 0, when the task is complete or deleted, or when the file holds no float. The link under the
+   table opens
    **Delay analysis**, which lists the commitments made on the previous update's longest path.
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
@@ -717,11 +718,12 @@ baseline rates. Follow these steps on the **Completion rate** page:
 1. In **Update**, choose the update. One update is enough; a baseline is needed to say whether a peak was planned. In
    **Weeks ahead**, choose 4, 8 or 13 weeks.
 2. Read the sentence, for these weeks: the forecast finishes, the highest and the average actual rate over as much
-   working time, the highest baseline rate, then what the last forecast that is over gave. What the files cannot say is
+   working time, then what the last forecast that is over gave. What the files cannot say is
    left out.
 3. In **The whole project**, compare 4, 8 and 13 weeks. **Highest actual rate** is the most the site finished in any past
-   period with as many working days, **Average actual rate** its average since the first actual start, **Highest baseline
-   rate** the busiest such period of the whole baseline. Milestones and level of effort activities are left out.
+   period with as many working days, **Average actual rate** its average since the first actual start, **Highest
+   rate planned in the baseline** the busiest such period of the whole baseline. Milestones and level of effort
+   activities are left out. With a baseline, a line under the table recalls what **PPC & progress** counts.
 4. Read **Compared with the past**. *Within the highest actual rate*: the site already finished as many. *Above the
    highest actual rate*: more than ever, but no more than the baseline planned, often a normal ramp-up. *Above the highest
    actual and baseline rates*: more than both; read **Not in the baseline** first, since work added explains part of it.
@@ -729,6 +731,8 @@ baseline rates. Follow these steps on the **Completion rate** page:
 5. In **Group by**, choose WBS level 1 or the task code that says where the work is, or who does it. In **By part of the
    work**, start with the first rows: the parts with the most tasks at **Total float ≤ 0**, then those with the **Lowest
    total float (wd)**, are where a late finish may move the project's. The order does not say who will be late.
+   The parts without enough history to compare are named in one line under the table, with their forecast finishes, so
+   that the counts still add up to the project's.
 6. In **Part of the work**, keep the whole project or choose one part. The two sections below follow it.
 7. In **Forecast against actual finishes**, see what each earlier update forecast and what the site then finished.
    **Actual / forecast** can pass 100 %, since every finish counts, forecast or not; a finish reported late lowers it. It
@@ -1223,10 +1227,10 @@ that have one; it starts on the latest update.
 | Schedule | **Tasks** | Shared | **Ask the schedule**; the WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Ask the schedule**; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; the remaining durations shortened before the start and the finish with the first ones; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**, with the **Critical path drag** of its tasks computed on request; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
+| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; the remaining durations shortened before the start and the finish with the first ones, with the list of these tasks; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**, with the **Critical path drag** of its tasks computed on request; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Progress | **Completion rate** | Shared | A sentence on the weeks picked (**Weeks ahead**: 4, 8 or 13); **The whole project**: the forecast finishes of the next 4, 8 and 13 weeks, the highest and the average actual rate over as much working time, the highest baseline rate, the actual finishes of the last weeks, and **Compared with the past**; **By part of the work**: the same for the weeks picked, by WBS level 1 or by a task code (**Group by**), with **Total float ≤ 0** and **Lowest total float (wd)**, the parts with the most tasks without float first; **Forecast against actual finishes**: for the project or one part (**Part of the work**), what each earlier update forecast for its next weeks and what the site then finished, in a table, and in a chart for one part; **Tasks forecast to finish**: the tasks of the same part, with their % complete and total float, step by step; **What this page does not say**. |
+| Progress | **Completion rate** | Shared | A sentence on the weeks picked (**Weeks ahead**: 4, 8 or 13); **The whole project**: the forecast finishes of the next 4, 8 and 13 weeks, the highest and the average actual rate over as much working time, the highest rate planned in the baseline, the actual finishes of the last weeks, and **Compared with the past**; **By part of the work**: the same for the weeks picked, by WBS level 1 or by a task code (**Group by**), with **Total float ≤ 0** and **Lowest total float (wd)**, the parts with the most tasks without float first; **Forecast against actual finishes**: for the project or one part (**Part of the work**), what each earlier update forecast for its next weeks and what the site then finished, in a table, and in a chart for one part; **Tasks forecast to finish**: the tasks of the same part, with their % complete and total float, step by step; **What this page does not say**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
@@ -1286,6 +1290,7 @@ ends with " · anonymized".
 | **Schedule health** | **Download the template** | `my-standard.toml`, never anonymised |
 | **Changelog** | **Download changelog (CSV)** | `changelog_<from date>_<to date>.csv` |
 | **Delay analysis** | **Download steps (CSV)** | `half_step_<from date>_<to date>.csv` |
+| **Delay analysis**, **Tasks with a shortened remaining duration** | **Download shortened durations (CSV)** | `shortened_durations_<date>.csv` |
 | **Delay analysis** | **Download series (CSV)** | `half_step_series.csv` |
 | **Delay analysis** | **Download longest path (CSV)** | `longest_path_churn.csv` |
 | **Delay analysis**, **Slip by task code**, a code picked | **Download tasks off plan (CSV)** | `slip_by_code_<from date>_<to date>.csv` |

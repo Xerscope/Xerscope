@@ -239,10 +239,10 @@ def _average(finished: int, length: int, history: int) -> float:
 
 
 def rates_sentence(row: pd.Series) -> str:
-    """Say in plain text what one row of ``pace_of_project`` forecasts, then the rates to compare it with.
+    """Say in plain text what one row of ``pace_of_project`` forecasts, then the actual rates to compare it with.
 
-    What the row has no data for is left out: the actual rates before the first start, the average of a short history,
-    the baseline's rate without a baseline.
+    What the row has no data for is left out: both rates before the first start, the average of a short history. The
+    rate of the baseline stays in the table.
     """
     forecast = counted(row["forecast_finishes"], "finish", "finishes")
     said = f"By {row['until']:%d %b %Y} ({row['weeks']} weeks), this update forecasts {forecast}."
@@ -252,10 +252,18 @@ def rates_sentence(row: pd.Series) -> str:
     rates = {
         "highest actual rate": row["highest_actual_rate"] if has_started else math.nan,
         "average actual rate": row["average_actual_rate"] if has_started else math.nan,
-        "highest baseline rate": row["highest_baseline_rate"],
     }
     known = [f"the {name} is {rate:.0f}" for name, rate in rates.items() if pd.notna(rate)]
     return f"{said} In as much working time, {', '.join(known)}." if known else said
+
+
+def short_history_note(parts: pd.DataFrame) -> str:
+    """Name the rows of ``pace_by_part`` without enough history and count their forecast finishes, "" without any."""
+    short = parts[parts["pace_reading"] == SHORT_HISTORY]
+    if short.empty:
+        return ""
+    forecast = counted(short["forecast_finishes"].sum(), "forecast finish", "forecast finishes")
+    return f"Not in the table, not enough history to compare: {'; '.join(short['work_part'])} ({forecast})."
 
 
 def left_out_note(snapshot: Snapshot) -> str:

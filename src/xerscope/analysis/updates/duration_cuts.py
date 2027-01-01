@@ -48,11 +48,6 @@ def duration_cuts(updates: Sequence[Snapshot]) -> pd.DataFrame:
     return cuts.sort_values(["cut_d", "task_code"], ascending=[False, True], ignore_index=True)[CUT_COLUMNS]
 
 
-def first_remaining_d(task_codes: pd.Series, cuts: pd.DataFrame) -> pd.Series:
-    """First remaining duration of each of ``task_codes``, in days of its calendar; blank for a task not in ``cuts``."""
-    return task_codes.map(cuts.set_index("task_code")["first_d"])
-
-
 def finish_without_cuts(snapshot: Snapshot, cuts: pd.DataFrame) -> FinishWithoutCuts:
     """Recalculate the finish of ``snapshot`` with every cut of ``cuts`` added back to its duration.
 

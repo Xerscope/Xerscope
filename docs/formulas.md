@@ -621,8 +621,8 @@ right after D is forecast, but stands at 0, the start that (0, W] leaves out. `f
 
 The page counts apart, under the table, the open activities without a finish and the complete ones without an actual
 finish on or before D (`left_out_note`). The sentence at the top (`rates_sentence`, then `last_forecast_over`) reads the
-weeks picked: the forecast, the three rates, and what came of the last forecast that is over; what has no data is left
-out. The rates, the words and the two limits (`HISTORY_WINDOWS`, `LEAST_FINISHES`) are xerscope's. Pinned by
+weeks picked: the forecast, the two actual rates, and what came of the last forecast that is over; what has no data is
+left out. The rates, the words and the two limits (`HISTORY_WINDOWS`, `LEAST_FINISHES`) are xerscope's. Pinned by
 tests/test_pace.py and tests/test_completion_rate.py.
 
 *By part of the work* (`pace_by_part(update, baseline, grouping, weeks)`): the same columns and words for each part,
@@ -633,7 +633,9 @@ matched by name: after a WBS or a code value is renamed, the baseline's tasks de
 count in no part shown, so `highest_baseline_rate` of the new one can be too low. Every count, the first actual start
 and the baseline's busiest window are those of the part; W is the project's. A part has a row when the update holds an
 open or a finished task of it; with a baseline, a part it lacks has a `highest_baseline_rate` of 0. The counts of the
-parts add up to the project's; the highest rates do not, since the parts need not peak in the same weeks.
+parts add up to the project's; the highest rates do not, since the parts need not peak in the same weeks. The parts that
+read "Not enough history" are not rows of the table: one line under it names them and adds up their forecast finishes
+(`short_history_note`). The CSV keeps their rows.
 
 | Column | Formula |
 |---|---|
@@ -1020,11 +1022,12 @@ count and the finish are xerscope's own, with no ratio, no score and no threshol
 |---|---|
 | updates | in the order of their status dates, from the first one loaded to the update read |
 | population | the tasks not started in the update read; milestones, levels of effort and WBS summaries left out |
-| first remaining duration (`first_d`, column "First remaining duration (wd)") | remaining duration (`remain_drtn_hr_cnt`) in the first update that shows the task not started: the first one loaded, or the one the task was added in. Before the start, "the remaining duration is the same as the planned duration" (Oracle, P6 EPPM 26 help, [Durations Columns](https://docs.oracle.com/cd/G48897_01/p6help/en/47223.htm)) |
+| first remaining duration (`first_d`, column "Remaining duration, first update (wd)") | remaining duration (`remain_drtn_hr_cnt`) in the first update that shows the task not started: the first one loaded, or the one the task was added in. Before the start, "the remaining duration is the same as the planned duration" (Oracle, P6 EPPM 26 help, [Durations Columns](https://docs.oracle.com/cd/G48897_01/p6help/en/47223.htm)) |
 | shortened | first remaining duration − the one in the update read (`planned_d`), when over 1 minute. A duration given back since is not shortened; one shortened in several steps is one |
 | days | `first_d`, `planned_d`, `cut_d`: hours / hours per day of the task's calendar in the update read. `cut_hr` is the difference in hours, before the days are rounded |
 | finish with the first durations (`finish_without_cuts`) | finish of `cpm.schedule(extra_hours)` with the `cut_hr` of every shortened task added back to its remaining duration, one shortened by an expected finish included; `shift_wd` = `finish_move_wd` from the recalculated finish, days lost negative. None shortened: the finish itself, 0.0 |
-| the sentence of the page | written when one task at least is shortened. The finish it compares with is the card "Finish shown", recalculated; the sentence says "recalculated" when `new_engine_gap_wd` (5.1) is not 0. The finish "stays" when the two are the same to the minute. On the same day it gives their hours ("at 14:00 on 21 May 2026, not at 12:00"), else their days. The shift is written to 0.1 wd, "less than 0.1 wd" when that rounds to 0.0: a few minutes, or days the project calendar does not work |
+| the sentence of the page | written when one task at least is shortened. The finish it compares with is the card "Finish shown", recalculated; the sentence says "recalculated" when `new_engine_gap_wd` (5.1) is not 0. The finish "would still be" the same when the two are the same to the minute. Otherwise the shorter durations bring it earlier or later, by `shift_wd` without its sign. On the same day it gives their hours ("at 14:00 on 21 May 2026 ... to 12:00"), else their days. The days are written to 0.1 wd, "less than 0.1 wd" when that rounds to 0.0: a few minutes, or days the project calendar does not work. When the update cannot be scheduled with the first durations, the sentence gives the count and says so |
+| Tasks with a shortened remaining duration, the closed list under the sentence | the rows of `duration_cuts`: `first_d`, `planned_d`, `cut_d`, and whether the task is on the longest path of the update read (`is_on_longest_path`, 5.2), the largest `cut_d` first, then the Activity ID |
 
 Worked example (`test_the_sentence_gives_the_count_and_the_finish_with_the_first_durations`), 8 h a day, Monday to
 Friday, read on Monday 18 May 2026: A had 40 h left in the first update and has 16 h; Z (16 h) follows it. The finish is

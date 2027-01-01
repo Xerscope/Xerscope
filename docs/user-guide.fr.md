@@ -690,9 +690,11 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    **Finish before replanning** (Fin avant replanification) avec le glissement de la semaine,
    **Finish shown** (Fin affichée), **Longest path float** (Float du Longest Path) et
    **Tasks matched** (Tâches rapprochées). Dessous, une phrase apparaît quand des tâches non commencées
-   ont une durée restante plus courte que dans la première mise à jour chargée : combien, et la fin avec
-   leurs premières durées. Avant d'accepter la mise à jour, demandez quelles équipes rendent ces durées
-   plus courtes possibles.
+   ont une durée restante plus courte que dans la première mise à jour chargée : combien, la fin avec
+   leurs premières durées, et de combien de jours ouvrés les durées plus courtes l'avancent ou la reculent.
+   Ouvrez **Tasks with a shortened remaining duration** (Tâches dont la durée restante a été raccourcie) pour
+   la liste, la plus grande différence d'abord, où les tâches du Longest Path sont cochées. Avant d'accepter la
+   mise à jour, demandez quelles équipes rendent ces durées plus courtes possibles.
 3. Dans la section **Step by step** (Étape par étape), lisez l'effet de chaque type de modification
    sur la fin : avancement, périmètre, durées, logique, contraintes, puis calendriers et options.
 4. Dans la section **Longest path**, lisez quelles activités sont restées sur le Longest Path, y
@@ -702,8 +704,6 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    était de 0, le plus grand d'abord. C'est un maximum, et les jours de deux tâches ne s'additionnent pas. La
    case est vide pour un Level of Effort, un jalon, une tâche terminée ou supprimée, et pour toutes les tâches
    quand la fin recalculée n'est pas celle de P6. Pour les Lags et les contraintes, utilisez `xerscope recovery`.
-   **First remaining duration (wd)** (Première durée restante) n'est remplie que pour une tâche non
-   commencée dont la durée restante a été raccourcie.
 5. Dans la section **Slip by task code** (Glissement par code de tâche), choisissez un code
    d'activité, par exemple une discipline ou une entreprise, pour lire le glissement dû à
    l'avancement par valeur de ce code.
@@ -809,9 +809,9 @@ page **PPC & progress** (PPC et avancement) :
    travail non planifié ne suivent pas.
 6. Dans la section **Commitments** (Engagements), lisez la phrase : combien d'engagements n'ont pas été tenus, et
    lesquelles de leurs tâches ont une marge totale de 0 ou moins. Demandez d'abord une date de rattrapage pour
-   celles-là. Le tableau donne les engagements non tenus d'abord, la plus faible **Total float (wd)** (Marge totale)
-   en tête, telle que la donne la mise à jour qui clôt la semaine ; elle est vide, et non 0, quand la tâche est
-   terminée ou supprimée, ou quand le fichier ne contient pas de marge. Le lien sous le tableau ouvre
+   celles-là. Le tableau donne les engagements non tenus d'abord, la plus faible **Total float (wd)** (Marge totale),
+   à côté du Task ID, en tête, telle que la donne la mise à jour qui clôt la semaine ; elle est
+   vide, et non 0, quand la tâche est terminée ou supprimée, ou quand le fichier ne contient pas de marge. Le lien sous le tableau ouvre
    **Delay analysis**, qui liste les engagements pris sur le Longest Path de la mise à jour précédente.
    **Milestones committed** (Jalons engagés) et **Unplanned work** (Travail non planifié) sont
    listés à part, hors décomptes. Dans la section **Start and finish variance** (Écart de début et
@@ -828,13 +828,14 @@ au rythme réel et au rythme de la Baseline. Procédez comme suit sur la page **
 1. Dans **Update**, choisissez la mise à jour. Une seule suffit ; il faut une Baseline pour dire si un pic était prévu.
    Dans **Weeks ahead** (Semaines à venir), choisissez 4, 8 ou 13 semaines.
 2. Lisez la phrase, pour ces semaines : les fins prévues, le rythme réel le plus haut et le rythme réel moyen en autant de
-   temps ouvré, le rythme Baseline le plus haut, puis ce qu'a donné la dernière prévision arrivée à son terme. Ce que les
+   temps ouvré, puis ce qu'a donné la dernière prévision arrivée à son terme. Ce que les
    fichiers ne peuvent pas dire est omis.
 3. Dans **The whole project** (Le projet entier), comparez 4, 8 et 13 semaines. **Forecast finishes** : fins prévues
    (Forecast). **Highest actual rate** (Rythme réel le plus haut) : le plus que le chantier a fini dans une période passée
    d'autant de jours ouvrés. **Average actual rate** (Rythme réel moyen) : sa moyenne depuis le premier début réel.
-   **Highest baseline rate** (Rythme Baseline le plus haut) : la période la plus chargée de toute la Baseline. **Actual
-   finishes, last N weeks** : fins réelles, N dernières semaines. Les jalons et les activités Level of Effort sont exclus.
+   **Highest rate planned in the baseline** (Rythme prévu le plus haut dans la Baseline) : la période la plus chargée
+   de toute la Baseline. **Actual finishes, last N weeks** : fins réelles, N dernières semaines. Les jalons et les activités Level of Effort sont exclus.
+   Avec une Baseline, une ligne sous le tableau rappelle ce que compte **PPC & progress**.
 4. Lisez **Compared with the past** (Par rapport au passé). *Within the highest actual rate* (dans le rythme déjà
    atteint) : le chantier en a déjà fini autant. *Above the highest actual rate* (au-dessus du rythme déjà atteint) : plus
    que jamais, mais pas plus que la Baseline n'en prévoyait, souvent une montée en charge normale. *Above the highest
@@ -846,6 +847,8 @@ au rythme réel et au rythme de la Baseline. Procédez comme suit sur la page **
    le fait. Dans **By part of the work** (Par partie des travaux), commencez par les premières lignes : les parties qui ont
    le plus de tâches à **Total float ≤ 0** (Marge totale ≤ 0), puis la **Lowest total float (wd)** (Marge totale la plus
    basse (jo)), sont celles où une fin en retard peut déplacer celle du projet. L'ordre ne dit pas qui sera en retard.
+   Les parties dont l'historique est trop court pour comparer sont nommées sur une ligne sous le tableau, avec leurs fins
+   prévues : les comptes s'additionnent toujours pour donner ceux du projet.
 6. Dans **Part of the work** (Partie des travaux), gardez le projet entier ou choisissez une partie. Les deux sections qui
    viennent après la suivent.
 7. Dans **Forecast against actual finishes** (Fins prévues et fins réelles), voyez ce que chaque mise à jour précédente
@@ -1382,10 +1385,10 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Schedule | **Tasks** (Activités) | Partagée | **Ask the schedule** ; le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
 | Schedule | **Milestone trend** | La dernière | **Ask the schedule** ; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Ask the schedule**, **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
-| Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; les durées restantes raccourcies avant le début et la fin avec les premières durées ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path**, avec le **Critical path drag** de ses tâches calculé à la demande ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
+| Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; les durées restantes raccourcies avant le début et la fin avec les premières durées, avec la liste de ces tâches ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path**, avec le **Critical path drag** de ses tâches calculé à la demande ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
-| Progress | **Completion rate** (Rythme d'achèvement) | Partagée | Une phrase sur les semaines choisies (**Weeks ahead**, Semaines à venir : 4, 8 ou 13) ; **The whole project** (Le projet entier) : les fins prévues des 4, 8 et 13 prochaines semaines, le rythme réel le plus haut et le rythme réel moyen en autant de temps ouvré, le rythme Baseline le plus haut, les fins réelles des dernières semaines, et **Compared with the past** (Par rapport au passé) ; **By part of the work** (Par partie des travaux) : la même lecture pour les semaines choisies, par WBS de niveau 1 ou par code d'activité (**Group by**, Regrouper par), avec **Total float ≤ 0** (Marge totale ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), les parties qui ont le plus de tâches sans marge en premier ; **Forecast against actual finishes** (Fins prévues et fins réelles) : pour le projet ou une partie (**Part of the work**), ce que chaque mise à jour précédente prévoyait pour ses prochaines semaines et ce que le chantier a fini ensuite, en tableau, et en graphique pour une partie ; **Tasks forecast to finish** (Tâches dont la fin est prévue) : les tâches de la même partie, avec leur % complete et leur marge totale, étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
+| Progress | **Completion rate** (Rythme d'achèvement) | Partagée | Une phrase sur les semaines choisies (**Weeks ahead**, Semaines à venir : 4, 8 ou 13) ; **The whole project** (Le projet entier) : les fins prévues des 4, 8 et 13 prochaines semaines, le rythme réel le plus haut et le rythme réel moyen en autant de temps ouvré, le rythme prévu le plus haut dans la Baseline, les fins réelles des dernières semaines, et **Compared with the past** (Par rapport au passé) ; **By part of the work** (Par partie des travaux) : la même lecture pour les semaines choisies, par WBS de niveau 1 ou par code d'activité (**Group by**, Regrouper par), avec **Total float ≤ 0** (Marge totale ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), les parties qui ont le plus de tâches sans marge en premier ; **Forecast against actual finishes** (Fins prévues et fins réelles) : pour le projet ou une partie (**Part of the work**), ce que chaque mise à jour précédente prévoyait pour ses prochaines semaines et ce que le chantier a fini ensuite, en tableau, et en graphique pour une partie ; **Tasks forecast to finish** (Tâches dont la fin est prévue) : les tâches de la même partie, avec leur % complete et leur marge totale, étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
@@ -1452,6 +1455,7 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **Schedule health** | **Download the template** (Télécharger le modèle) | `my-standard.toml`, jamais anonymisé |
 | **Changelog** | **Download changelog (CSV)** | `changelog_<from date>_<to date>.csv` |
 | **Delay analysis** | **Download steps (CSV)** (Télécharger les étapes) | `half_step_<from date>_<to date>.csv` |
+| **Delay analysis**, **Tasks with a shortened remaining duration** | **Download shortened durations (CSV)** (Télécharger les durées raccourcies) | `shortened_durations_<date>.csv` |
 | **Delay analysis** | **Download series (CSV)** | `half_step_series.csv` |
 | **Delay analysis** | **Download longest path (CSV)** | `longest_path_churn.csv` |
 | **Delay analysis**, **Slip by task code**, un code choisi | **Download tasks off plan (CSV)** (Télécharger les tâches hors plan) | `slip_by_code_<from date>_<to date>.csv` |

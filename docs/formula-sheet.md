@@ -1577,22 +1577,23 @@ Table 16. Steps of the half-step reading
 ### Shortened remaining durations
 
 - **Identifier**: `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`); `finish_without_cuts`
-  (`date`, `shift_wd`); column `first_remaining_d`.
+  (`date`, `shift_wd`).
 - **Shown**: **Delay analysis** page, sentence under the cards, only when a task is shortened;
-  section **Longest path**, column **First remaining duration (wd)**.
+  closed list **Tasks with a shortened remaining duration**, with **Remaining duration, first update
+  (wd)**, **Remaining duration (wd)**, **Shortened by (wd)** and **On longest path**; download
+  **Download shortened durations (CSV)**.
 - **Formula**: shortened by = remaining duration in the first update where the task is not started −
   the same in the update read, when over 1 minute. Finish with the first durations: the update
   recalculated with these hours added back; `shift_wd` = −(working days from the recalculated finish
   to it), on the project calendar.
 - **Funnel**: activities of the update read → not milestone, not level of effort → not started →
   shortened by more than 1 minute.
-- **Target and status**: none. The column is blank for a task started or not shortened.
+- **Target and status**: none.
 - **Needs**: two updates.
 - **Source**: UFGS 01 32 01.00 10, 3.9.1, for the shortening of activity durations; Oracle P6 EPPM 26
   help, Durations Columns, for the remaining duration before the start; xerscope for the count and
   the finish.
-- **Code**: `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`,
-  `first_remaining_d`.
+- **Code**: `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`.
 - **Deeper reading**: Formulas 5.11.
 
 ## Earned value and Earned Schedule
@@ -2236,7 +2237,8 @@ flowchart TD
   `forecast_ratio`, `pace_reading`; `pace_by_part` adds `no_float_left` and `lowest_total_float_d`.
 - **Shown**: **Completion rate** page, the sentence and section **The whole project**; section **By
   part of the work** for the same columns by WBS level 1 or by task code, with **Total float ≤ 0** and
-  **Lowest total float (wd)**, which order the parts; downloads **Download CSV** and **Download the
+  **Lowest total float (wd)**, which order the parts, those that read `Not enough history` named in one
+  line under the table with their forecast finishes; downloads **Download CSV** and **Download the
   parts (CSV)**, which alone hold `already_due` and `forecast_ratio`. Section **Forecast against actual
   finishes** gives, per earlier update, `finished_then`, `forecast_finishes`, `actual_finishes` and
   `actual_forecast_pct`, with **Download the past forecasts (CSV)**. Section **Tasks forecast to

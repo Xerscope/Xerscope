@@ -8,7 +8,7 @@ from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.schedule.recovery.finish_levers import critical_path_drags_wd
 from xerscope.analysis.updates.delay_by_code import delay_by_code
-from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts, first_remaining_d
+from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts
 from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
@@ -23,6 +23,7 @@ from xerscope.analysis.updates.forensics import (
 from xerscope.analysis.updates.longest_path import (
     SWITCHED,
     change_counts,
+    is_on_longest_path,
     longest_path,
     longest_path_funnel,
     path_changes,
@@ -32,6 +33,7 @@ from xerscope.analysis.updates.longest_path import (
 )
 from xerscope.analysis.updates.progress import kept_count
 from xerscope.app.base import ui
+from xerscope.app.base.session import counted
 from xerscope.app.page.cache import (
     memo,
 )
@@ -56,6 +58,8 @@ CASE_TEXT = {
     MANDATORY_FINISH: "a Mandatory Finish holds the last task's date: the delay shows in the float of "
     "the longest path, not in the finish",
 }
+
+SHORTENED_COLUMNS = ["task_code", "task_name", "first_d", "remaining_d", "cut_d", "on_longest_path"]
 
 
 def show_case(new) -> None:
@@ -107,45 +111,75 @@ def show_kpis(read, new) -> None:
     )
 
 
-def finish_with_first_durations(read, without_cuts) -> str:
-    """Set the finish of ``without_cuts`` against the finish shown, called recalculated when that one is not P6's.
+def finish_without_cuts_or_none(new, cuts):
+    """Return ``finish_without_cuts``, None when the update cannot be scheduled with the first durations."""
+    try:
+        return memo(("forensics_without_cuts", new.label), finish_without_cuts, new, cuts, baseline=False)
+    except ScheduleError:
+        return None
 
-    On the same day, the hours tell them apart. The two finishes are compared, not ``shift_wd``: 2 minutes, or a
-    Sunday against a Saturday, move the finish by 0.0 working day.
+
+def finish_with_first_durations(read, without_cuts, count: int) -> str:
+    """Say the finish with the first durations of ``count`` tasks, then how far the shorter ones bring it.
+
+    The finish is called recalculated when the one shown is not P6's. The two finishes are compared, not
+    ``shift_wd``: 2 minutes, or a Sunday against a Saturday, move the finish by 0.0 working day.
     """
+    first_durations, bring = ("their first durations", "the shorter durations bring")
+    if count == 1:
+        first_durations, bring = ("its first duration", "the shorter duration brings")
+    if without_cuts is None:
+        return f"The finish with {first_durations} cannot be calculated."
     finish = "finish" if read.new_engine_gap_wd == 0.0 else "recalculated finish"
-    day, day_shown = ui.fmt_date(without_cuts.date), ui.fmt_date(read.new_finish)
-    if without_cuts.date == read.new_finish:
-        return f"the {finish} stays {day_shown}"
-    shift = written_shift(without_cuts.shift_wd)
+    return f"With {first_durations} the {finish} would {move_of_the_finish(read.new_finish, without_cuts, bring)}."
+
+
+def move_of_the_finish(finish_shown, without_cuts, bring: str) -> str:
+    """Write the finish of ``without_cuts`` and the way from it to ``finish_shown``; on the same day, with the hours."""
+    day, day_shown = ui.fmt_date(without_cuts.date), ui.fmt_date(finish_shown)
+    if without_cuts.date == finish_shown:
+        return f"still be {day_shown}"
     if day == day_shown:
-        return f"the {finish} is at {without_cuts.date:%H:%M} on {day}, not at {read.new_finish:%H:%M} ({shift})"
-    return f"the {finish} is {day}, not {day_shown} ({shift})"
+        day, day_shown = f"at {without_cuts.date:%H:%M} on {day}", f"{finish_shown:%H:%M}"
+    direction = "earlier" if finish_shown < without_cuts.date else "later"
+    return f"be {day}: {bring} it {written_days(without_cuts.shift_wd)} {direction}, to {day_shown}"
 
 
-def written_shift(shift_wd) -> str:
-    """Write the shift of a finish that moved: never 0.0, which would say that it did not."""
-    if round(abs(shift_wd), 1) == 0.0:
-        return "less than 0.1 wd"
-    return ui.SHIFT_WD_FORMAT.format(shift_wd)
+def written_days(shift_wd) -> str:
+    """Write how far a finish moved, without its sign: never 0.0, which would say that it did not."""
+    days = f"{abs(shift_wd):.1f}"
+    return "less than 0.1 wd" if days == "0.0" else f"{days} wd"
 
 
 def show_shortened_durations(read, new, cuts, first_update) -> None:
-    """Say how many tasks not started have a shorter remaining duration than at first, and the finish without that.
+    """Say how many tasks not started have a shorter remaining duration than at first, and list them.
 
     Nothing when there is none. ``cuts``: the rows of ``duration_cuts`` since ``first_update``, read on ``new``.
     """
     if cuts.empty:
         return
-    without_cuts = memo(("forensics_without_cuts", new.label), finish_without_cuts, new, cuts, baseline=False)
-    tasks, first_durations = f"{len(cuts)} tasks", "their first durations"
-    if len(cuts) == 1:
-        tasks, first_durations = "1 task", "its first duration"
+    without_cuts = finish_without_cuts_or_none(new, cuts)
     st.markdown(
-        f"Remaining duration shortened on {tasks} not started since the first update loaded "
-        f"({ui.fmt_date(first_update.data_date)}). With {first_durations} "
-        f"{finish_with_first_durations(read, without_cuts)}."
+        f"The remaining duration of {counted(len(cuts), 'task')} not started is shorter than in the first update "
+        f"loaded ({ui.fmt_date(first_update.data_date)}). {finish_with_first_durations(read, without_cuts, len(cuts))}"
     )
+    rows = cuts.rename(columns={"planned_d": "remaining_d"}).assign(
+        on_longest_path=is_on_longest_path(new, cuts["task_code"])
+    )[SHORTENED_COLUMNS]
+    with st.expander(f"Tasks with a shortened remaining duration ({len(rows)})"):
+        ui.table(
+            rows,
+            key="forensics_shortened",
+            reading="forensics_shortened",
+            max_height=ui.TABLE_SHORT,
+            overrides={"task_code": st.column_config.TextColumn("Task ID")},  # its usual help says "activity"
+        )
+        csv_download(
+            rows,
+            f"shortened_durations_{ui.stamp(new.data_date)}.csv",
+            "Download shortened durations (CSV)",
+            sources=sources_of(first_update, new),
+        )
 
 
 def show_steps(read, old, new) -> None:
@@ -313,14 +347,9 @@ def rows_with_drag(changes, read, old, new):
     return with_drags(changes, drags_wd)
 
 
-def show_longest_path(read, old, new, cuts) -> None:
-    """Tasks that entered or left the longest path since the previous update, then the table.
-
-    ``cuts``, the rows of ``duration_cuts`` read on ``new``, give the first remaining duration beside the current one.
-    """
+def show_longest_path(read, old, new) -> None:
+    """Tasks that entered or left the longest path since the previous update, then the table."""
     changes = path_changes(old, new)
-    after_remaining = changes.columns.get_loc("remaining_d") + 1
-    changes.insert(after_remaining, "first_remaining_d", first_remaining_d(changes["task_code"], cuts))
     counts = change_counts(changes)
     ui.section(
         "Longest path",
@@ -415,7 +444,7 @@ show_shortened_durations(read, new, cuts, store.first)
 show_steps(read, old, new)
 show_by_code(old, new)
 show_horizon(old, new)
-show_longest_path(read, old, new, cuts)
+show_longest_path(read, old, new)
 show_path_commitments(old, new)
 show_series(store)
 show_path_series(store)
