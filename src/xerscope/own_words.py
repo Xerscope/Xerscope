@@ -1,4 +1,4 @@
-"""The words xerscope and P6 write in a table, which an anonymised download keeps (``anonymize.py``).
+"""The words xerscope and P6 write in a table, which an anonymised download keeps (``anonymize/``).
 
 A closed list, read by value: a cell is kept when the whole of it is a word, a date or a number that its column
 may hold; any other cell is emptied. No column is trusted for its name alone.

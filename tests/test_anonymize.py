@@ -422,7 +422,7 @@ def test_the_values_p6_writes_under_kept_columns_are_copied():
 @pytest.mark.oracle("property")
 @pytest.mark.parametrize("date", ["2026-03-02T08:00", "2026-03-02 08:00:00.000", "2026/03/02 08:00", "2026/03/02"])
 def test_a_date_xerscope_reads_in_another_form_is_copied(date):
-    """anonymize.py docstring: xerscope computes the same dates on the copy. P6 does not write these forms,
+    """anonymize/ docstrings: xerscope computes the same dates on the copy. P6 does not write these forms,
     xerscope reads them (model.to_datetime, ISO 8601); they hold digits and separators only."""
     raw = parse_text(_file([todo("A1", cstr_date=date)]), source="x.xer")
     copy = parse_bytes(Anonymizer.from_raws([raw]).xer(raw))
@@ -856,7 +856,7 @@ def test_every_table_holding_an_original_value_is_named_at_once():
 
 @pytest.mark.oracle("characterization")
 def test_one_original_guid_gets_one_new_guid_and_two_originals_get_two():
-    """anonymize.py docstring: a GUID is replaced by a new random one, the same original always by the same
+    """anonymize/ docstrings: a GUID is replaced by a new random one, the same original always by the same
     new one (so matching tasks renumbered between two updates by GUID still works on an anonymised series)."""
     anonymizer = Anonymizer()
     original = "Xyz123ABCdefGHIjklMNOp"

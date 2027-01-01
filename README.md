@@ -168,7 +168,7 @@ src/xerscope/
 │                   Files window, sidebar, background reading, downloads
 ├── verify/         independent checks: P6 corpus, MPXJ scheduler and reader, difference shapes
 ├── crosscheck.py   one import for verify/
-├── anonymize.py    anonymised copies of XER files and of the tables downloaded
+├── anonymize/      anonymised copies of XER files and of the tables downloaded
 ├── csv_safe.py     CSV cells a spreadsheet would run as a formula, neutralised
 ├── config.py       tunable defaults no standard owns
 ├── export.py       Power BI star schema

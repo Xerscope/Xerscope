@@ -307,7 +307,7 @@ ways, so a change here must be made there too):
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
 - `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
-  `csv_safe.py`; `own_words.py` imports `xer/`; `anonymize.py` imports `xer/`, `export.py` and `own_words.py`.
+  `csv_safe.py`; `own_words.py` imports `xer/`; `anonymize/` imports `xer/`, `export.py` and `own_words.py`.
   `csv_safe.py` imports nothing of xerscope.
 - `analysis/` imports `xer/`, `store.py` and, from `dalux/`, `P6Names` and `matching_text` only; never `viz/`, `app/` or `verify/`.
 - `viz/` imports `config.py` and, from `analysis/schedule/wbs.py`, the constant `ROOT` only: it draws
@@ -317,7 +317,7 @@ ways, so a change here must be made there too):
 - `verify/` imports `xer/`, `analysis/schedule/cpm/` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
 - `sample/` imports `xer/`, `analysis/schedule/cpm/`, `config.py` and `sample_units.py`, which imports nothing.
-- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
+- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize/`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
@@ -347,7 +347,7 @@ Outside `analysis/`:
   could not read. `analysis/site/site_links.py` ties the items to activities; the `dalux` command prints counts.
 - `sample/`: the demo series generator (`generate`), with the findings it plants week by week;
   `sample_units.py` repeats the project by process unit (`--units 120`: over 3,000 activities).
-- `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
+- `anonymize/`: anonymised copies of the loaded XER files and of every table the app hands
   out while the sidebar switch "Anonymous exports" is on (the default, per session): page CSVs,
   Schedule health lists, the Power BI zip (`Anonymizer.frame` on each table, no project code in
   the file name), the Debug diagnostic. Off, the same downloads carry the files' own codes and

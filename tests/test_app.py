@@ -2209,7 +2209,7 @@ def test_flagged_lists_and_xer_leave_the_app_anonymised_only(app, store, downloa
 
 @pytest.mark.oracle("property")
 def test_export_says_what_the_anonymized_extract_left_out(tmp_path, monkeypatch):
-    """A memo table and a resource e-mail cannot leave the file (anonymize.py KEEP): the page names the
+    """A memo table and a resource e-mail cannot leave the file (anonymize/ KEEP): the page names the
     table and the column emptied, sorted, in one caption; a file with nothing to drop has none."""
     resource = {"rsrc_id": "R1", "rsrc_short_name": "JDOE", "rsrc_name": "John Doe"}
     memo = "%T\tTASKMEMO\n%F\tmemo_id\ttask_id\ttask_memo\n%R\t1\t1\tbudget overrun\n"
