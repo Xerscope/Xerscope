@@ -26,7 +26,7 @@ LONG = {
     "analysis/quality/p6/check_schedule/sequence.py:p6_16_dangling_start",
     "analysis/quality/p6/check_schedule/sequence.py:p6_17_dangling_finish",
 }
-MAX_DEBT = 149  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
+MAX_DEBT = 144  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
 
 
 def _docstrings(tree: ast.AST, prefix: str = ""):

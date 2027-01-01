@@ -14,7 +14,7 @@ on:
       - "deploy/**"
       - "Dockerfile"
       - "src/xerscope/app/**"
-      - "src/xerscope/cli.py"
+      - "src/xerscope/cli/**"
       - "scripts/signed_in.py"
       - ".github/workflows/signed-in.yml"
       - "uv.lock"

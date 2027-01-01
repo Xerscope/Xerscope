@@ -526,7 +526,7 @@ uses = [
 [commands.standards]
 help = "list standards and rules, or print the template"
 panels = []
-uses = ["analysis.quality.standards.builtin_standards"]
+uses = ["analysis.quality.standards.builtin_standards", "analysis.quality.standards.template_text"]
 
 [commands.recalc]
 help = "reschedule like P6 and compare with the dates stored in the file"
@@ -556,7 +556,7 @@ uses = ["analysis.schedule.baseline.plan.Baseline"]
 [commands.crosscheck]
 help = "compare xerscope with MPXJ on XER files (needs Java)"
 panels = []
-uses = ["analysis.updates.changelog.counts.summary"]
+uses = []
 
 [commands.pv-compare]
 help = "PV and EV labour units against a P6 Activities export (CSV)"

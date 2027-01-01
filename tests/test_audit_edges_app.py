@@ -640,7 +640,7 @@ def test_what_leaves_the_file_and_what_is_dropped(tmp_path):
 
 def test_app_command_runs_streamlit_without_a_shell_and_keeps_odd_paths_one_argument(monkeypatch, tmp_path):
     calls = []
-    monkeypatch.setattr(cli, "_serve", lambda cmd, **kw: calls.append((cmd, kw)) or 0)
+    monkeypatch.setattr(cli.web_app, "_serve", lambda cmd, **kw: calls.append((cmd, kw)) or 0)
     monkeypatch.setenv("TS_AUTHKEY", "tskey-test")
     weird = tmp_path / "my data; rm -rf x"
     weird.mkdir()
@@ -664,7 +664,7 @@ def test_check_on_missing_path_exits_two(tmp_path, capsys):
     assert caught.value.code == 2
     out, err = capsys.readouterr()
     assert err == f"xerscope: {tmp_path / 'nope.xer'}: no such file or folder\n" and out == ""
-    assert "exit 2" in cli._expand.__doc__
+    assert "exit 2" in cli.common.input_files.__doc__
 
 
 def test_standard_pointing_to_a_directory_is_refused(tmp_path, capsys):
@@ -759,7 +759,7 @@ def test_expand_scans_ten_thousand_files_quickly(tmp_path):
     for i in range(10_000):
         (tmp_path / f"w{i:05}.xer").write_bytes(b"")
     start = time.thread_time()
-    found = cli._expand([str(tmp_path)])
+    found = cli.common.input_files([str(tmp_path)])
     assert len(found) == 10_000 and found == sorted(found)
     assert time.thread_time() - start < 5
 

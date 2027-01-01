@@ -173,7 +173,7 @@ src/xerscope/
 ├── config.py       tunable defaults no standard owns
 ├── export.py       Power BI star schema
 ├── sample/         demo generator with planted findings
-└── cli.py          command line
+└── cli/            command line
 ```
 
 ## Roadmap

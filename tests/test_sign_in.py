@@ -697,7 +697,7 @@ def test_without_a_reader_only_the_paths_a_reconnection_needs_are_answered(http,
 def test_only_a_sign_in_changes_what_xerscope_app_runs(monkeypatch, setting, script):
     """On a workstation the command is the one it was; with a sign-in, the app behind ``ReaderOnly``."""
     launched = []
-    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: launched.append((command, cwd)) or 0)
+    monkeypatch.setattr(cli.web_app, "_serve", lambda command, env, cwd: launched.append((command, cwd)) or 0)
     monkeypatch.delenv("XERSCOPE_SIGN_IN", raising=False)
     if setting:
         monkeypatch.setenv("XERSCOPE_SIGN_IN", setting)

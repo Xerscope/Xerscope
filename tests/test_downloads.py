@@ -136,7 +136,7 @@ def test_every_csv_path_writes_the_same_bytes(tmp_path):
     """The page CSV, the zipped CSV (All sets ZIP, Debug, Power BI) and the CLI file of one frame are
     the same bytes; the anonymised CSV, the anonymised zip of the pages and the anonymised Debug zip
     too, and differ from the plain ones by the codes only."""
-    from xerscope.cli import _write_csv
+    from xerscope.cli.common import write_csv
     from xerscope.export import csv_bytes, zip_frames
 
     frame = _typed_frame()
@@ -146,7 +146,7 @@ def test_every_csv_path_writes_the_same_bytes(tmp_path):
         "B,2026-03-09 08:30,0.3333,",
     ]
     assert _members(zip_frames({"t": frame}, "csv")) == {"t.csv": plain}
-    _write_csv(frame, tmp_path / "t.csv")
+    write_csv(frame, tmp_path / "t.csv")
     assert (tmp_path / "t.csv").read_bytes() == plain
 
     anonymous = anonymizer(prepare=True, session=_session())

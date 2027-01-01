@@ -54,7 +54,7 @@ from streamlit.runtime.state import SessionState
 from xerscope.app.access.id_token import Refused, issuer_from_environment, verified_claims
 from xerscope.config import DEFAULT_SETTINGS
 
-# When `xerscope app` launched the server (cli._cmd_app), not when Streamlit first imported this
+# When `xerscope app` launched the server (cli/web_app.py), not when Streamlit first imported this
 # module: that import happens at the first page run, after the first reader signed in. A whole
 # second, like the token's iat, so a sign-in in the same second as the start is not refused.
 APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))

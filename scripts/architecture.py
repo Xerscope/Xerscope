@@ -82,7 +82,7 @@ def pages(graph: CodeGraph) -> dict[str, dict]:
 
 
 def commands(graph: CodeGraph) -> dict[str, dict]:
-    """The commands of the ``COMMANDS`` table of cli.py: its help, and what its functions of cli.py name."""
+    """The commands of the ``COMMANDS`` table of cli/: its help, and what its functions of cli/ name."""
     table = next(
         node.value
         for node in graph.trees["cli"].body
@@ -91,7 +91,7 @@ def commands(graph: CodeGraph) -> dict[str, dict]:
     found = {}
     for name, row in zip(table.keys, table.values, strict=True):
         help_text, _, run = row.elts
-        starts = {key for key in graph.reached({("cli", run.id)}) if key[0] == "cli"}
+        starts = {key for key in graph.reached({graph.meanings["cli"][run.id]}) if key[0].split(".")[0] == "cli"}
         found[name.value] = {"help": ast.literal_eval(help_text), **named_by(graph, starts)}
     return found
 

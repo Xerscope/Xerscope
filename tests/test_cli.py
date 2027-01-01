@@ -210,7 +210,7 @@ def test_app_stays_on_localhost_and_uses_the_packaged_theme(monkeypatch, sample_
         seen.update(cmd=cmd, env=env, cwd=cwd)
         return 0
 
-    monkeypatch.setattr(cli, "_serve", fake_call)
+    monkeypatch.setattr(cli.web_app, "_serve", fake_call)
     assert cli.main(["app", "--data", str(sample_dir)]) == 0
     cmd = seen["cmd"]
     assert cmd[cmd.index("--server.address") + 1] == "localhost"
@@ -242,7 +242,7 @@ def test_app_on_this_computer_names_the_hosts_it_answers_to(monkeypatch, host, s
     if set_by_the_user:
         monkeypatch.setenv("STREAMLIT_SERVER_ALLOWED_HOSTS", set_by_the_user)
     seen = {}
-    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.update(env))
+    monkeypatch.setattr(cli.web_app, "_serve", lambda command, env, cwd: seen.update(env))
     cli.main(["app", "--host", host])
     assert seen.get("STREAMLIT_SERVER_ALLOWED_HOSTS") == handed_to_streamlit
 
@@ -259,8 +259,8 @@ def test_app_on_this_computer_names_the_hosts_it_answers_to(monkeypatch, host, s
     ],
 )
 def test_check_exit_code_names_the_statuses_that_stop_it(capsys, statuses, fail_on, exit_code):
-    """cli.FAIL_ON: none stops on nothing, fail on fail and error, error on error only."""
-    assert cli._check_exit_code(pd.DataFrame({"status": statuses}), None, fail_on) == exit_code
+    """cli.check.FAIL_ON: none stops on nothing, fail on fail and error, error on error only."""
+    assert cli.check._check_exit_code(pd.DataFrame({"status": statuses}), None, fail_on) == exit_code
     assert ("result(s) with status" in capsys.readouterr().err) == bool(exit_code)
 
 
@@ -459,7 +459,7 @@ def test_lexicon_build_skips_each_refused_export_and_names_it_in_the_report_only
     (source / "d.xer").write_text(_without_table(good, "PROJWBS"), newline="\n")
     (source / "e.xer").write_text(_without_table(good, "PROJECT"), newline="\n")
     (source / "f.xer").write_text(good.removesuffix("%E\n"), newline="\n")
-    monkeypatch.setattr(cli, "LEXICON_MAX_BYTES", len(good.encode()) + 10, raising=False)
+    monkeypatch.setattr(cli.lexicon, "LEXICON_MAX_BYTES", len(good.encode()) + 10, raising=False)
     (source / "g.xer").write_text(good + " " * 20, newline="\n")
     (tmp_path / "generated").mkdir()
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
@@ -499,7 +499,7 @@ def test_lexicon_build_holds_one_export_in_memory_at_a_time(capsys, tmp_path, mo
     export's words only, so no snapshot outlives the next export read (lexicon-init's 2 GB cap)."""
     import weakref
 
-    source, read, alive = _lexicon_source(tmp_path), cli._lexicon_export, []
+    source, read, alive = _lexicon_source(tmp_path), cli.lexicon._lexicon_export, []
     refs: list[weakref.ref] = []
 
     def tracked(path):
@@ -508,7 +508,7 @@ def test_lexicon_build_holds_one_export_in_memory_at_a_time(capsys, tmp_path, mo
         refs.append(weakref.ref(snapshot))
         return snapshot
 
-    monkeypatch.setattr(cli, "_lexicon_export", tracked)
+    monkeypatch.setattr(cli.lexicon, "_lexicon_export", tracked)
     run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert alive == [0, 0, 0]
 
@@ -517,7 +517,7 @@ def test_lexicon_build_writes_the_groups_and_pairs_of_every_export_together(caps
     """Read one export at a time, the build writes what the files give read together: groups and
     pairs to review that join words of two files."""
     source = _lexicon_source(tmp_path)
-    snapshots = [cli._lexicon_export(path) for path in sorted(source.glob("*.xer"))]
+    snapshots = [cli.lexicon._lexicon_export(path) for path in sorted(source.glob("*.xer"))]
     groups, near = query.variants(snapshots), query.near_spellings_from(query.terms(snapshots))
     assert groups == {"TASK.task_name": [["fondation", "fondations"], ["mec", "mechanical"], ["screed", "screeds"]]}
     assert near == {"TASK.task_name": [("gybsum", "gypsum"), ("instalation", "installation"), ("screed", "screen")]}
@@ -1069,7 +1069,7 @@ def test_app_off_this_computer_starts_locked(capsys, monkeypatch, host, set_by_t
     if set_by_the_user is not None:
         monkeypatch.setenv("XERSCOPE_DATA_LOCKED", set_by_the_user)
     seen = {}
-    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.update(env) or 0)
+    monkeypatch.setattr(cli.web_app, "_serve", lambda command, env, cwd: seen.update(env) or 0)
     assert cli.main(["app", "--host", host]) == 0
     assert seen.get("XERSCOPE_DATA_LOCKED") == handed_to_streamlit
     said = capsys.readouterr().err
@@ -1183,7 +1183,7 @@ def test_a_number_out_of_range_is_a_usage_error(capsys, monkeypatch, tmp_path, c
     """--show -1 dropped the last difference, --units 0 wrote the one-unit project, a port no computer has ended
     in a traceback."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: pytest.fail("the app was started"))
+    monkeypatch.setattr(cli.web_app, "_serve", lambda command, env, cwd: pytest.fail("the app was started"))
     assert stops(*command, f"{option}={value}")
     assert f"error: argument {option}: " in capsys.readouterr().err
     assert not list(tmp_path.iterdir())
@@ -1193,7 +1193,7 @@ def test_a_number_out_of_range_is_a_usage_error(capsys, monkeypatch, tmp_path, c
 @pytest.mark.parametrize("port", ["1", "65535"])
 def test_the_ports_at_the_ends_of_the_range_are_accepted(monkeypatch, port):
     seen = []
-    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.extend(command) or 0)
+    monkeypatch.setattr(cli.web_app, "_serve", lambda command, env, cwd: seen.extend(command) or 0)
     assert cli.main(["app", "--port", port]) == 0 and port in seen
 
 

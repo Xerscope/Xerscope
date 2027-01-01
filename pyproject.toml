@@ -190,7 +190,6 @@ convention = "pep257"
 "src/xerscope/app/views/milestones.py" = ["D100", "D205", "D209"]
 "src/xerscope/app/views/overview.py" = ["D100", "D205", "D209", "D401"]
 "src/xerscope/app/views/ppc.py" = ["D100", "D103"]
-"src/xerscope/cli.py" = ["D103", "D205", "D209", "D401", "D403"]
 "src/xerscope/config.py" = ["D101"]
 "src/xerscope/csv_safe.py" = ["D205", "D209", "D401"]
 "src/xerscope/export.py" = ["D103", "D205", "D209", "D401"]

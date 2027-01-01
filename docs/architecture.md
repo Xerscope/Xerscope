@@ -318,10 +318,10 @@ ways, so a change here must be made there too):
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
 - `sample/` imports `xer/`, `analysis/schedule/cpm/`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize/`, `report/`, `dalux/` and `config.py`, and is imported
-  by nothing but Streamlit and `cli.py`. Pages
+  by nothing but Streamlit and `cli/`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
-- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample/`,
+- `cli/` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample/`,
   `verify/` (`recalc --report`), `crosscheck.py`, `dalux/`, `config.py`
   and, of `app/`, `app/debug/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
@@ -818,7 +818,12 @@ in [deploy.md](deploy.md) §10.
 3. *Measurability.* The grammar gives the same steps on the same sentences, held in the suite
    (`tests/golden/ask.json`). A model's answers vary with the quantisation, the build and the prompt.
 
-## 8. `cli.py`
+## 8. `cli/`
+
+`__init__.py` holds `main` and the table of commands, `common.py` what every command shares (printing, stopping,
+input files, options, CSV), then one file per command or family: `web_app`, `files` (`info`, `changelog`, `export`,
+`sample`), `check` (`check`, `standards`), `recalc`, `report`, `crosscheck` (`crosscheck`, `pv-compare`), `dalux`,
+`lexicon`.
 
 | Command | Does |
 |---|---|

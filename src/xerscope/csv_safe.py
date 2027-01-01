@@ -1,7 +1,7 @@
 """CSV cells a spreadsheet would run as a formula (CWE-1236), neutralised before any CSV leaves.
 
 Every CSV xerscope writes goes through :func:`csv_safe`: the Power BI tables (``export.py``),
-``check --out`` / ``--flagged`` and the other CLI CSVs (``cli._write_csv``), the page downloads
+``check --out`` / ``--flagged`` and the other CLI CSVs (``cli.common.write_csv``), the page downloads
 (``app/page/downloads.py``, ``app/views/health.py``) and the anonymised tables (``anonymize/``). The
 text in those cells comes from the XER file, and a crafted file must not run in the reader's
 spreadsheet. The Power BI CSVs are covered too: Power BI itself does not evaluate formulas, but

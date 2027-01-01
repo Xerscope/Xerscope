@@ -494,7 +494,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/architecture.md` | ↳ the reasons and contracts | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ import edges of `app/` (tests/test_architecture.py reads this sentence) | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ The Gantt "Ask" field: talking to the schedule without a model reading it | planner, developer | explanation | `docs/explanation/ask-field.md` | move |
-| `docs/architecture.md` | 8. `cli.py` | developer | reference | `docs/reference/modules.md` | move |
+| `docs/architecture.md` | 8. `cli/` | developer | reference | `docs/reference/modules.md` | move |
 | `docs/architecture.md` | 9. Tests (`tests/`) | developer | reference | `docs/reference/modules.md` | move |
 | `docs/architecture.md` | 10. Decisions | developer | explanation | `docs/adr/README.md` | link: docs/adr/README.md holds the records and their index |
 

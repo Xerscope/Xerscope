@@ -35,7 +35,7 @@ def test_a_sign_in_after_the_server_started_is_not_refused_as_a_restart(monkeypa
         launched["env"] = env
         return 0
 
-    monkeypatch.setattr(cli, "_serve", launch)
+    monkeypatch.setattr(cli.web_app, "_serve", launch)
     assert cli.main(["app"]) == 0
 
     time.sleep(1.1)  # the reader signs in one second after the start: the token's iat is a whole second
