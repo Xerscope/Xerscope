@@ -1680,9 +1680,9 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Formule** : `ppc_path` = 100 × tenus / pris sur les engagements de la semaine dont l'activité
   est sur le Longest Path de la mise à jour antérieure. `ppc_week` est la même chose sur tous les
   engagements, comme sur la page **PPC & progress** (PPC et avancement).
-- **Entonnoir** : engagements de la semaine (4) → encore dans la mise à jour postérieure (4) →
+- **Entonnoir** : engagements de la semaine (3) → encore dans la mise à jour postérieure (3) →
   activité sur le Longest Path de la mise à jour antérieure (0) → population (0) → comptés : tenus
-  (0). La démonstration affiche `ppc_week` 50.0 et un `ppc_path` vide.
+  (0). La démonstration affiche `ppc_week` 66.7 et un `ppc_path` vide.
 - **Cible et statut** : aucune ; vide quand rien n'a été engagé sur le chemin.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le PPC lui-même suit le Last Planner System.
@@ -2223,11 +2223,11 @@ flowchart TD
   open["non terminées dans W-1 (20)"]
   waiting["non commencées dans W-1 (17)"]
   finishes["Finish antérieur ou égal à la Data Date de W : engagements de fin (2)"]
-  starts["Start antérieur ou égal à la Data Date de W : engagements de début (2)"]
-  committed["encore dans W : pris (4)"]
+  starts["Start antérieur à la Data Date de W : engagements de début (1)"]
+  committed["encore dans W : pris (3)"]
   kept["statut atteint dans W avec sa date réelle antérieure ou égale à la Data Date de W : tenus (2)"]
-  missed["manqués (2)"]
-  ppc["PPC de la semaine = tenus / pris = 2 / 4 = 50 %"]
+  missed["manqués (1)"]
+  ppc["PPC de la semaine = tenus / pris = 2 / 3 = 67 %"]
   previous --> work
   work --> open
   work --> waiting
@@ -2244,17 +2244,21 @@ flowchart TD
 
 - **Identifiant** : `committed` : colonnes `commitment`, `planned_date`, `in_update`, `kept`,
   `actual_date`, `forecast_now`, `status_now`.
-- **Affichage** : page **PPC & progress**, section **Commitments** (Engagements), et cartes
+- **Affichage** : page **PPC & progress**, sections **Not completed this week** (Non terminé cette
+  semaine : les manqués) et **Commitments** (Engagements : les tenus et les supprimés), et cartes
   **Starts kept** (Débuts tenus) et **Finishes kept** (Fins tenues).
 - **Formule** : un engagement de fin est une activité non terminée dans W−1 dont le Finish dans W−1
   est antérieur ou égal à la Data Date de W. Il est tenu quand l'activité est terminée dans W avec
-  une fin réelle antérieure ou égale à cette Data Date. Un engagement de début est la même chose
-  avec non commencée, Start et début réel. Une activité qui doit commencer et finir dans la semaine
+  une fin réelle antérieure ou égale à cette Data Date. Un engagement de début est une
+  activité non commencée dans W−1 dont le Start dans W−1 est antérieur à la Data Date de W ; il est
+  tenu quand son début réel est antérieur ou égal à celle-ci. Un début prévu à la Data Date compte dans
+  la semaine suivante. Une activité qui doit commencer et finir dans la semaine
   compte pour deux engagements. Quand **Include commitments late at W−1** (Inclure les engagements
-  en retard à W−1) est décoché, seules les dates postérieures à la Data Date de W−1 engagent.
+  en retard à W−1) est décoché, seules les fins postérieures à la Data Date de W−1 et
+  les débuts à partir de celle-ci engagent.
 - **Entonnoir** : activités de W−1 (30) → hors jalons, hors Level of Effort (25) → non terminées
-  (20) : engagements de fin (2) ; non commencées (17) : engagements de début (2) → encore dans W (4)
-  → population (4) → comptés : tenus (2). Les cartes affichent 1 / 2 et 1 / 2.
+  (20) : engagements de fin (2) ; non commencées (17) : engagements de début (1) → encore dans W (3)
+  → population (3) → comptés : tenus (2). Les cartes affichent 1 / 1 et 1 / 2.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives ; sans Data Date dans W rien n'engage.
 - **Source** : Last Planner System pour les engagements de fin ; xerscope pour les engagements de
@@ -2265,8 +2269,8 @@ flowchart TD
 ### Marge totale des engagements non tenus
 
 - **Identifiant** : `missed_first` : colonne `total_float_d` ; `missed_float_reading`.
-- **Affichage** : page **PPC & progress**, section **Commitments** (Engagements), colonne
-  **Total float (wd)** (Marge totale) et phrase au-dessus du tableau.
+- **Affichage** : page **PPC & progress**, section **Not completed this week** (Non terminé cette
+  semaine), colonne **Total float (wd)** (Marge totale) et phrase au-dessus du tableau.
 - **Formule** : `total_float_hr_cnt / hours_per_day` de la tâche engagée, dans W. Non tenu : encore
   dans W et pas tenu. La phrase compte les engagements non tenus, puis ceux dont la marge totale est
   de 0 ou moins, et nomme leurs tâches, cinq au plus.
@@ -2276,8 +2280,25 @@ flowchart TD
   quand le fichier ne contient pas de marge.
 - **Prérequis** : deux mises à jour consécutives.
 - **Source** : Oracle, aide de P6 Professional, View activity float values.
-- **Code** : `analysis/updates/progress.py`, `missed_first`, `missed_float_reading`.
-- **Pour approfondir** : Formules 4.
+- **Code** : `analysis/updates/progress.py`, `missed_first`, `missed_float_reading`.
+- **Pour approfondir** : Formules 4.
+
+### Glissement d'un engagement non tenu
+
+- **Identifiant** : `not_completed` : colonne `commitment_slip_wd`.
+- **Affichage** : page **PPC & progress**, section **Not completed this week** (Non terminé cette
+  semaine), colonne **Slip (wd)** (Glissement) ; téléchargement **Download what was not completed (CSV)**
+  (Télécharger ce qui n'a pas été terminé).
+- **Formule** : `commitment_slip_wd` = −(jours ouvrés de la date prévue par W−1 à la date de la même
+  extrémité dans W), sur le calendrier de l'activité dans W ; négatif = plus tard. La date dans W est
+  la date réelle quand l'événement a eu lieu après la Data Date.
+- **Entonnoir** : engagements de la semaine (3) → non tenus (1) : `E1030`, −3.0 wd dans la
+  démonstration.
+- **Cible et statut** : aucune.
+- **Prérequis** : deux mises à jour consécutives.
+- **Source** : xerscope.
+- **Code** : `analysis/updates/progress.py`, `not_completed`.
+- **Pour approfondir** : Formules 4.
 
 ### Pourcentage du plan réalisé
 
@@ -2291,8 +2312,8 @@ flowchart TD
 - **Formule** : PPC Start = 100 × débuts tenus / débuts pris. PPC Finish = 100 × fins tenues / fins
   prises. PPC W/W−1 = 100 × tenus / pris sur les deux types. Chacun est sans valeur, et non 0, quand
   son dénominateur vaut 0. Une activité supprimée dans W sort des deux termes.
-- **Entonnoir** : engagements de la semaine (4) → encore dans W (4) → population (4) → comptés :
-  tenus (2) ; résultat de démonstration 50.0 % pour les trois.
+- **Entonnoir** : engagements de la semaine (3) → encore dans W (3) → population (3) → comptés :
+  tenus (2) ; la démonstration donne PPC Start 100.0 %, PPC Finish 50.0 %, PPC W/W−1 66.7 %.
 - **Cible et statut** : aucune ; **PPC target (%)** (Cible de PPC), 80 par défaut, trace une ligne
   sur le graphique et ne juge rien.
 - **Prérequis** : deux mises à jour consécutives. La note signale quand les deux sont séparées de
@@ -2330,12 +2351,12 @@ flowchart TD
   lookahead), et volet dépliable **Every week: counts behind TA and TMR** (Chaque semaine :
   décomptes derrière TA et TMR).
 - **Formule** : pour la semaine de W−1 à W et un horizon de n mises à jour, le plan antérieur est
-  l'ensemble des engagements que la mise à jour W−1−n portait pour des dates antérieures ou égales à
-  la Data Date de W, avec leur résultat dans W. TA = 100 × engagements de la semaine que le plan
+  l'ensemble des engagements que la mise à jour W−1−n portait pour la semaine close par la
+  Data Date de W, lus comme ci-dessus, avec leur résultat dans W. TA = 100 × engagements de la semaine que le plan
   antérieur portait / engagements de la semaine. TMR = 100 × engagements du plan antérieur tenus
   dans W / engagements du plan antérieur. Les horizons sont de 1, 2, 4 et 8 mises à jour.
-- **Entonnoir** : horizon 1 dans la démonstration : engagements de la semaine (4) → portés par le
-  plan du 2026-10-05 (4), TA 100 % ; engagements de ce plan (7) → tenus dans W (4), TMR 57.1 %.
+- **Entonnoir** : horizon 1 dans la démonstration : engagements de la semaine (3) → portés par le
+  plan du 2026-10-05 (3), TA 100 % ; engagements de ce plan (7) → tenus dans W (4), TMR 57.1 %.
 - **Cible et statut** : aucune ; un horizon que la série n'atteint pas n'a pas de ligne.
 - **Prérequis** : n + 2 mises à jour pour l'horizon n.
 - **Source** : Hamzeh, Ballard et Tommelein (2012), Tasks Anticipated et Tasks Made Ready ; xerscope

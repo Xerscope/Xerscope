@@ -30,6 +30,7 @@ from ..analysis.updates.longest_path import STAYED, change_counts, due_soon, pat
 from ..analysis.updates.progress import (
     committed,
     finish_shift_since_first,
+    is_missed,
     milestone_slips,
     milestone_trend,
     ppc_series,
@@ -211,7 +212,7 @@ def gather(store: SnapshotStore, results: Results, baseline_for: BaselineOf, cod
         path_counts=change_counts(moves),
         path_moves=moves[moves["change"] != STAYED],
         ppc=ppc_series(store),
-        missed=commitments[commitments["in_update"].astype(bool) & ~commitments["kept"].astype(bool)],
+        missed=commitments[is_missed(commitments)],
         ahead=due_soon(new, DAYS_AHEAD),
         milestones=milestones[~milestones["complete"].astype(bool) & ~milestones["deleted"]].rename(
             columns={"slip_wd": "since_first_wd"}

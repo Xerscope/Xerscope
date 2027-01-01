@@ -124,6 +124,7 @@ OWN_COLUMNS = {
     "task_type": _one_of(*TASK_TYPE),
     "complete_pct_type": _one_of(*PCT_COMPLETE_TYPE),
     "rsrc_type": _one_of(*RSRC_TYPE),
+    "commitment": _one_of("Start", "Finish"),
     "pace_reading": _one_of(*PACE_READINGS),
     "lead_time": _one_of(*LEAD_TIMES),
 }

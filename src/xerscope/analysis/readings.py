@@ -176,7 +176,7 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         XS: "counted on the project calendar",
     },
     "PPC Start": {
-        XS: "Starts kept / starts committed: not started at W−1 with a W−1 start on or before W's status date; "
+        XS: "Starts kept / starts committed: not started at W−1 with a W−1 start before W's status date; "
         "kept = actual start in W on or before that date (milestones and LOE left out)"
     },
     "PPC Finish": {
@@ -281,7 +281,7 @@ KPI_HELP: dict[str, str] = {
         "Finishes kept / finishes committed (Last Planner: complete / planned); n/a when nothing was due to finish"
     ),
     "PPC W/W−1": "(Starts + finishes kept) / (starts + finishes committed); n/a when nothing was due",
-    "Starts kept": "Not started at W−1, start at W−1 on or before this status date; actual start on or before it now",
+    "Starts kept": "Not started at W−1, start at W−1 before this status date; actual start on or before it now",
     "Finishes kept": (
         "Not complete at W−1, finish at W−1 on or before this status date; actual finish on or before it now"
     ),
@@ -375,6 +375,10 @@ SECTION_CAPTIONS: dict[str, str] = {
         "the end date is slipping."
     ),
     # ppc
+    "Not completed this week": (
+        "What W−1 planned for the week and did not take place by this status date: finishes not completed, starts "
+        "not started. Milestones are in their own section."
+    ),
     "Lookahead reliability": (
         "How well the plans of the earlier updates saw this week coming (Hamzeh, Ballard & Tommelein "
         "2012). TA: share of this week's commitments the plan of n updates before already held for it. "
@@ -662,12 +666,13 @@ READINGS: dict[str, Reading] = {
             "IDs changed); a gap = a week with nothing committed."
         ),
         meaning=(
-            "the share of what W−1 promised to start or finish by W's status date that W reports done "
+            "the share of what W−1 promised to start before W's status date, or finish by it, that W reports done "
             "(docs/formulas.md §4, PPC); milestones and LOE are left out."
         ),
         conclude=(
-            "under the target line, commitments are not kept; the Commitments table names which. 80 % is xerscope's "
-            "default target (`charts.PPC_TARGET`); the repository names no PPC threshold from the Last Planner System."
+            "under the target line, commitments are not kept; the section Not completed this week names which. 80 % is "
+            "xerscope's default target (`charts.PPC_TARGET`); the repository names no PPC threshold "
+            "from the Last Planner System."
         ),
         source="Last Planner System (PPC); docs/formulas.md §4.",
     ),
@@ -1160,12 +1165,17 @@ READINGS: dict[str, Reading] = {
         how="Per week: starts / finishes kept and committed, the three PPC, kept and committed together, note.",
         source="Last Planner System (PPC); docs/formulas.md §4",
     ),
-    "ppc_commitments": Reading(
-        how="Per commitment: total float of the task in W, kind, kept, forecast at W−1, actual, forecast now, status "
-        "now, in update. The missed first, the lowest float first: a missed task with a float of 0 or less is the one "
-        "to ask a recovery date for. The float is blank, not 0, when the task is complete or deleted, or when the file "
-        "holds none.",
+    "ppc_not_completed": Reading(
+        how="One row per commitment missed, the lowest total float first: the date W−1 forecast, the date now, the "
+        "working days between them (negative = later), the task's % complete and total float in W. The float is blank, "
+        "not 0, when the task is complete or the file holds none.",
+        conclude="ask a recovery date first for the tasks with a float of 0 or less.",
         source="Last Planner System (PPC); Oracle, P6 help, View activity float values; docs/formulas.md §4",
+    ),
+    "ppc_commitments": Reading(
+        how="Per commitment kept, or of a task deleted since (listed first, not counted): total float of the task in "
+        "W, kind, kept, forecast at W−1, actual, forecast now, status now, in update.",
+        source="Last Planner System (PPC); docs/formulas.md §4",
     ),
     "ppc_milestones": PPC_COMMITMENTS_READING,
     "ppc_wbs": Reading(

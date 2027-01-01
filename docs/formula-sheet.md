@@ -1565,9 +1565,9 @@ Table 16. Steps of the half-step reading
 - **Formula**: `ppc_path` = 100 × kept / committed over the commitments of the week whose activity
   is on the longest path of the earlier update. `ppc_week` is the same over every commitment, as
   on the **PPC & progress** page.
-- **Funnel**: commitments of the week (4) → still in the later update (4) → activity on the
+- **Funnel**: commitments of the week (3) → still in the later update (3) → activity on the
   longest path of the earlier update (0) → population (0) → counted: kept (0). The demo prints
-  `ppc_week` 50.0 and a blank `ppc_path`.
+  `ppc_week` 66.7 and a blank `ppc_path`.
 - **Target and status**: none; blank when nothing was committed on the path.
 - **Needs**: two updates.
 - **Source**: xerscope; PPC itself follows the Last Planner System.
@@ -2067,11 +2067,11 @@ flowchart TD
   open["not complete in W-1 (20)"]
   waiting["not started in W-1 (17)"]
   finishes["Finish on or before the data date of W: finish commitments (2)"]
-  starts["Start on or before the data date of W: start commitments (2)"]
-  committed["still in W: committed (4)"]
+  starts["Start before the data date of W: start commitments (1)"]
+  committed["still in W: committed (3)"]
   kept["status reached in W with its actual date on or before the data date of W: kept (2)"]
-  missed["missed (2)"]
-  ppc["PPC of the week = kept / committed = 2 / 4 = 50%"]
+  missed["missed (1)"]
+  ppc["PPC of the week = kept / committed = 2 / 3 = 67%"]
   previous --> work
   work --> open
   work --> waiting
@@ -2088,16 +2088,19 @@ flowchart TD
 
 - **Identifier**: `committed`: columns `commitment`, `planned_date`, `in_update`, `kept`,
   `actual_date`, `forecast_now`, `status_now`.
-- **Shown**: **PPC & progress** page, section **Commitments**, and cards **Starts kept** and
+- **Shown**: **PPC & progress** page, sections **Not completed this week** (the missed) and
+  **Commitments** (the kept and the deleted), and cards **Starts kept** and
   **Finishes kept**.
 - **Formula**: a finish commitment is an activity not complete in W−1 whose Finish in W−1 is on
   or before the data date of W. It is kept when the activity is complete in W with an actual
-  finish on or before that data date. A start commitment is the same on not started, Start, and
-  actual start. An activity due to start and to finish in the week is two commitments. With
-  **Include commitments late at W−1** cleared, only the dates after the data date of W−1 commit.
+  finish on or before that data date. A start commitment is an activity not started
+  in W−1 whose Start in W−1 is before the data date of W, kept when its actual start is on or before
+  it: a start planned at the data date is of the next week. An activity due to start and to finish in the week is two commitments. With
+  **Include commitments late at W−1** cleared, only the finishes after the data
+  date of W−1 and the starts from it on commit.
 - **Funnel**: activities of W−1 (30) → not milestone, not level of effort (25) → not complete
-  (20): finish commitments (2); not started (17): start commitments (2) → still in W (4) →
-  population (4) → counted: kept (2). The cards read 1 / 2 and 1 / 2.
+  (20): finish commitments (2); not started (17): start commitments (1) → still in W (3) →
+  population (3) → counted: kept (2). The cards read 1 / 1 and 1 / 2.
 - **Target and status**: none.
 - **Needs**: two consecutive updates; without a data date in W nothing commits.
 - **Source**: Last Planner System for the finish commitments; xerscope for the start commitments.
@@ -2107,8 +2110,8 @@ flowchart TD
 ### Total float of the missed commitments
 
 - **Identifier**: `missed_first`: column `total_float_d`; `missed_float_reading`.
-- **Shown**: **PPC & progress** page, section **Commitments**, column **Total float (wd)** and the
-  sentence above the table.
+- **Shown**: **PPC & progress** page, section **Not completed this week**, column **Total float
+  (wd)** and the sentence above the table.
 - **Formula**: `total_float_hr_cnt / hours_per_day` of the committed task in W. Missed: still in W and
   not kept. The sentence counts the missed commitments, then those with a total float of 0 or less, and
   names their tasks, five at most.
@@ -2118,6 +2121,21 @@ flowchart TD
 - **Needs**: two consecutive updates.
 - **Source**: Oracle, P6 Professional help, View activity float values.
 - **Code**: `analysis/updates/progress.py`, `missed_first`, `missed_float_reading`.
+- **Deeper reading**: Formulas 4.
+
+### Slip of a missed commitment
+
+- **Identifier**: `not_completed`: column `commitment_slip_wd`.
+- **Shown**: **PPC & progress** page, section **Not completed this week**, column **Slip (wd)**;
+  download **Download what was not completed (CSV)**.
+- **Formula**: `commitment_slip_wd` = −(working days from the date W−1 forecast to the date of the same
+  end in W), on the activity's calendar in W; negative = later. The date in W is the actual one when
+  the end took place after the data date.
+- **Funnel**: commitments of the week (3) → missed (1): `E1030`, −3.0 wd in the demo.
+- **Target and status**: none.
+- **Needs**: two consecutive updates.
+- **Source**: xerscope.
+- **Code**: `analysis/updates/progress.py`, `not_completed`.
 - **Deeper reading**: Formulas 4.
 
 ### Percent plan complete
@@ -2130,8 +2148,8 @@ flowchart TD
 - **Formula**: PPC Start = 100 × starts kept / starts committed. PPC Finish = 100 × finishes kept
   / finishes committed. PPC W/W−1 = 100 × kept / committed over both kinds. Each is none, not 0,
   when its denominator is 0. An activity deleted in W leaves both terms.
-- **Funnel**: commitments of the week (4) → still in W (4) → population (4) → counted: kept (2);
-  demo result 50.0% for the three.
+- **Funnel**: commitments of the week (3) → still in W (3) → population (3) → counted: kept (2);
+  demo results PPC Start 100.0%, PPC Finish 50.0%, PPC W/W−1 66.7%.
 - **Target and status**: none; **PPC target (%)**, 80 by default, draws a line on the chart and
   judges nothing.
 - **Needs**: two consecutive updates. The note says when the two are more than 7 calendar days
@@ -2165,12 +2183,12 @@ flowchart TD
 - **Shown**: **PPC & progress** page, section **Lookahead reliability**, and expander **Every
   week: counts behind TA and TMR**.
 - **Formula**: for the week W−1 to W and a horizon of n updates, the earlier plan is the
-  commitments the update W−1−n held for dates on or before the data date of W, with their outcome
+  commitments the update W−1−n held for the week to the data date of W, read as above, with their outcome
   in W. TA = 100 × commitments of the week that the earlier plan held / commitments of the week.
   TMR = 100 × commitments of the earlier plan kept in W / commitments of the earlier plan. The
   horizons are 1, 2, 4 and 8 updates.
-- **Funnel**: horizon 1 in the demo: commitments of the week (4) → held by the plan of
-  2026-10-05 (4), TA 100%; commitments of that plan (7) → kept in W (4), TMR 57.1%.
+- **Funnel**: horizon 1 in the demo: commitments of the week (3) → held by the plan of
+  2026-10-05 (3), TA 100%; commitments of that plan (7) → kept in W (4), TMR 57.1%.
 - **Target and status**: none; a horizon the series does not reach has no row.
 - **Needs**: n + 2 updates for the horizon n.
 - **Source**: Hamzeh, Ballard and Tommelein (2012), Tasks Anticipated and Tasks Made Ready;

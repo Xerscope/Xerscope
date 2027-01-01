@@ -331,8 +331,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Commitment",
         "text",
         (
-            "Start or Finish: what W−1 forecast on or before W's status date (Last Planner System (PPC); "
-            "docs/formulas.md)."
+            "Start or Finish: a start W−1 forecast before W's status date, or a finish on or before it "
+            "(Last Planner System (PPC); docs/formulas.md)."
         ),
     ),
     "kept": ("Kept", "bool", "The commitment was met in W: started / complete on or before the status date."),
@@ -343,6 +343,12 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     ),
     "status_now": ("Status now", "text", "The task's status in W (deleted when absent)."),
     "planned_date": ("Forecast at W−1", "datetime", "The start or finish W−1 forecast for the committed end."),
+    "commitment_slip_wd": (
+        "Slip (wd)",
+        "signed",
+        "Working days of the task's calendar from the date W−1 forecast to the forecast now, or to the actual date "
+        "when it happened after the status date; negative = later.",
+    ),
     "starts_kept": ("Starts kept", "int", HELP_STARTS_KEPT),
     "starts_committed": ("Starts committed", "int", HELP_STARTS_KEPT),
     "finishes_kept": ("Finishes kept", "int", HELP_STARTS_KEPT),

@@ -300,9 +300,10 @@ Les chiffres de valeur acquise sont en heures de main-d'œuvre :
   restantes, et l'Estimate at Completion (EAC, estimation à l'achèvement) à AC plus ETC. Les
   chiffres de coût restent masqués tant que vous n'avez pas coché **Costs** (Coûts).
 
-Le PPC lit deux mises à jour consécutives, W−1 et W. Un *engagement* est un début ou une fin que W−1
-planifie au plus tard à la Data Date de W, pour une activité pas encore commencée (ou pas encore
-terminée) dans W−1. Il est tenu quand W contient la date réelle, au plus tard à cette Data Date. PPC
+Le PPC lit deux mises à jour consécutives, W−1 et W. Un *engagement* est un début que W−1
+planifie avant la Data Date de W, ou une fin qu'elle planifie au plus tard à cette date, pour une
+activité pas encore commencée (ou pas encore terminée) dans W−1. Un début prévu à la Data Date même est un engagement de la semaine suivante. Un
+engagement est tenu quand W contient la date réelle, au plus tard à la Data Date de W. PPC
 Start et PPC Finish sont les engagements tenus rapportés aux engagements pris, pour chaque type. PPC
 W/W−1 couvre les deux. Le travail déjà en retard à W−1 est lui aussi engagé, par défaut. Les jalons
 et les activités Level of Effort sont exclus, et une activité supprimée dans W est un changement de
@@ -425,7 +426,7 @@ Pour lire les huit fichiers dans l'application, procédez comme suit :
    jour). Quatre chiffres suivent : **Percent complete** (% d'avancement) `21.0 %`, **SPI (labor
    units)** `0.68`, **Tasks complete** (Tâches terminées) `7 / 30` et **Critical tasks** (Tâches
    critiques) `18`. **To look at** (À regarder) liste ensuite les points à regarder, chacun avec un
-   lien vers sa page : la fin, qui recule de 2 jours ouvrés dans cette mise à jour ; le PPC, à 50 %
+   lien vers sa page : la fin, qui recule de 2 jours ouvrés dans cette mise à jour ; le PPC, à 67 %
    pour une cible de 80 % ; le SPI ; et, une fois les scores calculés, les critères P6 en échec.
 
 ### Lire une page
@@ -808,16 +809,21 @@ page **PPC & progress** (PPC et avancement) :
    works », et appliquez les filtres. Les chiffres de la semaine et ses listes ne comptent alors que ces tâches, lues dans
    W−1, où les engagements ont été pris, à côté du PPC sans filtre. Le graphique des semaines, le lookahead et le
    travail non planifié ne suivent pas.
-6. Dans la section **Commitments** (Engagements), lisez la phrase : combien d'engagements n'ont pas été tenus, et
-   lesquelles de leurs tâches ont une marge totale de 0 ou moins. Demandez d'abord une date de rattrapage pour
-   celles-là. Le tableau donne les engagements non tenus d'abord, la plus faible **Total float (wd)** (Marge totale),
-   à côté du Task ID, en tête, telle que la donne la mise à jour qui clôt la semaine ; elle est
-   vide, et non 0, quand la tâche est terminée ou supprimée, ou quand le fichier ne contient pas de marge. Le lien sous le tableau ouvre
+6. Dans **Not completed this week** (Non terminé cette semaine), sous les chiffres, lisez la phrase : combien
+   d'engagements n'ont pas été tenus, et lesquelles de leurs tâches ont une marge totale de 0 ou moins. Demandez d'abord
+   une date de rattrapage pour celles-là. Le tableau a une ligne par fin non terminée et par début non commencé, la plus
+   faible **Total float (wd)** (Marge totale) en tête : la date prévue par W−1, la prévision actuelle et le **Slip (wd)**
+   (Glissement) entre les deux, en jours ouvrés du calendrier de la tâche, négatif quand la date recule. La marge est
+   vide, et non 0, quand la tâche est terminée ou quand le fichier n'en contient pas. Sélectionnez une ligne : le bouton
+   sous le tableau ouvre la tâche dans le Gantt, et **Back to** (Retour à) y ramène à cette semaine. **Download what was
+   not completed (CSV)** (Télécharger ce qui n'a pas été terminé) enregistre le tableau.
+7. Dans la section **Commitments** (Engagements), dépliez **Commitments kept** (Engagements tenus) pour voir les
+   engagements tenus et ceux des tâches supprimées depuis, qui ne comptent pas. Le lien en dessous ouvre
    **Delay analysis**, qui liste les engagements pris sur le Longest Path de la mise à jour précédente.
    **Milestones committed** (Jalons engagés) et **Unplanned work** (Travail non planifié) sont
    listés à part, hors décomptes. Dans la section **Start and finish variance** (Écart de début et
    de fin), lisez comment les dates de chaque activité se sont déplacées par rapport à W−1 et W−2.
-6. Dans **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre
+8. Dans **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre
    prochaines semaines), lisez les débuts et les fins que le plan attend et que le planning donne déjà en retard.
    Commencez par la tâche nommée : c'est la fin en retard qui a le moins de marge. Il faut une baseline.
 
@@ -1397,7 +1403,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Ask the schedule**, **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; les durées restantes raccourcies avant le début et la fin avec les premières durées, avec la liste de ces tâches ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path**, avec le **Critical path drag** de ses tâches calculé à la demande ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
-| Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
+| Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Not completed this week** (Non terminé cette semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Progress | **Completion rate** (Rythme d'achèvement) | Partagée | Une phrase sur les semaines choisies (**Weeks ahead**, Semaines à venir : 4, 8 ou 13) ; **The whole project** (Le projet entier) : les fins prévues des 4, 8 et 13 prochaines semaines, le rythme réel le plus haut et le rythme réel moyen en autant de temps ouvré, le rythme prévu le plus haut dans la Baseline, les fins réelles des dernières semaines, et **Compared with the past** (Par rapport au passé) ; **By part of the work** (Par partie des travaux) : la même lecture pour les semaines choisies, par WBS de niveau 1 ou par code d'activité (**Group by**, Regrouper par), avec **Total float ≤ 0** (Marge totale ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), les parties qui ont le plus de tâches sans marge en premier ; **Forecast against actual finishes** (Fins prévues et fins réelles) : pour le projet ou une partie (**Part of the work**), ce que chaque mise à jour précédente prévoyait pour ses prochaines semaines et ce que le chantier a fini ensuite, en tableau, et en graphique pour une partie ; **How late past forecast finishes were** (Retard des fins prévues par les mises à jour précédentes) : combien de ces fins ont été faites à leur date et 1, 2 et 4 semaines plus tard, selon l'horizon de la prévision ; **Tasks forecast to finish** (Tâches dont la fin est prévue) : les tâches de la même partie, avec leur % complete et leur marge totale, étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
@@ -1474,6 +1480,7 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **Earned value** | **Download deleted tasks (CSV)** (Télécharger les tâches supprimées) | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download what the baseline asks for (CSV)** (Télécharger ce que la baseline demande) | `asked_by_baseline_<date>.csv` |
+| **PPC & progress** | **Download what was not completed (CSV)** (Télécharger ce qui n'a pas été terminé) | `not_completed_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** (Télécharger les écarts) | `variances_<date>.csv` |
 | **Completion rate** | **Download CSV** | `completion_rate_<date>.csv` |
 | **Completion rate** | **Download the parts (CSV)** (Télécharger les parties) | `completion_rate_by_part_<date>.csv` |
@@ -1843,8 +1850,8 @@ La liste suivante donne les termes de ce guide. Les termes de P6 conservent l'or
   rapportées aux activités dues à la Data Date. Le standard P6 divise par toutes les activités de la
   Baseline.
 - **Check** (contrôle) : un test d'un standard, avec une population, une cible et un statut.
-- **Commitment** (engagement) : un début ou une fin que la mise à jour W−1 planifie au plus tard à
-  la Data Date de W.
+- **Commitment** (engagement) : un début que la mise à jour W−1 planifie avant la Data Date de W, ou
+  une fin qu'elle planifie au plus tard à cette date.
 - **Criterion** (critère) : un ou plusieurs contrôles qui partagent un item et comptent une seule
   fois dans le score.
 - **Data Date** (date des données) : la date jusqu'à laquelle l'avancement du planning est saisi ;

@@ -19,12 +19,14 @@ from xerscope.analysis.updates.progress import (
     committed,
     committed_milestones,
     date_variances,
+    is_missed,
     kept_count,
     lookahead_of_week,
     lookahead_series,
     missed_first,
     missed_float_reading,
     moved_variances,
+    not_completed,
     ppc_counts,
     ppc_of_week,
     progress_delta,
@@ -37,6 +39,7 @@ from xerscope.analysis.updates.progress import (
 )
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.columns import COLUMNS
 from xerscope.app.base.session import counted
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.page.ask_field import ask_sentence, asked_funnel
@@ -46,6 +49,17 @@ from xerscope.app.page.sets import show_steps
 from xerscope.app.page.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
+NOT_COMPLETED_COLUMNS = [
+    "task_code",
+    "task_name",
+    "commitment",
+    "planned_date",
+    "forecast_now",
+    "commitment_slip_wd",
+    "pct_complete",
+    "total_float_d",
+    "wbs_code",
+]
 COMMITMENT_COLUMNS = [
     "task_code",
     "total_float_d",  # of the commitments only: the milestones' rows hold none, the table leaves it out
@@ -75,6 +89,11 @@ PPC_COLUMNS = [
 ]
 # the status date of a week's row is the week it closes: COLUMNS calls data_date "Status date"
 WEEK_ENDING = st.column_config.DateColumn("Week ending", format="YYYY-MM-DD")
+# the day alone: with the hour the nine columns do not fit on a 1440 px screen; the CSV has it
+COMMITMENT_DAYS = {
+    column: st.column_config.DatetimeColumn(COLUMNS[column][0], format="YYYY-MM-DD", help=COLUMNS[column][2])
+    for column in ("planned_date", "forecast_now")
+}
 VARIANCE_TABLE_COLUMNS = ["task_code", "task_name", "status", "start", "finish", *VARIANCE_COLUMNS, "wbs_code"]
 WBS_COLUMNS = ["wbs_code", "progress_pts", "earned_hr_week", "actual_hr_week", "budget_hr", "activities_progressed"]
 ACTIVITY_COLUMNS = [
@@ -163,11 +182,41 @@ def show_kpis(week: pd.Series, project_progress: pd.Series) -> None:
     )
 
 
-def show_commitments(commitments: pd.DataFrame, current) -> None:
-    """Show what was missed and has no float left, then every commitment, those to act on first."""
-    rows = missed_first(commitments, current)
-    st.markdown(ui.md_text(missed_float_reading(rows)))
-    ui.table(rows, columns=COMMITMENT_COLUMNS, key="ppc_commitments", reading="ppc_commitments")
+def show_not_completed(commitments: pd.DataFrame, previous, current) -> None:
+    """Show the commitments missed, rows of ``missed_first``: how many have no float left, then one row each."""
+    ui.section("Not completed this week")
+    st.markdown(ui.md_text(missed_float_reading(commitments)))
+    missed = not_completed(commitments, current)[NOT_COMPLETED_COLUMNS]
+    if missed.empty:
+        return
+    ui.table(
+        missed,
+        max_height=ui.TABLE_LONG,
+        key="ppc_not_completed",
+        open_task=partial(open_in_gantt, snapshot=current),
+        reading="ppc_not_completed",
+        overrides=COMMITMENT_DAYS,
+    )
+    csv_download(
+        missed,
+        f"not_completed_{ui.stamp(current.data_date)}.csv",
+        "Download what was not completed (CSV)",
+        key="ppc_not_completed_csv",
+        sources=sources_of(previous, current),
+    )
+
+
+def show_kept(commitments: pd.DataFrame) -> None:
+    """Show the commitments kept and those of the tasks deleted since, out of the count, folded."""
+    rows = commitments[~is_missed(commitments)]
+    with st.expander(f"Commitments kept ({kept_count(rows)})"):
+        ui.table(
+            rows,
+            columns=COMMITMENT_COLUMNS,
+            key="ppc_commitments",
+            reading="ppc_commitments",
+            empty="No commitment of the week was kept, and none is of a task deleted since.",
+        )
     st.caption("Those made on the previous update's longest path are listed in Delay analysis, under Longest path.")
     st.page_link(
         "views/forensics.py",
@@ -176,31 +225,31 @@ def show_commitments(commitments: pd.DataFrame, current) -> None:
     )
 
 
-def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFrame, week: pd.Series, current) -> None:
-    left, right = st.columns(2, gap="large")
-    with left:
-        formula = (
-            f"PPC Start = {week['starts_kept']} / {week['starts_committed']} = {_pct(week['ppc_start'])}; "
-            f"PPC Finish = {week['finishes_kept']} / {week['finishes_committed']} = {_pct(week['ppc_finish'])}; "
-            f"PPC W/W−1 = {week['kept']} / {week['committed']} = {_pct(week['ppc_week'])}"
-        )
-        if isinstance(week["note"], str):
-            formula += f". {week['note']}"
-        ui.section("Commitments", formula)
-        if commitments.empty:
-            st.caption("Nothing was forecast to start or finish this week.")
-        else:
-            show_commitments(commitments, current)
-    with right:
-        ui.section("Progress by WBS")
-        ui.table(
-            wbs_progress.rename(columns={"wbs_l1": "wbs_code"}),
-            columns=WBS_COLUMNS,
-            key="ppc_wbs",
-            reading="ppc_wbs",
-            empty="No task to roll up by WBS: the progress table of the week (W−1 against W, after the code filter) "
-            "holds no task.",
-        )
+def show_commitments(commitments: pd.DataFrame, week: pd.Series) -> None:
+    formula = (
+        f"PPC Start = {week['starts_kept']} / {week['starts_committed']} = {_pct(week['ppc_start'])}; "
+        f"PPC Finish = {week['finishes_kept']} / {week['finishes_committed']} = {_pct(week['ppc_finish'])}; "
+        f"PPC W/W−1 = {week['kept']} / {week['committed']} = {_pct(week['ppc_week'])}"
+    )
+    if isinstance(week["note"], str):
+        formula += f". {week['note']}"
+    ui.section("Commitments", formula)
+    if commitments.empty:
+        st.caption("Nothing was forecast to start or finish this week.")
+    else:
+        show_kept(commitments)
+
+
+def show_progress_by_wbs(wbs_progress: pd.DataFrame) -> None:
+    ui.section("Progress by WBS")
+    ui.table(
+        wbs_progress.rename(columns={"wbs_l1": "wbs_code"}),
+        columns=WBS_COLUMNS,
+        key="ppc_wbs",
+        reading="ppc_wbs",
+        empty="No task to roll up by WBS: the progress table of the week (W−1 against W, after the code filter) "
+        "holds no task.",
+    )
 
 
 def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFrame) -> None:
@@ -361,8 +410,8 @@ st.session_state.setdefault("ppc_overdue", True)
 include_overdue = overdue_column.checkbox(
     "Include commitments late at W−1",
     key="ppc_overdue",
-    help="Checked: a start or finish forecast before W−1's status date and still not done is committed "
-    "for the week. Unchecked: only those forecast after W−1's status date commit.",
+    help="Checked: what was already late at W−1's status date and still not done is committed for the week too. "
+    "Unchecked: only the starts forecast from that date on, and the finishes forecast after it, commit.",
 )
 week_labels = store.labels[1:]
 if st.session_state.get("ppc_week") not in week_labels:
@@ -372,8 +421,8 @@ week = week_column.selectbox(
     "Week ending",
     week_labels,
     key="ppc_week",
-    help="The update W whose commitments are read: what W−1 forecast to start or finish by W's status date, "
-    "against what W reports done. Pick a week; the first update has no W−1.",
+    help="The update W whose commitments are read: what W−1 forecast to start before W's status date, or to "
+    "finish by it, against what W reports done. Pick a week; the first update has no W−1.",
 )
 week_index = store.labels.index(week)
 previous, current = store[week_index - 1], store[week_index]
@@ -382,8 +431,9 @@ with top:
         "PPC & weekly progress",
         store,
         current,
-        lead="PPC Start = of the starts update W−1 planned on or before W's status date, the share W shows "
-        "actually started by then; PPC Finish the same for finishes (Last Planner: complete / planned); "
+        lead="PPC Start = of the starts update W−1 planned before W's status date, the share W shows "
+        "actually started by then; PPC Finish the same for finishes planned on or before it (Last Planner: complete / "
+        "planned); "
         "PPC W/W−1 = both together. Milestones and LOE left out of the counts; milestones and unplanned work "
         "listed apart. Weekly progress = actual in W minus actual in W−1.",
     )
@@ -453,6 +503,8 @@ if asked is not None:
     whole_ppc, week_ppc = week_ppc, pd.Series({**week_ppc, **ppc_counts(commitments)}, dtype=object)
     show_scope_of_sentence(week_ppc, whole_ppc)
 show_kpis(week_ppc, project_progress(wbs_progress))
+commitments = missed_first(commitments, current)
+show_not_completed(commitments, previous, current)
 lookahead = memo(
     ("ppc_lookahead", include_overdue, code_filter),
     lookahead_series,
@@ -465,7 +517,8 @@ lookahead = memo(
 show_lookahead(lookahead_of_week(lookahead, week_index), lookahead)
 show_asked_by_baseline(store, current, code_filter)
 show_renumbered(renumbered_tasks)
-show_commitments_and_wbs(commitments, wbs_progress, week_ppc, current)
+show_commitments(commitments, week_ppc)
+show_progress_by_wbs(wbs_progress)
 show_milestones_and_unplanned(milestones, unplanned)
 show_progress_by_activity(progress, previous, current)
 variances = memo(("date_variances", week), date_variances, store, week_index, baseline=False)

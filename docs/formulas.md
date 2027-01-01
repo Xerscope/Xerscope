@@ -520,13 +520,15 @@ that are neither milestones nor LOE:
 | Commitment | Committed in W-1 | Kept in W |
 |---|---|---|
 | Finish | not complete, `finish <= data date of W` | complete, with `act_end_date <= data date of W` |
-| Start | not started, `start <= data date of W` | started, with `act_start_date <= data date of W` |
+| Start | not started, `start < data date of W` | started, with `act_start_date <= data date of W` |
 
 `start` / `finish` are W-1's Start / Finish columns (actual, forecast, then planned). An actual
 after W's data date (invalid progress for P6), or a status without its actual date, is a miss; an
 actual entered late (before W-1's data date) still keeps it. An activity due to start and finish
-within the week is two commitments. `include_overdue = False` keeps only the dates after W-1's
-data date. Three series, each none (not 0) when its denominator is 0: `ppc_finish = 100 ×
+within the week is two commitments. A start planned at W's data date, to the minute, is of
+the next week (decision D11 of the maintainer, 26 December 2026); a finish planned at it is of the week it closes.
+`include_overdue = False` keeps `finish > data date of W-1` and `start >= data date of W-1`, so that each date is of
+one week only. Three series, each none (not 0) when its denominator is 0: `ppc_finish = 100 ×
 finishes kept / finishes committed` (Last Planner's PPC: complete / planned), `ppc_start = 100 ×
 starts kept / starts committed`, `ppc_week = 100 × kept / committed` over both kinds (PPC W/W-1).
 Milestones are left out: a milestone repeats its predecessor's date, so counting it adds a
@@ -543,9 +545,11 @@ the note in the Commitments section of that week, not on the chart. Pinned by
 test_ppc_counts_starts_and_finishes_and_leaves_milestones_out,
 test_ppc_counts_only_commitments_still_in_the_update, test_ppc_series_one_row_per_week,
 test_ppc_notes_a_point_that_spans_a_missing_update, test_ppc_regular_weekly_series_has_no_note,
-test_ppc_week_at_another_hour_has_no_note; `tests/test_time_semantics.py`, `tests/test_ppc_code_filter.py`.
+test_ppc_week_at_another_hour_has_no_note; `tests/test_time_semantics.py`, `tests/test_ppc_code_filter.py`,
+`tests/test_ppc_start_at_status_date.py`.
 
-**Total float of the missed commitments** (`missed_first`, `missed_float_reading`): beside each commitment, the
+**Total float of the missed commitments** (`missed_first`, `missed_float_reading`), on the page in the section **Not
+completed this week**: beside each commitment, the
 `total_float_d` (section 1) of its task in W, the update that judges it, in days of the task's own calendar.
 Oracle, P6 Professional 24 help, "View activity float values": "The Total Float field displays the amount of time
 the selected activity can be delayed without delaying the project's finish date". Blank, never 0, when the task is
@@ -556,10 +560,15 @@ commitments and those whose float is 0 or less, a blank left out, and names thei
 on the longest path of W-1 are another list, on Delay analysis (5.2): a task may miss its date without float and
 without having been on that path. Pinned by `tests/test_ppc_missed_float_blind.py`, `tests/test_ppc_missed_float.py`.
 
+**Slip of a missed commitment** (`not_completed`): `commitment_slip_wd` = working days between the date W-1 forecast for
+the end committed and `forecast_now`, W's Start or Finish, on the task's calendar in W: reference - current, negative
+when later, as the variances below. W's date is the actual one when the end took place after the data date.
+`pct_complete` (section 1.3) is W's. Pinned by `tests/test_ppc_not_completed_page.py`.
+
 **Lookahead reliability** (`planned_for_week`, `lookahead_series`): for the week W-1 → W and a
 horizon of n updates, the plan of W-1-n for the week is its commitments due by W's data date,
-read as `committed` reads W-1's (with `include_overdue` false, only the dates after W-1's data
-date), their outcome read in W; at n = 0 it is the weekly work plan, `committed(W-1, W)`.
+read as `committed` reads W-1's (with `include_overdue` false, only those of the week W-1's data
+date opens), their outcome read in W; at n = 0 it is the weekly work plan, `committed(W-1, W)`.
 `ta_pct = 100 × commitments of the weekly work plan held by the plan of W-1-n for the same week
 / commitments of the weekly work plan` (Tasks Anticipated) and `tmr_pct = 100 × commitments of
 the plan of W-1-n for the week kept in W / commitments of that plan` (Tasks Made Ready,

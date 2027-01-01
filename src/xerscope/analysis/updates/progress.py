@@ -6,10 +6,11 @@ milestone drops out of the updates whose data date is after its actual date: the
 repeats that date below the diagonal (`plotted_trend`).
 
 PPC (Percent Plan Complete): the commitments the W-1 update made for the week, kept in the
-W update. A start commitment is an activity not started in W-1 whose W-1 start is on or
-before W's data date, kept when W gives it an actual start on or before that data date; a
-finish commitment is the same for an activity not complete in W-1, its finish and its
-actual finish. PPC Start = starts kept / starts committed; PPC Finish = finishes kept /
+W update. A start commitment is an activity not started in W-1 whose W-1 start is before W's
+data date, kept when W gives it an actual start on or before that data date; a finish
+commitment is an activity not complete in W-1 whose W-1 finish is on or before W's data
+date, kept when its actual finish is too. A start planned at W's data date belongs to the
+next week. PPC Start = starts kept / starts committed; PPC Finish = finishes kept /
 finishes committed (Last Planner's PPC counts these only); PPC W/W-1 = (starts + finishes
 kept) / (starts + finishes committed). No commitment: none, not 0. In a file P6 has
 recalculated no forecast falls before its own data date, so these are the dates of the
@@ -180,23 +181,28 @@ def milestone_slips(trend: pd.DataFrame, store: SnapshotStore) -> pd.DataFrame:
 def committed(previous: Snapshot, current: Snapshot, include_overdue: bool = True) -> pd.DataFrame:
     """W-1's commitments for the week to W's data date, one row each, with their outcome in W.
 
-    Committed: W-1's start (finish) on or before W's data date, the activity not started
-    (not complete) in W-1. Kept: W's actual start (finish) on or before W's data date; an
+    Committed: not started in W-1 and its start before W's data date, or not complete and its
+    finish on or before it (`_due`). Kept: W's actual start (finish) on or before W's data date; an
     actual after it (P6 flags it as invalid progress) is a miss, and so is a started /
     complete status without the actual date. An actual entered late (before W-1's data date
     although W-1 showed the activity not started) still keeps it. An activity due to start
     and finish within the week is two commitments. Milestones (`committed_milestones`) and
     level of effort are left out: a milestone repeats its predecessor's date, so it would add
-    a commitment the week the predecessor ends. ``include_overdue=False`` keeps only the
-    dates after W-1's data date: work already late at W-1 is not this week's commitment.
+    a commitment the week the predecessor ends. ``include_overdue=False`` leaves out the
+    work already late at W-1's data date: it is not this week's commitment.
     Without a W data date nothing is due: no commitment (`ppc_series` notes it)."""
-    work = previous.activities
+    return _committed_from(previous, None if include_overdue else previous.data_date, current)
+
+
+def _committed_from(plan: Snapshot, opens: pd.Timestamp | None, current: Snapshot) -> pd.DataFrame:
+    """Return the commitments ``plan`` holds for the week from ``opens`` (None: the late ones too) to W's data date."""
+    work = plan.activities
     work = work[~work["is_milestone"] & ~work["is_loe"]]
-    finishes, starts = _due(work, previous, current, include_overdue)
+    finishes, starts = _due(work, opens, current.data_date)
     return _commitments(finishes, starts, current)
 
 
-def _is_missed(commitments: pd.DataFrame) -> pd.Series:
+def is_missed(commitments: pd.DataFrame) -> pd.Series:
     """Say which rows of `committed` were missed: a task deleted since is a scope change, not a miss."""
     return commitments["in_update"].astype(bool) & ~commitments["kept"].astype(bool)
 
@@ -210,10 +216,25 @@ def missed_first(commitments: pd.DataFrame, current: Snapshot) -> pd.DataFrame:
     """
     rows = commitments.assign(
         total_float_d=commitments["task_code"].map(current.by_code["total_float_d"]),
-        is_missed=_is_missed(commitments),
+        is_missed=is_missed(commitments),
     )
     order = ["is_missed", "kept", "total_float_d", "task_code"]
     return rows.sort_values(order, ascending=[False, True, True, True], kind="stable").drop(columns="is_missed")
+
+
+def not_completed(commitments: pd.DataFrame, current: Snapshot) -> pd.DataFrame:
+    """Return the missed rows of `missed_first`, in their order, with their slip and their % complete in ``current``.
+
+    ``commitment_slip_wd``: working days of the task's own calendar between the date W-1 forecast and
+    ``forecast_now``, negative when later. ``forecast_now`` is the actual date once W reports one: for a
+    miss, a date after W's data date.
+    """
+    missed = commitments[is_missed(commitments)]
+    calendars = missed["task_code"].map(current.by_code["clndr_id"])
+    return missed.assign(
+        commitment_slip_wd=current.working_days(calendars, missed["forecast_now"], missed["planned_date"]),
+        pct_complete=missed["task_code"].map(current.by_code["pct_complete"]),
+    )
 
 
 def missed_float_reading(commitments: pd.DataFrame) -> str:
@@ -221,7 +242,7 @@ def missed_float_reading(commitments: pd.DataFrame) -> str:
 
     ``commitments``: rows of `missed_first`, whose order the names keep.
     """
-    missed = commitments[_is_missed(commitments)]
+    missed = commitments[is_missed(commitments)]
     if missed.empty:
         return "No commitment missed."
     counted = "1 commitment missed" if len(missed) == 1 else f"{len(missed)} commitments missed"
@@ -300,22 +321,26 @@ def committed_milestones(previous: Snapshot, current: Snapshot, include_overdue:
     counts: a start milestone commits its start, a finish milestone its finish."""
     work = previous.activities
     work = work[work["is_milestone"]]
-    finishes, starts = _due(work, previous, current, include_overdue)
+    finishes, starts = _due(work, None if include_overdue else previous.data_date, current.data_date)
     return _commitments(finishes[~finishes["is_start_milestone"]], starts[starts["is_start_milestone"]], current)
 
 
 def _due(
-    work: pd.DataFrame, previous: Snapshot, current: Snapshot, include_overdue: bool
+    work: pd.DataFrame, opens: pd.Timestamp | None, closes: pd.Timestamp | None
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Rows of ``work`` due to finish, and due to start, by W's data date."""
-    due = current.data_date
-    if due is None:
+    """Return the rows of ``work`` due to finish, and due to start, in the week between two data dates.
+
+    A date equal to a data date is in one week only: a finish in the week that data date closes
+    (opens < finish <= closes), a start in the week it opens (opens <= start < closes).
+    ``opens`` None: no lower limit, the work already late is due too. ``closes`` None: nothing is due.
+    """
+    if closes is None:
         return work.iloc[0:0], work.iloc[0:0]
-    finishes = work[~work["is_complete"] & (work["finish"] <= due)]
-    starts = work[~work["is_started"] & (work["start"] <= due)]
-    if not include_overdue and previous.data_date is not None:
-        finishes = finishes[finishes["finish"] > previous.data_date]
-        starts = starts[starts["start"] > previous.data_date]
+    finishes = work[~work["is_complete"] & (work["finish"] <= closes)]
+    starts = work[~work["is_started"] & (work["start"] < closes)]
+    if opens is not None:
+        finishes = finishes[finishes["finish"] > opens]
+        starts = starts[starts["start"] >= opens]
     return finishes, starts
 
 
@@ -504,13 +529,10 @@ LOOKAHEAD_HORIZONS = (
 def planned_for_week(store: SnapshotStore, index: int, horizon: int, include_overdue: bool) -> pd.DataFrame:
     """Return the plan of the update ``horizon`` updates before W-1 for the week to W (``store[index]``):
     its commitments due by W's data date, read as `committed` reads W-1's, with their outcome in W.
-    With ``include_overdue`` False, only the dates after W-1's data date: the week itself. At horizon
+    With ``include_overdue`` False, only those of the week that W-1's data date opens. At horizon
     0 this is `committed` (W-1, W)."""
-    plan, current = store[index - 1 - horizon], store[index]
-    commitments = committed(plan, current, include_overdue=True)
-    if not include_overdue and store[index - 1].data_date is not None:
-        commitments = commitments[commitments["planned_date"] > store[index - 1].data_date]
-    return commitments
+    opens = None if include_overdue else store[index - 1].data_date
+    return _committed_from(store[index - 1 - horizon], opens, store[index])
 
 
 def _lookahead_row(store: SnapshotStore, index: int, horizon: int, include_overdue: bool, code_filter) -> dict:

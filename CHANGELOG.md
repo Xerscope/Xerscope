@@ -16,6 +16,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- PPC & progress: **Not completed this week**, right after the figures of the week, lists each finish not completed and
+  each start not started, lowest total float first: the date planned, the forecast now, the slip, the % complete. A row
+  opens its task in the Gantt; the table downloads as a CSV. The commitments kept are folded under **Commitments**.
 - Audit and PPC & progress: a step of the population, picked in its table, opens the tasks it left in the Gantt.
 - Gantt: **Add their sequence** draws the tasks linked to those shown and highlights them; **Back to …** returns to the
   page they came from, on the same standard, check or week.
@@ -95,6 +98,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- PPC: a start planned at the status date, to the minute, is a commitment of the next week, no longer of the week that
+  date closes; finishes do not change. PPC, the lookahead (TA, TMR), the missed commitments, the PPC on the longest path
+  and the reports follow. Where the status date is a morning, PPC values can rise, and figures already published are no
+  longer comparable: on the demo, PPC W/W−1 of the week to 19 October 2026 reads 67 % (2 / 3), 50 % (2 / 4) before.
 - Remote stack, sessions (OWASP ASVS 5.0.0 7.4.1): oauth2-proxy keeps the sessions on the server, in a new service
   `sessions` (Valkey 9.2.2, in memory, TLS 1.3): signing out, with the button or by the address, ends every copy of the
   session cookie. Its pages other than the sign-in's answer 404, matched on the address as sent, and none gives the

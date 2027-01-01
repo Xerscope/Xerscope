@@ -78,8 +78,9 @@ GLOSSARY: dict[str, tuple[str, str, str]] = {
     "PAM": ("Program Analysis Pamphlet", "DCMA-EA PAM 200.1, home of the 14-Point Assessment.", "DCMA"),
     "PPC": (
         "Percent Plan Complete",
-        "Starts (PPC Start), finishes (PPC Finish) or both (PPC W/W−1) planned at W−1 on or before "
-        "W's status date that happened by then / those commitments; milestones and LOE left out.",
+        "Starts (PPC Start), finishes (PPC Finish) or both (PPC W/W−1) planned at W−1 for the week to "
+        "W's status date (a start before it, a finish on or before it) that happened by then / those "
+        "commitments; milestones and LOE left out.",
         "Last Planner (LCI) counts finishes only; xerscope adds starts. Commitments read from the W−1 forecast",
     ),
     "PV": (
