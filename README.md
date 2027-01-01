@@ -172,7 +172,7 @@ src/xerscope/
 ├── csv_safe.py     CSV cells a spreadsheet would run as a formula, neutralised
 ├── config.py       tunable defaults no standard owns
 ├── export.py       Power BI star schema
-├── sample.py       demo generator with planted findings
+├── sample/         demo generator with planted findings
 └── cli.py          command line
 ```
 

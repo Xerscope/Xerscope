@@ -1,6 +1,6 @@
 """Standards on the demo series: each deliberate finding of the generator must be found.
 
-sample.py documents what it plants; these tests check the analysis finds that,
+The sample package documents what it plants; these tests check the analysis finds that,
 independently of how the rules are written. The exact counts of the high duration, negative
 float, missing logic and baseline execution checks are in tests/test_demo_counts_blind.py.
 """

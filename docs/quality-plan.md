@@ -155,7 +155,7 @@ coordinate any more. The rest is open.
 
 The demo carries no in-file baseline, no GUID, no calendar exception, no Must Finish By, no cost,
 no SF link: 7 metrics never evaluated, 29 never flag, the baseline banner and the renumbered
-warning never drawn in a test. Extend `sample.py` with each shape as a planted finding, then the
+warning never drawn in a test. Extend `sample/` with each shape as a planted finding, then the
 goldens show them. After it, the features of Q4 and the readings of Q1 have a test surface.
 
 Open.

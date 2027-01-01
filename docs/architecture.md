@@ -316,12 +316,12 @@ ways, so a change here must be made there too):
   no schedule result ([report.md](report.md)).
 - `verify/` imports `xer/`, `analysis/schedule/cpm/` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
-- `sample.py` imports `xer/`, `analysis/schedule/cpm/`, `config.py` and `sample_units.py`, which imports nothing.
+- `sample/` imports `xer/`, `analysis/schedule/cpm/`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
-- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
+- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample/`,
   `verify/` (`recalc --report`), `crosscheck.py`, `dalux/`, `config.py`
   and, of `app/`, `app/debug/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
@@ -345,7 +345,7 @@ Outside `analysis/`:
   formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
   row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
   could not read. `analysis/site/site_links.py` ties the items to activities; the `dalux` command prints counts.
-- `sample.py`: the demo series generator (`generate`), with the findings it plants week by week;
+- `sample/`: the demo series generator (`generate`), with the findings it plants week by week;
   `sample_units.py` repeats the project by process unit (`--units 120`: over 3,000 activities).
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
   out while the sidebar switch "Anonymous exports" is on (the default, per session): page CSVs,

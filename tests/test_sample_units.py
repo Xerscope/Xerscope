@@ -22,7 +22,7 @@ def test_120_units_make_over_3000_activities_dated_as_they_schedule(tmp_path):
 @pytest.mark.oracle("property")
 def test_the_first_unit_of_a_large_project_is_the_demo_with_its_findings(tmp_path):
     """The demo's 28 activities of the first unit keep their names and durations; at the last update the vendor's
-    delay still leaves its mechanical completion a negative float (sample.py, weeks 4 to 6)."""
+    delay still leaves its mechanical completion a negative float (sample/, weeks 4 to 6)."""
     demo, large = (load_snapshot(generate(tmp_path / str(units), units=units)[-1]).by_code for units in (1, 3))
     first_unit = demo.index.drop(["M9999", "L0001"])  # these two follow every unit
     columns = ["task_name", "original_d", "wbs_id"]

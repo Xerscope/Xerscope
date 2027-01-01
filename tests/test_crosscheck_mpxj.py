@@ -313,7 +313,7 @@ def test_hand_cases_agree_with_mpxj(xc, tmp_path, name):
 
 @pytest.mark.oracle("mpxj")
 def test_demo_dates_are_confirmed_by_mpxj(xc, sample_dir):
-    """The demo's early / late dates and floats are written by xerscope's CPM (sample.py):
+    """The demo's early / late dates and floats are written by xerscope's CPM (sample/):
     every one must be MPXJ's too, except where MPXJ contradicts its own logic (a Start On
     or After on the day of the logic start) or a value named in UNRESOLVED."""
     from xerscope.xer import load_snapshot
