@@ -621,4 +621,24 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "100 x actual finishes / forecast finishes. Over 100 % when tasks nobody had forecast were finished too. Not "
         "the BEI of the DCMA 14-Point, which counts against the baseline.",
     ),
+    # how late the past forecasts were made (analysis/against_baseline/completion_rate/forecast_lead_times.py)
+    "lead_time": (
+        "Forecast",
+        "text",
+        "Calendar days from the status date of the past update to the finish it forecast: 0 to 14, 15 to 28, 29 to 56.",
+    ),
+    "forecasts": (
+        "Forecast finishes",
+        "int",
+        "Finishes the past updates forecast that far ahead. A task forecast by several updates counts in each.",
+    ),
+    "different_tasks": ("Tasks", "int", "Different tasks among these finishes. Under 10, the percentages are blank."),
+    "by_the_date_pct": (
+        "Finished by the date",
+        "pct",
+        "100 x finishes made on or before the day forecast / forecast finishes.",
+    ),
+    "one_week_later_pct": ("1 week later", "pct", "The same, made at most 7 calendar days after the day forecast."),
+    "two_weeks_later_pct": ("2 weeks later", "pct", "The same, made at most 14 calendar days after the day forecast."),
+    "four_weeks_later_pct": ("4 weeks later", "pct", "The same, made at most 28 calendar days after the day forecast."),
 }

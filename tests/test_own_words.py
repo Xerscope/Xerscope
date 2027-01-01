@@ -18,6 +18,7 @@ from xerkit import MON_FRI_8H, MON_FRI_10H, ROOT_WBS, active, done, labour_assig
 
 import xerscope
 from xerscope import own_words
+from xerscope.analysis.against_baseline.completion_rate.forecast_lead_times import LEAD_TIMES_D
 from xerscope.analysis.schedule.ev_techniques import EV_TECHNIQUES, ev_technique
 from xerscope.analysis.updates import changelog as changelog_module
 from xerscope.analysis.updates import forensics, longest_path
@@ -249,6 +250,7 @@ def test_the_list_is_the_one_of_the_modules_that_write_the_words():
         forensics.MANDATORY_FINISH,
     )
     assert (*EV_TECHNIQUES.values(), ev_technique("a code of no table")) == own_words.EV_TECHNIQUES
+    assert tuple(LEAD_TIMES_D) == own_words.LEAD_TIMES
     sources = (longest_path.P6_FLAG, longest_path.RECALCULATED, longest_path.UNKNOWN)
     pairs = [*sources, *(f"{one} / {other}" for one in sources for other in sources if one != other)]
     assert own_words.own_cells("path_source", pd.DataFrame({"path_source": pairs})) == pairs

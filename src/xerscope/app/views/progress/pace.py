@@ -5,6 +5,12 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis.against_baseline.completion_rate.asked_finishes import WorkPart, finishes_asked_funnel
+from xerscope.analysis.against_baseline.completion_rate.forecast_lead_times import (
+    finishes_by_lead_time,
+    lead_time_sentence,
+    past_forecasts,
+)
+from xerscope.analysis.against_baseline.completion_rate.forecast_lead_times import left_out_note as lead_times_left_out
 from xerscope.analysis.against_baseline.completion_rate.pace import (
     SHORT_HISTORY,
     WINDOWS_WEEKS,
@@ -115,7 +121,8 @@ def weeks_picker() -> int:
         format_func=lambda choice: f"{choice} weeks",
         key="pace_weeks",
         help="The weeks to come, from the status date, that the sentence, the parts, the past forecasts and the tasks "
-        "below read: 4, 8 or 13. Pick more to see a ramp further ahead; 4 weeks when none are picked.",
+        "below read: 4, 8 or 13. Pick more to see a ramp further ahead; 4 weeks when none are picked. The table of the "
+        "past forecasts by lead time does not change with them.",
     )
     return weeks or WINDOWS_WEEKS[0]
 
@@ -182,6 +189,38 @@ def show_past_promises(store, snapshot, baseline, weeks: int, part: WorkPart | N
         f"completion_rate_past_forecasts_{ui.stamp(snapshot.data_date)}.csv",
         "Download the past forecasts (CSV)",
         key="pace_promises_csv",
+        sources=sources_of(*earlier, snapshot),
+    )
+    show_lead_times(store, snapshot, part, earlier)
+
+
+def show_lead_times(store, snapshot, part: WorkPart | None, earlier: list) -> None:
+    """Show how late the finishes the ``earlier`` updates forecast were made, by lead time, and the CSV."""
+    key = ("pace_lead_times", snapshot.source, part)
+    forecasts = memo(key, past_forecasts, store, snapshot, part, baseline=False)
+    table = finishes_by_lead_time(forecasts)
+    left_out = lead_times_left_out(forecasts)
+    if table.empty:
+        nothing = (
+            "No finish to count by lead time: it takes one forecast up to 8 weeks ahead and dated at least 28 days "
+            "before this status date."
+        )
+        st.caption(f"{nothing} {left_out}".strip())
+        return
+    sentence = lead_time_sentence(table)
+    if sentence:
+        st.markdown(sentence)
+    ui.table(table, key="pace_lead_times", reading="pace_lead_times")
+    counted = (
+        "Only the finishes forecast for at least 28 days before this status date: each had the same four weeks to be "
+        "made after its date."
+    )
+    st.caption(f"{counted} {left_out}".strip())
+    csv_download(
+        table,
+        f"completion_rate_by_lead_time_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the lead times (CSV)",
+        key="pace_lead_times_csv",
         sources=sources_of(*earlier, snapshot),
     )
 

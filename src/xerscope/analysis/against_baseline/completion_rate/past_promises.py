@@ -40,11 +40,11 @@ def past_promises(store: SnapshotStore, snapshot: Snapshot, weeks: int, part: Wo
     code of ``part`` cannot say what it forecast: blank.
     """
     made = _finishes_of_part(snapshot, part)
-    rows = [_promise(update, snapshot, made, weeks, part) for update in _past_updates(store, snapshot)]
+    rows = [_promise(update, snapshot, made, weeks, part) for update in past_updates(store, snapshot)]
     return pd.DataFrame(rows, columns=PROMISE_COLUMNS)
 
 
-def _past_updates(store: SnapshotStore, snapshot: Snapshot) -> list[Snapshot]:
+def past_updates(store: SnapshotStore, snapshot: Snapshot) -> list[Snapshot]:
     """Return the updates dated before ``snapshot``; one without a status date has no weeks to come."""
     return [update for update in store if update.data_date is not None and update.data_date < snapshot.data_date]
 
@@ -53,7 +53,7 @@ def _promise(update: Snapshot, snapshot: Snapshot, made: pd.Series, weeks: int, 
     """Return the row of ``update``; ``made``: the finishes of the part in ``snapshot``."""
     until = update.data_date + pd.Timedelta(weeks=weeks)
     finished_then = forecast = actual = math.nan
-    if _has_part_code(update, part):
+    if has_part_code(update, part):
         finished_then = len(_finishes_of_part(update, part))
         forecast = len(finishes_asked_funnel(update, weeks, part).rows)
     if until <= snapshot.data_date:
@@ -68,7 +68,7 @@ def _promise(update: Snapshot, snapshot: Snapshot, made: pd.Series, weeks: int, 
     }
 
 
-def _has_part_code(update: Snapshot, part: WorkPart | None) -> bool:
+def has_part_code(update: Snapshot, part: WorkPart | None) -> bool:
     """Tell whether ``update`` can say which tasks are in ``part``: it holds the task code the part is a value of."""
     return part is None or part.grouping == WBS_LEVEL_1 or part.grouping in set(update.code_values["code_type"])
 
@@ -87,7 +87,7 @@ def promise_curves(
     the status date, the baseline up to the end of the weeks to come. At most ``PROMISES_DRAWN`` past updates are drawn,
     the first and the latest among them.
     """
-    past = [update for update in _past_updates(store, snapshot) if _has_part_code(update, part)]
+    past = [update for update in past_updates(store, snapshot) if has_part_code(update, part)]
     lines = [
         _line(FINISHED, snapshot, _made_curve(snapshot, part)),
         *(_line(FORECAST_BEFORE, update, _asked_curve(update, weeks, part)) for update in _evenly_spaced(past)),

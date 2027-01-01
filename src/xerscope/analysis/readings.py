@@ -1287,6 +1287,26 @@ READINGS: dict[str, Reading] = {
         conclude="when a share is low, look first for finishes reported late, then ask what delayed the others.",
         source="An xerscope indicator, in none of P6, DCMA 14-Point and DECM (docs/formulas.md §4).",
     ),
+    "pace_lead_times": Reading(
+        how=(
+            "One row per lead time: the calendar days from the status date of a past update to the finish it forecast. "
+            "Each past update counts its open tasks, so one task can count several times; Tasks counts it once. The "
+            "percentages add up from left to right: made by the day forecast, then at most 7, 14 and 28 days later. A "
+            "task still open is late in every column. The weeks picked change nothing here."
+        ),
+        meaning=(
+            "How long after its date a finish was made, in the updates loaded. It says nothing of the dates "
+            "ahead. It is not the BEI of the DCMA 14-Point (DCMA-14), which reads the baseline's dates."
+        ),
+        conclude=(
+            "keep that margin after a date of the same lead time when you book a crane, a delivery or the next trade, "
+            "or ask why the dates move."
+        ),
+        source=(
+            "An xerscope indicator, in none of P6, DCMA 14-Point and DECM. The dates are P6's; the lead times, the 28 "
+            "days and the limit of ten tasks are xerscope's (docs/formulas.md §4)."
+        ),
+    ),
     "pace_asked": Reading(
         how=(
             "One row per open task this update forecasts to finish by the end of the weeks picked, milestones and "

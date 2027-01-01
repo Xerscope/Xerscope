@@ -22,6 +22,7 @@ from xerkit import FM, SM, active, done, snap
 
 from xerscope.analysis.against_baseline.completion_rate import forecast_lead_times
 from xerscope.analysis.against_baseline.completion_rate.asked_finishes import WorkPart
+from xerscope.anonymize import Anonymizer
 from xerscope.store import SnapshotStore
 
 PAST, SHOWN = "2026-06-01 08:00", "2026-09-28 08:00"
@@ -383,6 +384,13 @@ BLANKS = (float("nan"),) * 4
 def test_the_sentence_reads_the_furthest_lead_time_with_figures(rows, sentence):
     """Equivalence classes: each lead time as the furthest one with shares, then none."""
     assert forecast_lead_times.lead_time_sentence(lead_times(*rows)) == sentence
+
+
+@pytest.mark.oracle("property")
+def test_an_anonymised_export_keeps_the_lead_times():
+    """Contract: they are words of xerscope, no name of the project: emptied, the rows could not be told apart."""
+    table = lead_times((UP_TO_2, 9, 9, *BLANKS), (TO_4, 12, 9, *BLANKS), (TO_8, 40, 30, 5, 54, 95, 97))
+    assert Anonymizer().frame(table)["lead_time"].tolist() == [UP_TO_2, TO_4, TO_8]
 
 
 # --- Whatever the schedule -------------------------------------------------------------------------------------------

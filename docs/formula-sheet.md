@@ -2234,14 +2234,17 @@ flowchart TD
 
 - **Identifier**: `pace_of_project`: `forecast_finishes`, `already_due`, `forecast_not_in_baseline`,
   `actual_last_weeks`, `average_actual_rate`, `highest_actual_rate`, `highest_baseline_rate`,
-  `forecast_ratio`, `pace_reading`; `pace_by_part` adds `no_float_left` and `lowest_total_float_d`.
+  `forecast_ratio`, `pace_reading`; `pace_by_part` adds `no_float_left` and `lowest_total_float_d`;
+  `finishes_by_lead_time`: `by_the_date_pct`, `one_week_later_pct`, `two_weeks_later_pct`, `four_weeks_later_pct`.
 - **Shown**: **Completion rate** page, the sentence and section **The whole project**; section **By
   part of the work** for the same columns by WBS level 1 or by task code, with **Total float ≤ 0** and
   **Lowest total float (wd)**, which order the parts, those that read `Not enough history` named in one
   line under the table with their forecast finishes; downloads **Download CSV** and **Download the
   parts (CSV)**, which alone hold `already_due` and `forecast_ratio`. Section **Forecast against actual
   finishes** gives, per earlier update, `finished_then`, `forecast_finishes`, `actual_finishes` and
-  `actual_forecast_pct`, with **Download the past forecasts (CSV)**. Section **Tasks forecast to
+  `actual_forecast_pct`, with **Download the past forecasts (CSV)**; then, by lead time (`Up to 2 weeks`,
+  `2 to 4 weeks`, `4 to 8 weeks`), the share **Finished by the date**, **1 week later**, **2 weeks later**
+  and **4 weeks later**, with **Download the lead times (CSV)**. Section **Tasks forecast to
   finish** lists the tasks `forecast_finishes` counts, with its steps and **Download the tasks (CSV)**.
 - **Formula**: for the 4, 8 and 13 calendar weeks after the data date, `forecast_finishes` is the
   number of open activities with Finish on or before their end. `highest_actual_rate` is the most
@@ -2252,7 +2255,10 @@ flowchart TD
   update, `actual_finishes` is the number of actual finishes this update dates in that update's
   weeks, and `actual_forecast_pct` = 100 × `actual_finishes` / `forecast_finishes`: two counts,
   neither a BEI nor a PPC. `no_float_left` counts the forecast finishes whose total float in the file
-  is 0 or less.
+  is 0 or less. By lead time, calendar days from the data date of an earlier update to the Finish it gives
+  an open activity, each share is 100 × forecasts whose actual finish is at most 0, 7, 14 or 28 days after
+  that Finish / forecasts, for the Finish dates at least 28 days before the data date; blank under ten
+  different activities.
 - **Funnel**: activities of the update (30) → not milestones, not level of effort (25) → open (19)
   → counted: Finish within 4 weeks (5). Of the 25, 5 are finished on or before the data date and 1
   has a later actual finish, which the page counts apart.
@@ -2270,6 +2276,7 @@ flowchart TD
 - **Code**: `analysis/against_baseline/completion_rate/pace.py`, `pace_of_project`, `pace_by_part`, `pace_reading`;
   `analysis/against_baseline/completion_rate/asked_finishes.py`, `finishes_asked_funnel`;
   `analysis/against_baseline/completion_rate/past_promises.py`, `past_promises`, `promise_curves`;
+  `analysis/against_baseline/completion_rate/forecast_lead_times.py`, `past_forecasts`, `finishes_by_lead_time`;
   `analysis/schedule/finish_windows.py`.
 - **Deeper reading**: Formulas 4.
 

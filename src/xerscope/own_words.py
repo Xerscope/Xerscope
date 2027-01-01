@@ -107,6 +107,7 @@ PACE_READINGS = (  # analysis/against_baseline/completion_rate/pace.py
     "Fewer than 10 finishes", "Above the highest actual rate; no baseline", "Above the highest actual rate",
     "Above the highest actual and baseline rates",
 )  # fmt: skip
+LEAD_TIMES = ("Up to 2 weeks", "2 to 4 weeks", "4 to 8 weeks")  # .../completion_rate/forecast_lead_times.py
 
 # Columns of the other tables that hold nothing but these words.
 OWN_COLUMNS = {
@@ -124,6 +125,7 @@ OWN_COLUMNS = {
     "complete_pct_type": _one_of(*PCT_COMPLETE_TYPE),
     "rsrc_type": _one_of(*RSRC_TYPE),
     "pace_reading": _one_of(*PACE_READINGS),
+    "lead_time": _one_of(*LEAD_TIMES),
 }
 _STATUS = (*STATUS, *STATUS.values())
 # Columns naming a P6 enumeration, by P6's code or name: the model writes a code it does not know as the file does, so

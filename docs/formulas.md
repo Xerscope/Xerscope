@@ -685,6 +685,26 @@ are drawn (`PROMISES_DRAWN`): the first, the latest and six evenly spaced, the i
 beside the curve, the share and the eight are xerscope's. No average of the shares is made, and no correction of the
 forecast to come: that would be another forecast, with nothing to calibrate it. Pinned by tests/test_past_promises.py.
 
+*Past forecasts by lead time* (`past_forecasts(store, update, part)`, `finishes_by_lead_time(forecasts)`,
+`analysis/against_baseline/completion_rate/forecast_lead_times.py`), under the table above, with D the status date of the update shown:
+one forecast per update j dated before D and task it shows not complete with `finish > Dj`, milestones and LOE left out, the
+part of the task read in j. The days are calendar days, counted from day to day, the hours ignored.
+
+| Column | Formula |
+|---|---|
+| `lead_time` | day of `finish` − day of Dj: 0 to 14 `Up to 2 weeks`, 15 to 28 `2 to 4 weeks`, 29 to 56 `4 to 8 weeks`; nothing over 56 |
+| `forecasts` | forecasts of that lead time; a task forecast by several updates counts in each |
+| `different_tasks` | different tasks among them |
+| `by_the_date_pct`, `one_week_later_pct`, `two_weeks_later_pct`, `four_weeks_later_pct` | `100 × forecasts made / forecasts`, made when the day of `act_end_date` in the update shown is at most 0, 7, 14 and 28 days after the day of `finish`; blank under 10 different tasks |
+
+Only a `finish` at least 28 days before D is read: each had the same four weeks to be made, so a recent late task is not
+read as never finished. A task not complete in the update shown, or whose actual finish is after D, is late in every
+column. One no longer in that update, or complete there without an actual finish, is in no count: a line under the table
+gives their numbers, in different tasks. The table does not depend on the weeks picked. It describes past updates: no
+probability, no correction of the dates ahead. It is not BEI, which reads the baseline's dates. The lead times, the
+28 days and the ten tasks are xerscope's. Pinned by tests/test_forecast_lead_times.py and
+tests/test_forecast_lead_times_page.py.
+
 **Progress delta** (`progress_delta(prev, cur, baseline)`), per activity of either update:
 
 | Column | Formula |
