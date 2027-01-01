@@ -15,8 +15,8 @@ def parsed(found: list[Item]) -> list[Expr]:
 
 
 class _Parser:
-    """conj = disj {[AND] disj}; disj = unary {OR unary}; unary = NOT unary | primary;
-    primary = "(" conj [")"] | atom. Each method returns (position, expression) or None."""
+    """conjunction = disjunction {[AND] disjunction}; disjunction = unary {OR unary}; unary = NOT unary | primary;
+    primary = "(" conjunction [")"] | atom. Each method returns (position, expression) or None."""
 
     def __init__(self, found: list[Item]):
         self.items = found
@@ -29,23 +29,23 @@ class _Parser:
     def top(self) -> list[tuple[int, Expr]]:
         found: list[tuple[int, Expr]] = []
         while self.at < len(self.items):
-            found += self.conj()
+            found += self.conjunction()
             if self.peek() == "rp":  # a stray ")" at the top
                 self.at += 1
         return found
 
-    def conj(self) -> list[tuple[int, Expr]]:
+    def conjunction(self) -> list[tuple[int, Expr]]:
         found = []
         while self.peek() not in (None, "rp"):
             if self.peek() in ("and", "or"):  # "and" joins; an "or" with nothing before it is let go
                 self.at += 1
                 continue
-            part = self.disj()
+            part = self.disjunction()
             if part is not None:
                 found.append(part)
         return found
 
-    def disj(self) -> tuple[int, Expr] | None:
+    def disjunction(self) -> tuple[int, Expr] | None:
         first = self.unary()
         parts = [first] if first else []
         while self.peek() == "or":
@@ -79,7 +79,7 @@ class _Parser:
         self.depth += 1
         if self.depth > MAX_DEPTH:
             raise RecursionError
-        inside = self.conj()
+        inside = self.conjunction()
         self.depth -= 1
         self.at += self.peek() == "rp"
         return (inside[0][0], And(tuple(expr for _, expr in inside))) if inside else None

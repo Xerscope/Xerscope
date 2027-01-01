@@ -67,8 +67,8 @@ def int_01_recalculated(context) -> RuleOutput:
     """
     try:
         comparison = compare_with_stored(context.snapshot)
-    except ScheduleError as exc:  # a loop, or a duration / lag the engine cannot place
-        return _not_scheduled(exc)
+    except ScheduleError as error:  # a loop, or a duration / lag the engine cannot place
+        return _not_scheduled(error)
     comparison = comparison[comparison["field"].isin(STORED_FIELDS) & comparison["stored"].notna()]
     funnel = _tasks_with_stored_values(context.snapshot, comparison)
     if comparison.empty:
@@ -295,8 +295,8 @@ def int_07_unsatisfied_constraints(context) -> RuleOutput:
     """
     try:
         dates = schedule(context.snapshot).frame
-    except ScheduleError as exc:  # a loop, or a duration / lag the engine cannot place
-        return _not_scheduled(exc)
+    except ScheduleError as error:  # a loop, or a duration / lag the engine cannot place
+        return _not_scheduled(error)
     funnel = _open_tasks_recalculated(context.snapshot, dates)
     activities = funnel.rows
     findings = _judged_constraints(context.snapshot, activities, dates)
@@ -387,8 +387,8 @@ def int_08_unsatisfied_relationships(context) -> RuleOutput:
     """
     try:
         dates = schedule(context.snapshot).frame
-    except ScheduleError as exc:  # a loop, or a duration / lag the engine cannot place
-        return _not_scheduled(exc)
+    except ScheduleError as error:  # a loop, or a duration / lag the engine cannot place
+        return _not_scheduled(error)
     tasks = context.snapshot.by_code
     read = _ReadDates(
         start=tasks["act_start_date"].combine_first(pd.to_datetime(dates["es"])),
@@ -474,8 +474,8 @@ def int_03_assignments_recalculated(context) -> RuleOutput:
     """
     try:
         comparison = compare_assignments(context.snapshot)
-    except ScheduleError as exc:  # a loop, or a duration / lag the engine cannot place
-        return _not_scheduled(exc)
+    except ScheduleError as error:  # a loop, or a duration / lag the engine cannot place
+        return _not_scheduled(error)
     comparison = comparison[comparison["stored"].notna()]
     if comparison.empty:
         return RuleOutput(

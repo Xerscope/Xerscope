@@ -205,8 +205,8 @@ def _head(data: dict, where: str) -> dict:
             raise ValueError(f"{where}: [standard] {key} must be a string, got {head[key]!r}")
     try:
         _check_lengths(head)
-    except ValueError as exc:
-        raise ValueError(f"{where}: [standard] {exc}") from None
+    except ValueError as error:
+        raise ValueError(f"{where}: [standard] {error}") from None
     if not _ID.match(head["id"]):
         raise ValueError(f"{where}: [standard] id {head['id']!r}: letters, digits, '.', '_' and '-' only")
     return head
@@ -234,8 +234,8 @@ def parse_standard(data: dict, path: str = "") -> Standard:
             raise ValueError(f"{where}: metric #{number}: expected a [[metric]] table, got {entry!r}")
         try:
             metrics.append(_parse_metric(entry, head["name"], seen_ids))
-        except ValueError as exc:
-            raise ValueError(f"{where}: metric #{number} ({entry.get('id', '?')}): {exc}") from None
+        except ValueError as error:
+            raise ValueError(f"{where}: metric #{number} ({entry.get('id', '?')}): {error}") from None
     if not metrics:
         raise ValueError(f"{where}: no [[metric]] defined")
     return Standard(head["id"], head["name"], tuple(metrics), head.get("description", ""), head.get("source", ""), path)
@@ -258,12 +258,12 @@ def loads_standard(text: str | bytes, name: str = "uploaded.toml") -> Standard:
         if isinstance(text, bytes):
             text = decode(text)
         data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"{name}: invalid TOML: {exc}") from None
+    except tomllib.TOMLDecodeError as error:
+        raise ValueError(f"{name}: invalid TOML: {error}") from None
     except RecursionError:  # thousands of nested inline tables: tomllib recurses once per level
         raise ValueError(f"{name}: TOML too deeply nested") from None
-    except ValueError as exc:  # bytes that are not UTF-8 nor UTF-16, an integer of more than 4300 digits
-        raise ValueError(f"{name}: {exc}") from None
+    except ValueError as error:  # bytes that are not UTF-8 nor UTF-16, an integer of more than 4300 digits
+        raise ValueError(f"{name}: {error}") from None
     return parse_standard(data, name)
 
 

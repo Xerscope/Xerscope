@@ -49,10 +49,10 @@ def _read_tables(file: Path) -> tuple[dict, str]:
     """Return the tables of a lexicon file (none when it cannot be read) and what is wrong with it."""
     try:
         data = tomllib.loads(file.read_text(encoding="utf-8"))
-    except UnicodeDecodeError as exc:  # its message quotes the byte
-        return {}, f"not UTF-8 at byte {exc.start}"
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        return {}, str(exc)
+    except UnicodeDecodeError as error:  # its message quotes the byte
+        return {}, f"not UTF-8 at byte {error.start}"
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        return {}, str(error)
     except RecursionError:
         return {}, "TOML too deeply nested"
     unknown = data.keys() - {"group", "refuse"}  # named, and the rest is read

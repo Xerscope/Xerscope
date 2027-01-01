@@ -355,8 +355,8 @@ def _p6_export(p6_csv: str):
 
     try:
         return diagnostic.read_p6_export(p6_csv, Path(p6_csv).read_bytes())
-    except ValueError as exc:
-        fail(f"{p6_csv}: {exc}")
+    except ValueError as error:
+        fail(f"{p6_csv}: {error}")
 
 
 def _p6_export_columns(p6_csv: str, export, named: list[str]) -> dict:

@@ -228,7 +228,7 @@ def test_a_check_that_errors_is_counted_as_an_error_not_as_not_applicable(app, m
         raise ValueError("rule failed")
 
     name = builtin_standards()["P6"]["P6-01"].rule
-    monkeypatch.setitem(RULES, name, replace(RULES[name], fn=boom))
+    monkeypatch.setitem(RULES, name, replace(RULES[name], function=boom))
     app.switch_page("views/health.py").run()
     app.get("button_group")[0].set_value("P6").run()
     _ok(app)

@@ -105,8 +105,8 @@ try:
         baseline,
         p6_standard,
     )
-except ScheduleError as exc:
-    ui.notices([ui.Notice("This file cannot be scheduled.", ui.md_text(exc), "error")])
+except ScheduleError as error:
+    ui.notices([ui.Notice("This file cannot be scheduled.", ui.md_text(error), "error")])
     st.stop()
 
 with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=True, key="debug_options"):
@@ -486,8 +486,8 @@ with st.expander("10 · PV against a P6 export", key="debug_pv_p6"):
         content = upload.getvalue()
         try:
             raw = diagnostic.read_p6_export(upload.name, content)
-        except ValueError as exc:
-            st.error(ui.md_text(exc), icon=":material/block:")
+        except ValueError as error:
+            st.error(ui.md_text(error), icon=":material/block:")
             raw = None
         if raw is not None:
             columns = diagnostic.p6_export_columns(raw)
@@ -656,8 +656,8 @@ with st.expander(
     )
     if ask_vocabulary.open:
         ask_variants_table()
-    for error in lexicon_and_errors()[1]:  # curated/ files skipped, refusals that cannot apply
-        st.warning(ui.md_text(_where(error)))
+    for file_error in lexicon_and_errors()[1]:  # curated/ files skipped, refusals that cannot apply
+        st.warning(ui.md_text(_where(file_error)))
 
 
 with st.expander("15 · Fields of a source file (every %T table and %F field, as written)", key="debug_file_fields"):

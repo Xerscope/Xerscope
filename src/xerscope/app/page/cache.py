@@ -128,8 +128,8 @@ class ScoreJob:
             results: list[CheckResult] | str
             try:
                 results = run_standard(standard, context, stopped=lambda: self.cancelled)
-            except Exception as exc:  # noqa: BLE001 - shown as an error on the Overview, not lost
-                results = str(exc)
+            except Exception as error:  # noqa: BLE001 - shown as an error on the Overview, not lost
+                results = str(error)
             if self.cancelled:
                 break  # computed for another data set or baseline: not kept
             self.results[key] = results

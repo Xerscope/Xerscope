@@ -77,9 +77,9 @@ def baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str,
         # what the window picked in the file; else, in a P6 XML export, the baseline the latest update names
         pointer = file_project(source) or held_baseline_id(source, store.latest.file_baseline.proj_id)
         snapshot = parsed_snapshot(*source, project_id=pointer)
-    except XerError as exc:
+    except XerError as error:
         ui.notices(
-            [ui.Notice("The baseline file cannot be read: no figure against it.", ui.md_text(exc), "error")], sidebar
+            [ui.Notice("The baseline file cannot be read: no figure against it.", ui.md_text(error), "error")], sidebar
         )
         return None
     if is_pmxml(source[1]):

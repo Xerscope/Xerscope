@@ -238,7 +238,7 @@ def test_a_rule_that_raises_marks_its_metric_in_error_and_the_others_run(monkeyp
     def boom(context, **params):
         raise RuntimeError("boom")
 
-    broken = replace(RULES["lag"], fn=boom)
+    broken = replace(RULES["lag"], function=boom)
     monkeypatch.setitem(RULES, "lag", broken)
     standard = std(
         '[[metric]]\nid = "M1"\nname = "m"\nrule = "lag"\ntarget = "<= 0%"\n'

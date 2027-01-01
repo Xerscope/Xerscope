@@ -221,9 +221,9 @@ def test_linking_renames_the_tasks_of_the_baseline_file_too_so_the_checks_counti
     update = snap([todo("A", guid="g1", **done), todo("B2", guid="g2", **done)], data_date="2026-03-16 08:00")
     linked = relinked(baseline, update)
     assert sorted(linked.snapshot.activities["task_code"]) == ["A", "B2"]
-    p6_13 = RULES["p6_13_bei"].fn(AnalysisContext(update, None, linked))
+    p6_13 = RULES["p6_13_bei"].function(AnalysisContext(update, None, linked))
     assert (p6_13.numerator, p6_13.denominator) == (2, 2) and "no longer" not in p6_13.note
-    bei = RULES["bei"].fn(AnalysisContext(update, None, linked), due_from="baseline")
+    bei = RULES["bei"].function(AnalysisContext(update, None, linked), due_from="baseline")
     assert (bei.numerator, bei.denominator) == (2, 2)
 
 

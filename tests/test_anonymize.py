@@ -763,7 +763,7 @@ def test_an_error_message_naming_a_calendar_leaves_with_the_name_hidden(monkeypa
     def fails(context, **params):
         raise ValueError(f"calendar {CALENDAR_NAME!r} has no working time")
 
-    monkeypatch.setitem(RULES, metric.rule, replace(RULES[metric.rule], fn=fails))
+    monkeypatch.setitem(RULES, metric.rule, replace(RULES[metric.rule], function=fails))
     result = run_metric(metric, AnalysisContext(build_snapshot(raw)))
     assert result.status == "error" and CALENDAR_NAME in result.note
     text = Anonymizer.from_raws([raw]).csv(results_frame([result])).decode("utf-8-sig")

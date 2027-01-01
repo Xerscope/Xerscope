@@ -62,7 +62,7 @@ COLUMNS = (
     "RSRC.rsrc_short_name",
     "RSRC.rsrc_name",
 )
-GROUPED = tuple(c for c in COLUMNS if c != "TASK.task_code")  # Activity IDs are never variants
+GROUPED = tuple(column for column in COLUMNS if column != "TASK.task_code")  # Activity IDs are never variants
 Terms = dict[str, tuple[set[str], set[str]]]  # column: (words, abbreviated)
 
 

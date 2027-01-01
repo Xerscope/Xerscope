@@ -387,8 +387,8 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     """
     try:
         typed = pd.read_csv(upload, dtype=str).rename(columns=str.strip)
-    except (ValueError, UnicodeDecodeError) as exc:
-        ui.notices([ui.Notice("This CSV cannot be read.", ui.md_text(exc), "error")])
+    except (ValueError, UnicodeDecodeError) as error:
+        ui.notices([ui.Notice("This CSV cannot be read.", ui.md_text(error), "error")])
         return None
     missing = {"id", "found", "total"} - set(typed.columns)
     if missing:
@@ -396,8 +396,8 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
         return None
     try:
         counts = checked_counts(typed)
-    except ValueError as exc:
-        st.error(ui.md_text(exc))
+    except ValueError as error:
+        st.error(ui.md_text(error))
         return None
     counts = _with_ids_of(counts, got["id"])
     _show_lines_not_compared(counts, got["id"])

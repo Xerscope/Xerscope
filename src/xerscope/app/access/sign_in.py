@@ -188,16 +188,16 @@ def readers_allowed(path: Path) -> set[str]:
     file allows nobody, and so does a quote outside a comment, which may join lines there. Any other line that
     is not one ``sub`` (a comma, a trailing comment, an email) is ignored. Both are logged by line number.
     """
-    subs, ignored, quoted = set(), [], []
+    readers, ignored, quoted = set(), [], []
     for number, value in _data_lines(path):
         if '"' in value:
             quoted.append(number)
         elif SUB.fullmatch(value):
-            subs.add(value.lower())
+            readers.add(value.lower())
         else:
             ignored.append(number)
     _report_bad_lines(path, ignored, quoted)
-    return set() if quoted else subs
+    return set() if quoted else readers
 
 
 def _data_lines(path: Path) -> list[tuple[int, str]]:

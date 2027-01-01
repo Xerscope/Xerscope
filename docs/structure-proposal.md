@@ -125,7 +125,7 @@ src/xerscope/
 │   ├── explain.py                   ~ L1-313: CheckResult -> Explanation, critical_definition
 │   ├── readings.py                  + L314-981: source constants, SPI_WINDOW_READING, *_READING, READINGS, schedule_reading
 │   ├── cpm.py                       ~ (opt) without critical_path_test, see PR 14
-│   ├── critical_path.py             + (opt) critical_path_test, CptResult, _DelayOutcome and helpers (cpm.py:2268-2497)
+│   ├── critical_path.py             + (opt) critical_path_test, CriticalPathTest, _DelayOutcome and helpers (cpm.py:2268-2497)
 │   ├── baseline.py, populations.py, wbs.py, task_filters.py, resource_placement.py,
 │   │   rules.py, standards.py, checks.py, audit.py, integrity.py, evm.py, progress.py,
 │   │   changelog.py, forensics.py, longest_path.py, baseline_resolution.py, query.py   =

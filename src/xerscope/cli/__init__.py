@@ -88,11 +88,11 @@ def _run_command(argv: list[str] | None) -> int:
     """Read the arguments, run the command they name and return its exit code."""
     args = _argument_parser().parse_args(argv)
     try:
-        return args.fn(args)
-    except (ValueError, OSError) as exc:
+        return args.run(args)
+    except (ValueError, OSError) as error:
         # an unusable input is a message, not a traceback: XerError and DuplicateDataDate, an invalid
         # standard, pandas.errors.ParserError and pyarrow.lib.ArrowInvalid are ValueError subclasses
-        fail(str(exc))
+        fail(str(error))
 
 
 def _argument_parser() -> argparse.ArgumentParser:
@@ -102,5 +102,5 @@ def _argument_parser() -> argparse.ArgumentParser:
     for name, (help_text, add_arguments, run) in COMMANDS.items():
         command_parser = subparsers.add_parser(name, help=help_text)
         add_arguments(command_parser)
-        command_parser.set_defaults(fn=run)
+        command_parser.set_defaults(run=run)
     return parser

@@ -313,8 +313,8 @@ class Composer:
         """Pass the word that opens a range: "du", "de", "from", an article."""
         if self.end is not None and self._has_next_word(OPENERS):
             return
-        nxt = self._peek()
-        if nxt is not None and nxt[2] == "prep" and self._said(nxt) in ("from", "from the", "le"):
+        following = self._peek()
+        if following is not None and following[2] == "prep" and self._said(following) in ("from", "from the", "le"):
             self._next("prep")
 
     def _can_open_a_range(self, end: _End) -> bool:
@@ -329,8 +329,12 @@ class Composer:
         """Take the word that joins the two ends of a range; return whether one stood there."""
         if self._has_next_word(JOINERS):
             return True
-        nxt = self._peek()
-        is_until = nxt is not None and nxt[2] == "prep" and self._said(nxt) in ("until", "jusqu au", "jusqu a")
+        following = self._peek()
+        is_until = (
+            following is not None
+            and following[2] == "prep"
+            and self._said(following) in ("until", "jusqu au", "jusqu a")
+        )
         return is_until and self._next("prep") is not None
 
     def _has_next_word(self, words: tuple[str, ...]) -> bool:

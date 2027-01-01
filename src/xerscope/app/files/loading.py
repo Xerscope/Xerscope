@@ -329,8 +329,8 @@ def _apply_file_choices(store: SnapshotStore) -> SnapshotStore:
         return _refuse_picks(snapshots, store, f"{undated[0]}: the project picked has no status date")
     try:
         picked = SnapshotStore(snapshots)
-    except DuplicateDataDate as exc:
-        return _refuse_picks(snapshots, store, str(exc))
+    except DuplicateDataDate as error:
+        return _refuse_picks(snapshots, store, str(error))
     st.session_state.pop("pick_error", None)
     st.session_state["store"] = picked
     return picked

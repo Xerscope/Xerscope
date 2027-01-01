@@ -48,9 +48,9 @@ def run_metric(metric: Metric, context: AnalysisContext) -> CheckResult:
     if metric.needs_baseline and context.baseline is None:
         return CheckResult(metric, "n/a", note="needs a baseline", baseline=name.in_full, against=name.short)
     try:
-        output = RULES[metric.rule].fn(context, **metric.params)
-    except Exception as exc:  # noqa: BLE001 - reported in the result
-        note = f"{type(exc).__name__}: {exc}"
+        output = RULES[metric.rule].function(context, **metric.params)
+    except Exception as error:  # noqa: BLE001 - reported in the result
+        note = f"{type(error).__name__}: {error}"
         return CheckResult(metric, "error", note=note, baseline=name.in_full, against=name.short)
     return _judged_result(metric, output, name)
 

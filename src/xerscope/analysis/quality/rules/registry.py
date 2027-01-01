@@ -79,7 +79,7 @@ class Rule:
     """One registered rule: its function, its unit and the words of its docstring."""
 
     name: str
-    fn: Callable[..., RuleOutput]
+    function: Callable[..., RuleOutput]
     unit: Unit
     doc: str  # the method text: the docstring without its header
     needs_baseline: bool = False
@@ -92,7 +92,7 @@ class Rule:
     @property
     def params(self) -> dict[str, object]:
         """The parameters and their defaults, in the order of the signature (``context`` left out)."""
-        signature = inspect.signature(self.fn)
+        signature = inspect.signature(self.function)
         return {name: parameter.default for name, parameter in list(signature.parameters.items())[1:]}
 
     def validate(self, params: dict) -> None:
@@ -102,7 +102,7 @@ class Rule:
         names), so a bad standard is refused before any check runs.
         """
         check_names(self.name, self.params, params)
-        check_types(self.name, typing.get_type_hints(self.fn), params)
+        check_types(self.name, typing.get_type_hints(self.function), params)
         check_vocabulary(self.name, params)
         check_unread(self.name, params)
         settings = {**self.params, **params}  # what the rule will run with

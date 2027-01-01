@@ -18,8 +18,8 @@ def index_pmxml(data: bytes | DiskFile, source: str) -> PmxmlIndex:
         return _index_of(scan_export(data, LISTED_FIELDS))
     except NotPlain:
         return index_by_parsing(data, source)
-    except OSError as exc:
-        raise unreadable_file_error(source, exc) from exc
+    except OSError as error:
+        raise unreadable_file_error(source, error) from error
 
 
 def _index_of(scan: Scan) -> PmxmlIndex:

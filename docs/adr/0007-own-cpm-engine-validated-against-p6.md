@@ -140,7 +140,7 @@ observed not explained, sub-minute rounding), and "Proof: get an oracle for what
 ## References
 
 - `src/xerscope/analysis/cpm.py`: `schedule`, `Options`, `Schedule`, `compare_with_stored`,
-  `compare_assignments`, `loop_members`, `CycleError`, `critical_path_test`, `CptResult`.
+  `compare_assignments`, `loop_members`, `CycleError`, `critical_path_test`, `CriticalPathTest`.
 - `src/xerscope/analysis/resource_placement.py`: `place_forward`, `place_backward`,
   `assignment_late_dates`.
 - `src/xerscope/analysis/integrity.py`; `src/xerscope/analysis/dcma/fourteen_point.py:dcma_12_critical_path_test`;

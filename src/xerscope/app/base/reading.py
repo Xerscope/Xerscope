@@ -36,11 +36,13 @@ def worker_count(files: int) -> int:
     return max(1, min(wanted, os.cpu_count() or 1, files))
 
 
-def error_text(name: str, exc: Exception) -> str:
+def error_text(name: str, error: Exception) -> str:
     """The sidebar line of a file that could not be read: the message, named by the file once (an
     XerError names it already). An error without a message gives its cause: memory, else the type's name."""
-    cause_without_message = "not enough memory to read the file" if isinstance(exc, MemoryError) else type(exc).__name__
-    text = str(exc) or cause_without_message
+    cause_without_message = (
+        "not enough memory to read the file" if isinstance(error, MemoryError) else type(error).__name__
+    )
+    text = str(error) or cause_without_message
     return text if text.startswith(f"{name}:") else f"{name}: {text}"
 
 
@@ -59,8 +61,8 @@ def read_update(
             snapshot = parse(data, name=name, project_id=chosen_project)
             cache[(name, digest, chosen_project)] = snapshot
         return name, snapshot, cache
-    except Exception as exc:  # noqa: BLE001 - the error is shown for that file, the others load
-        return name, error_text(name, exc), {}
+    except Exception as error:  # noqa: BLE001 - the error is shown for that file, the others load
+        return name, error_text(name, error), {}
 
 
 def store_of(results: Iterable[tuple[str, Snapshot | str]]) -> tuple[SnapshotStore | None, list[str]]:
@@ -78,8 +80,8 @@ def store_of(results: Iterable[tuple[str, Snapshot | str]]) -> tuple[SnapshotSto
         return None, errors
     try:
         return SnapshotStore(snapshots), errors
-    except DuplicateDataDate as exc:
-        return None, [*errors, f"{exc}. Untick the others."]
+    except DuplicateDataDate as error:
+        return None, [*errors, f"{error}. Untick the others."]
 
 
 def _handed_back(future: Future) -> list[tuple[str, Snapshot | str, dict]]:

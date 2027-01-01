@@ -63,7 +63,7 @@ download(
         ("export_anonymised", table_format), zip_tables, store, table_format, anonymous.frame, baseline=False
     ),
     prepare_key="powerbi",
-    anon_file_name=f"xerscope_{table_format}.zip",  # the project code would name the project
+    anonymous_file_name=f"xerscope_{table_format}.zip",  # the project code would name the project
     type="primary",
 )
 

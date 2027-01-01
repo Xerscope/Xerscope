@@ -136,10 +136,10 @@ def weeks_in_window(weeks: pd.DataFrame, data_date: pd.Timestamp, days: int = 28
     ``weeks``: one row per week, ``week_start`` to ``data_date``. Days are compared, not hours. Empty
     without such an update.
     """
-    upto = weeks[weeks["data_date"] <= data_date]
+    weeks_so_far = weeks[weeks["data_date"] <= data_date]
     too_recent_from = data_date.normalize() - pd.Timedelta(days=days - 1)
-    early_enough_starts = upto.loc[upto["week_start"] < too_recent_from, "week_start"]
-    return upto[upto["week_start"] >= early_enough_starts.max()]
+    early_enough_starts = weeks_so_far.loc[weeks_so_far["week_start"] < too_recent_from, "week_start"]
+    return weeks_so_far[weeks_so_far["week_start"] >= early_enough_starts.max()]
 
 
 def moving_window(gains: pd.DataFrame, data_date: pd.Timestamp, days: int = 28) -> pd.Series | None:
@@ -203,9 +203,9 @@ def gains_since_first(gains: pd.DataFrame, data_date: pd.Timestamp) -> pd.Series
     A week read before the plan starts has no ES and is left out. ``weeks`` of ``weekly_gains`` are loaded,
     ``weeks_read`` are summed.
     """
-    upto = gains[gains["data_date"] <= data_date]
-    read = upto.dropna(subset=GAIN_COLUMNS)
-    return pd.Series({**read[GAIN_COLUMNS].astype(float).sum(), "weeks": len(upto), "weeks_read": len(read)})
+    weeks_so_far = gains[gains["data_date"] <= data_date]
+    read = weeks_so_far.dropna(subset=GAIN_COLUMNS)
+    return pd.Series({**read[GAIN_COLUMNS].astype(float).sum(), "weeks": len(weeks_so_far), "weeks_read": len(read)})
 
 
 def spi_of_weeks(weeks: pd.DataFrame) -> float | None:

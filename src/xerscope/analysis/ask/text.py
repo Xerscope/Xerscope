@@ -31,7 +31,7 @@ STOP = frozenset(_STOP_WORDS.split())
 # A word is letters and digits of any alphabet, as the file writes it: "10Ω", "КЖ1", "3号楼". It keeps the vowel signs
 # that South and South-East Asian scripts (U+0900 to U+17FF) write as combining marks, which \w leaves out: without
 # them "हिन्दी" is cut into pieces.
-_MARKS = "".join(c for c in map(chr, range(0x0900, 0x1800)) if unicodedata.category(c).startswith("M"))
+_MARKS = "".join(sign for sign in map(chr, range(0x0900, 0x1800)) if unicodedata.category(sign).startswith("M"))
 _WORD = rf"[^\W_](?:[^\W_]|[{_MARKS}])*"
 
 # Its parts, one alphabet each: "泵P101安装" holds "p101", "Φ200" holds "200"

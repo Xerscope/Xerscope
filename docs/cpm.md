@@ -563,12 +563,12 @@ and no expected finish downstream gave up remaining duration. Fail = those end p
 not move (nothing follows the delayed finish, or a mandatory date or a link that binds
 nothing stops the delay), or an expected finish absorbs part of it; the note names the
 mandatory-constrained activities and the expected finishes that may hold it back
-(`CptResult.blocking`).
+(`CriticalPathTest.blocking`).
 
 A Finish On, Finish On or After or Mandatory Finish date may set the delayed activity's plain
 finish and take part of the delay (its finish moves less than the delay). The note then says
 how many working days the date absorbed, the delay less that move, and claims no calendar
-effect; the verdict is unchanged, and `CptResult.held_task` names the activity to trace.
+effect; the verdict is unchanged, and `CriticalPathTest.held_task` names the activity to trace.
 
 ## Not modelled
 

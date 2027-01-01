@@ -62,7 +62,7 @@ def test_a_line_a_rule_quotes_from_p6_is_written_as_p6_writes_it(standard_name):
         (metric["id"], line)
         for metric in metrics_of(standard_name)
         if metric["id"] in QUOTING[standard_name]
-        for line in QUOTED_LINE.findall(" ".join(RULES[metric["rule"]].fn.__doc__.split()))
+        for line in QUOTED_LINE.findall(" ".join(RULES[metric["rule"]].function.__doc__.split()))
     ]
     assert quoted
     assert [(metric_id, line) for metric_id, line in quoted if line not in written] == []

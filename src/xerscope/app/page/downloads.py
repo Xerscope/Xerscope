@@ -130,10 +130,10 @@ def fetch(
         if built is None:
             return None
         return Fetched(anonymised(built), "", True)
-    except LeakError as exc:
-        return Fetched(None, str(exc), True)
-    except XerError as exc:
-        return Fetched(None, ui.md_text(exc), True)
+    except LeakError as error:
+        return Fetched(None, str(error), True)
+    except XerError as error:
+        return Fetched(None, ui.md_text(error), True)
 
 
 def hold(session: MutableMapping, slot: str, tag: object, fetched: Fetched) -> None:
@@ -185,7 +185,7 @@ def download(
     key: str | None = None,
     prepare_key: str | None = None,
     sources: Iterable[str] | None = None,
-    anon_file_name: str | None = None,
+    anonymous_file_name: str | None = None,
     **button,
 ) -> None:
     """Show a download under the sidebar switch.
@@ -203,7 +203,7 @@ def download(
     ):
         fetched = fetch(st.session_state, plain, anonymised, sources, prepare=True)
     if fetched is not None:
-        name = anon_file_name if fetched.anonymised and anon_file_name else file_name
+        name = anonymous_file_name if fetched.anonymised and anonymous_file_name else file_name
         show_download(fetched, label, name, mime, key=key, **button)
 
 

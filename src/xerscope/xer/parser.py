@@ -123,8 +123,8 @@ def _decode_wide(data: bytes, encoding: str) -> tuple[str, str]:
     """Return the text of a file that starts with a UTF-16 or UTF-32 byte order mark, or refuse it."""
     try:
         return data.decode(encoding), encoding
-    except UnicodeDecodeError as exc:
-        raise XerError(f"file starts with a {encoding.upper()} byte order mark but does not decode as it") from exc
+    except UnicodeDecodeError as error:
+        raise XerError(f"file starts with a {encoding.upper()} byte order mark but does not decode as it") from error
 
 
 def _decode_marked_utf8(data: bytes) -> tuple[str, str]:

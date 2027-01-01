@@ -135,8 +135,8 @@ def export_baseline_or_none(export: tuple[str, bytes | DiskFile, PmxmlIndex], ba
     """Return one baseline of the export (``_export_baseline``); None, recorded for the sidebar, if unreadable."""
     try:
         return _export_baseline(export, baseline_id)
-    except XerError as exc:  # this update has none, the sidebar says why
-        st.session_state.setdefault("_export_read_errors", {})[baseline_id] = str(exc)
+    except XerError as error:  # this update has none, the sidebar says why
+        st.session_state.setdefault("_export_read_errors", {})[baseline_id] = str(error)
         return None
 
 

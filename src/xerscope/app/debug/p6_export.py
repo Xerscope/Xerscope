@@ -64,8 +64,8 @@ def read_p6_export(name: str, content: bytes) -> pd.DataFrame:
         raise ValueError("Only .csv exports are read: save the P6 view as CSV.")
     try:
         return _export_table(_csv_cells(_decoded(content)))
-    except (UnicodeDecodeError, ValueError, csv.Error, pd.errors.ParserError, pd.errors.ParserWarning) as exc:
-        raise ValueError("The file cannot be read as a CSV table.") from exc
+    except (UnicodeDecodeError, ValueError, csv.Error, pd.errors.ParserError, pd.errors.ParserWarning) as error:
+        raise ValueError("The file cannot be read as a CSV table.") from error
 
 
 def _decoded(content: bytes) -> str:

@@ -4,11 +4,11 @@ Each phrase is folded (lower case, no accent), in English and in French ("" when
 same). A phrase that holds a negation ("not started",
 "non démarré") is a phrase, matched before the NOT operator (longest first).
 
-    query   = conj ;
-    conj    = disj , { [ AND ] , disj } ;      juxtaposition is AND
-    disj    = unary , { OR , unary } ;         OR binds tighter than AND: "critical or complete
-    unary   = NOT , unary | primary ;          in civil works" = (critical | complete) & CIV
-    primary = "(" , conj , [ ")" ] | atom ;
+    query       = conjunction ;
+    conjunction = disjunction , { [ AND ] , disjunction } ;   juxtaposition is AND
+    disjunction = unary , { OR , unary } ;   OR binds tighter than AND: "critical or complete
+    unary       = NOT , unary | primary ;    in civil works" = (critical | complete) & CIV
+    primary     = "(" , conjunction , [ ")" ] | atom ;
 
 Every atom is a set of activities (``funnel.mask``); NOT is the complement in the page's
 population, OR the union, AND the intersection (``proposals``; docs/architecture.md, Ask)."""
@@ -84,7 +84,7 @@ OPEN_PHRASES = {
 CATEGORY_PHRASES = {  # the categories of viz.gantt.CATEGORY_ORDER; "complete" is read as the status
     "Near critical": {
         "en": ["near critical", "sub critical"],
-        "fr": [f"{a} critique{s}" for a in ("quasi", "presque", "sous") for s in ("", "s")],
+        "fr": [f"{almost} critique{plural}" for almost in ("quasi", "presque", "sous") for plural in ("", "s")],
     },
     "Critical": {"en": ["critical", "critical path"], "fr": ["critique", "critiques", "chemin critique"]},
     "Normal": {"en": ["normal", "with float"], "fr": ["normale", "normales", "normaux", "avec marge"]},
@@ -147,7 +147,7 @@ COMPARISONS = {
         "en": ["<", "less than", "lower than", "fewer than", "shorter than", "under", "below"],
         "fr": [
             *_forms(("inferieur",), before=""),
-            *(f"{w} a" for w in _forms(("inferieur",))),
+            *(f"{form} a" for form in _forms(("inferieur",))),
             "moins de",
             "moins que",
             "sous",
@@ -158,7 +158,7 @@ COMPARISONS = {
         "en": [">", "more than", "greater than", "higher than", "longer than", "over", "above", "exceeding"],
         "fr": [
             *_forms(("superieur",)),
-            *(f"{w} a" for w in _forms(("superieur",))),
+            *(f"{form} a" for form in _forms(("superieur",))),
             "plus de",
             "plus que",
             "au dessus de",
@@ -264,14 +264,16 @@ CONSTRAINTS = {  # P6 Professional sets (101248): see analysis/quality/p6/check_
     "hard": {
         "en": ["hard constraint", "hard constraints", "mandatory constraint", "mandatory constraints"],
         "fr": [
-            f"{c} {a}"
-            for c in ("contrainte", "contraintes")
-            for a in ("dure", "dures", "forte", "fortes", "imperative", "imperatives")
+            f"{constraint} {hard}"
+            for constraint in ("contrainte", "contraintes")
+            for hard in ("dure", "dures", "forte", "fortes", "imperative", "imperatives")
         ],
     },
     "soft": {
         "en": ["soft constraint", "soft constraints"],
-        "fr": [f"{c} {a}" for c in ("contrainte", "contraintes") for a in ("souple", "souples")],
+        "fr": [
+            f"{constraint} {soft}" for constraint in ("contrainte", "contraintes") for soft in ("souple", "souples")
+        ],
     },
 }
 LOGIC = {

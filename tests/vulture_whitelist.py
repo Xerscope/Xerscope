@@ -10,7 +10,7 @@ from xml.parsers.expat import XMLParserType
 
 from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.schedule.baseline_resolution import Resolution
-from xerscope.analysis.schedule.cpm import CptResult
+from xerscope.analysis.schedule.cpm import CriticalPathTest
 from xerscope.app.base.glossary import unknown_acronyms
 from xerscope.app.page.downloads import anonymizers_built
 from xerscope.app.remote_server import app
@@ -29,7 +29,7 @@ _ = [
     XMLParserType.CharacterDataHandler,
     XMLParserType.StartDoctypeDeclHandler,
     # Result fields read by the tests on purpose: the contract the tests pin, not read by the app.
-    CptResult.shift_h,  # tests/test_cpm.py, tests/test_reference.py
+    CriticalPathTest.shift_h,  # tests/test_cpm.py, tests/test_reference.py
     Resolution.is_exact,  # tests/test_baseline_resolution.py
     # A field shown by the Debug page through dataclasses.fields(XmlBaseline) (app/baseline/xml_baselines.py).
     XmlBaseline.original_project_id,

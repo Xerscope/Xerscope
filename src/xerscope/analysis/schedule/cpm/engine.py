@@ -147,12 +147,12 @@ def _refusing_dates_out_of_range(read: Callable):
         return read()
     except ScheduleError:
         raise
-    except (OverflowError, OutOfBoundsDatetime) as exc:  # past the year 2262
-        raise ScheduleError(f"a date falls outside the schedulable range: {exc}") from exc
-    except ValueError as exc:  # the time axis refuses to grow to a date outside its range
-        if "date out of range" not in str(exc):
+    except (OverflowError, OutOfBoundsDatetime) as error:  # past the year 2262
+        raise ScheduleError(f"a date falls outside the schedulable range: {error}") from error
+    except ValueError as error:  # the time axis refuses to grow to a date outside its range
+        if "date out of range" not in str(error):
             raise
-        raise ScheduleError(f"a date falls outside the schedulable range: {exc}") from exc
+        raise ScheduleError(f"a date falls outside the schedulable range: {error}") from error
 
 
 def _warn_of_what_is_not_as_p6(run: Recalculation) -> None:

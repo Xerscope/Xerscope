@@ -24,7 +24,7 @@ from. Not modelled, and said in ``Schedule.warnings``: leveling, multiple float 
 
 from ....xer.model import axis_date_range
 from .comparison import ASSIGNMENT_FIELDS, FIELDS, compare_assignments, compare_with_stored
-from .critical_path_test import CptResult, critical_path_test
+from .critical_path_test import CriticalPathTest, critical_path_test
 from .engine import NOT_READ, driving_on_p6_dates, early_dates, has_same_inputs, schedule
 from .errors import MAX_HOURS, CycleError, ScheduleError
 from .network.activity import EARLY_CONSTRAINTS, LATE_CONSTRAINTS, MANDATORY
@@ -46,7 +46,7 @@ __all__ = [
     "MAX_HOURS",
     "NOT_READ",
     "CalendarAxes",
-    "CptResult",
+    "CriticalPathTest",
     "CycleError",
     "Options",
     "Recalculation",

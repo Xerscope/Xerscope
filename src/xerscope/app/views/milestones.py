@@ -27,9 +27,9 @@ page_header(
     "A milestone complete before an update's status date is not drawn in that update.",
 )
 
-all_ms = milestone_codes(store)
+milestones = milestone_codes(store)
 names = ui.latest_names(store)
-others = sorted(set(store.history["task_code"]) - set(all_ms))
+others = sorted(set(store.history["task_code"]) - set(milestones))
 cap = len(SERIES)
 SAVED = "mta_saved"  # the picks, kept while other pages are visited (a widget's value is not)
 
@@ -75,7 +75,7 @@ def _pick() -> list[str]:
         st.button("Clear", key="mta_clear", on_click=_set_picks, args=([],), help="Empties the pick.")
     return st.multiselect(
         f"Milestones and key tasks (up to {cap})",
-        all_ms + others,
+        milestones + others,
         max_selections=cap,
         format_func=partial(ui.code_label, names),
         key="mta_pick",
@@ -86,7 +86,7 @@ def _pick() -> list[str]:
 
 
 st.session_state.setdefault(SAVED, _finish_milestones(critical_only=False))
-st.session_state["mta_pick"] = [code for code in st.session_state[SAVED] if code in all_ms or code in others]
+st.session_state["mta_pick"] = [code for code in st.session_state[SAVED] if code in milestones or code in others]
 asked = asked_of_update("mta", store.latest, baseline_for_checks(store.latest))
 if asked is None:
     picked = _pick()

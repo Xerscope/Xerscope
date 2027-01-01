@@ -34,8 +34,8 @@ def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | s
             del cache[next(iter(cache))]  # the oldest: emptied whole, a longer folder would be read again on every run
         try:
             cache[key] = load()
-        except XerError as exc:
-            cache[key] = str(exc)
+        except XerError as error:
+            cache[key] = str(error)
         except OSError:  # no right to open it, or held by another program: not kept, it can be released
             return "cannot be opened"
     return cache[key]

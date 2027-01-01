@@ -252,9 +252,9 @@ def _baseline_file_snapshot(draft: WindowDraft, source: tuple) -> Snapshot | Non
     shown = ui.md_text(name)
     try:
         snapshot = parsed_snapshot(*source)
-    except XerError as exc:
+    except XerError as error:
         draft.baseline_error = f"Baseline file {ui.label_text(name)} cannot be read"
-        st.error(ui.md_text(str(exc)))
+        st.error(ui.md_text(str(error)))
         return None
     tasks = f"{len(snapshot.tasks):,} tasks".replace(",", NBSP)
     st.caption(
@@ -272,9 +272,9 @@ def _export_baseline_field(draft: WindowDraft, source: tuple, latest: Snapshot) 
     name, data = source
     try:
         listed = {baseline.object_id: baseline for baseline in cached_pmxml_index(name, data).baselines}
-    except XerError as exc:
+    except XerError as error:
         draft.baseline_error = f"Baseline file {ui.label_text(name)} cannot be read"
-        st.error(ui.md_text(str(exc)))
+        st.error(ui.md_text(str(error)))
         return
     pointer = latest.file_baseline.proj_id
     if draft.baseline.get("bl_file_project") not in listed:

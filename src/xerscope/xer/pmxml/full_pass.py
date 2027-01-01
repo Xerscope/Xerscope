@@ -22,10 +22,10 @@ def index_by_parsing(data: bytes | DiskFile, source: str) -> PmxmlIndex:
         _feed(parser, data)
     except XerError:  # a refusal of the handlers, a ValueError itself: kept as it reads
         raise
-    except (expat.ExpatError, LookupError, ValueError) as exc:  # the last two: an encoding Python cannot read
-        raise XerError(f"{source}: not a readable P6 XML file ({exc})") from exc
-    except OSError as exc:
-        raise unreadable_file_error(source, exc) from exc
+    except (expat.ExpatError, LookupError, ValueError) as error:  # the last two: an encoding Python cannot read
+        raise XerError(f"{source}: not a readable P6 XML file ({error})") from error
+    except OSError as error:
+        raise unreadable_file_error(source, error) from error
     return index_pass.index()
 
 

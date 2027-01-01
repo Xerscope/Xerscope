@@ -32,8 +32,8 @@ def read_document(
     spans = _document_spans(len(data), index, baseline_span)
     try:
         return _parse_spans(data, source, spans)
-    except OSError as exc:
-        raise unreadable_file_error(source, exc) from exc
+    except OSError as error:
+        raise unreadable_file_error(source, error) from error
 
 
 def _document_spans(length: int, index: PmxmlIndex, baseline_span: tuple[int, int]) -> list[tuple[int, int]]:
@@ -75,8 +75,8 @@ def _parse_cleaned(
     cleaned = [_cleaned(data[first:end]) for first, end in spans]
     try:
         root = _parse(piece for piece, _count in cleaned)
-    except ET.ParseError as exc:
-        raise XerError(f"{unreadable} ({exc})") from exc
+    except ET.ParseError as error:
+        raise XerError(f"{unreadable} ({error})") from error
     return root, sum(count for _piece, count in cleaned)
 
 

@@ -53,8 +53,8 @@ def baseline_tables(root: ET.Element, namespace: str, proj_id: str, source: str)
             for activity in project.findall(namespace + "Activity")
         ]
         calendars = calendar_rows(root, namespace)
-    except ValueError as exc:
-        raise XerError(f"{source}: unreadable value in P6 XML ({exc})") from exc
+    except ValueError as error:
+        raise XerError(f"{source}: unreadable value in P6 XML ({error})") from error
     return {
         "PROJECT": project_rows,
         "PROJWBS": wbs_rows,

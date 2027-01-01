@@ -115,7 +115,7 @@ def choices(rule_name: str, parameter: str) -> list | None:
     rule = RULES[rule_name]
     if parameter in ALLOWED:
         return sorted(ALLOWED[parameter])
-    hint = typing.get_type_hints(rule.fn).get(parameter)
+    hint = typing.get_type_hints(rule.function).get(parameter)
     if typing.get_origin(hint) is typing.Literal:
         return list(typing.get_args(hint))
     return None
@@ -123,4 +123,4 @@ def choices(rule_name: str, parameter: str) -> list | None:
 
 def is_list(rule_name: str, parameter: str) -> bool:
     """Return whether a parameter takes several names."""
-    return typing.get_type_hints(RULES[rule_name].fn).get(parameter) == Names
+    return typing.get_type_hints(RULES[rule_name].function).get(parameter) == Names

@@ -58,7 +58,7 @@ def test_dangling_counts_a_link_to_another_project_by_its_type(end, flagged):
     """DECM 06A204b, assumptions 1 and 2: an open start has "only finish to finish, start to finish, or
     blanks for predecessor", an open finish "only start to start, start to finish, or blanks for successor",
     with no distinction of project. A's FS successor closes its finish; C has only SS; D only FF; E has SS."""
-    result = RULES["dangling"].fn(AnalysisContext(links_across_projects()), end=end, exclude=[])
+    result = RULES["dangling"].function(AnalysisContext(links_across_projects()), end=end, exclude=[])
 
     assert sorted(result.flagged["task_code"]) == flagged
 
@@ -67,7 +67,7 @@ def test_dangling_counts_a_link_to_another_project_by_its_type(end, flagged):
 def test_missing_logic_dangling_reads_an_external_link_as_dangling_does():
     """The same schedule and source (DECM 06A204b, assumptions 1 and 2). By hand: S has no predecessor, Z no
     successor, C drives by SS only, D is driven by FF only."""
-    result = RULES["missing_logic"].fn(AnalysisContext(links_across_projects()), exclude=[], dangling=True)
+    result = RULES["missing_logic"].function(AnalysisContext(links_across_projects()), exclude=[], dangling=True)
 
     assert dict(zip(result.flagged["task_code"], result.flagged["reason"], strict=True)) == {
         "S": "no predecessor",

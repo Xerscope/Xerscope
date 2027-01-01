@@ -201,7 +201,7 @@ def test_the_recency_example_of_the_spi_window_help_is_right():
 
 def _other_values(rule_name: str, name: str, default) -> list:
     """Every other value of a flag or an option, and another number: what a standard may set."""
-    hint = typing.get_type_hints(RULES[rule_name].fn).get(name)
+    hint = typing.get_type_hints(RULES[rule_name].function).get(name)
     if typing.get_origin(hint) is typing.Literal:
         return [choice for choice in typing.get_args(hint) if choice != default]
     if hint is bool:

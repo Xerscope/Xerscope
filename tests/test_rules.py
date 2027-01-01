@@ -127,7 +127,7 @@ def test_missing_logic_keeps_exemptions_and_dangling_for_custom_standards():
     """The parameters DCMA-01 no longer uses stay available (custom-template.toml CUS-01)."""
     from xerscope.analysis.quality.rules import RULES
 
-    r = RULES["missing_logic"].fn(
+    r = RULES["missing_logic"].function(
         AnalysisContext(LOGIC),
         exclude=["complete", "loe"],
         pred_exempt=["project_start"],
@@ -152,7 +152,7 @@ def _dangling_start_of_m0(exempt, link):
 
     links = [("A", "Z", "FS", 0), ("M0", "Z", "FS", 0)] + ([("A", "M0", link, 0)] if link else [])
     milestone = todo("M0", **SM, early_start_date="2026-03-03 08:00")
-    r = RULES["missing_logic"].fn(
+    r = RULES["missing_logic"].function(
         AnalysisContext(snap([todo("A"), milestone, todo("Z")], links)),
         pred_exempt=["project_start"] + (["start_milestone"] if exempt else []),
         succ_exempt=["project_finish"],
@@ -187,7 +187,7 @@ def test_missing_logic_finds_no_dangling_finish_on_an_exempt_activity_without_su
 
     last = todo("Z", early_end_date="2026-03-27 17:00")
     s = snap([todo("A"), active("S"), last], [("A", "S", "FS", 0), ("A", "Z", "FS", 0)])
-    r = RULES["missing_logic"].fn(
+    r = RULES["missing_logic"].function(
         AnalysisContext(s), pred_exempt=["project_start"], succ_exempt=["started", "project_finish"], dangling=True
     )
     assert (codes(r), counts(r)) == ([], (0, 3))
@@ -204,7 +204,7 @@ def test_missing_logic_dangling_start_ignores_a_started_task():
         [todo("P"), active("S"), todo("N"), todo("Z")],
         [("P", "S", "FF", 0), ("P", "N", "FF", 0), ("S", "Z", "FS", 0), ("N", "Z", "FS", 0)],
     )
-    r = RULES["missing_logic"].fn(
+    r = RULES["missing_logic"].function(
         AnalysisContext(s),
         exclude=["complete", "loe"],
         pred_exempt=["project_start"],
@@ -221,7 +221,7 @@ def test_dangling_start_and_finish_rule():
     from xerscope.analysis.quality.rules import RULES
 
     def dangling(s, end):
-        return sorted(RULES["dangling"].fn(AnalysisContext(s), end=end).flagged["task_code"])
+        return sorted(RULES["dangling"].function(AnalysisContext(s), end=end).flagged["task_code"])
 
     assert dangling(LOGIC, "finish") == ["A"]  # A -> B is SS only
     assert dangling(snap([todo("A"), todo("B")], [("A", "B", "FF", 0)]), "start") == ["B"]
@@ -246,7 +246,7 @@ def test_external_link_counts_only_when_the_option_says_so():
     from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A"), todo("B")], [("A", "B", "FS", 0), ("X9", "A", "FS", 0, "2")])
-    r = RULES["missing_logic"].fn(AnalysisContext(s), exclude=[], external_passes=False)
+    r = RULES["missing_logic"].function(AnalysisContext(s), exclude=[], external_passes=False)
     assert sorted(r.flagged["task_code"]) == ["A", "B"]  # A: the external link no longer counts
 
 
@@ -1934,10 +1934,10 @@ def test_the_generic_late_rule_gives_the_variance_with_p6s_sign():
 
     bl = Baseline.from_snapshot(snap([todo("A", early_end_date="2026-03-02 17:00")]))
     now = snap([todo("A", early_end_date="2026-03-13 17:00")])
-    late = RULES["late_vs_baseline"].fn(AnalysisContext(now, baseline=bl), tolerance_hours=40)
+    late = RULES["late_vs_baseline"].function(AnalysisContext(now, baseline=bl), tolerance_hours=40)
     assert codes(late) == ["A"] and counts(late) == (1, 1)
     assert late.flagged.iloc[0]["finish_variance_wd"] == pytest.approx(-9.0)
-    assert codes(RULES["late_vs_baseline"].fn(AnalysisContext(now, baseline=bl), tolerance_hours=72)) == []
+    assert codes(RULES["late_vs_baseline"].function(AnalysisContext(now, baseline=bl), tolerance_hours=72)) == []
 
 
 def test_assignment_dates_integrity():
@@ -3131,7 +3131,7 @@ def test_single_project_start_and_finish_pass_one_task_only():
         ],
         [("S1", "F1", "FS", 0), ("S2", "F1", "FS", 0), ("S3", "F1", "FS", 0)],
     )
-    strict = RULES["missing_logic"].fn(
+    strict = RULES["missing_logic"].function(
         AnalysisContext(s), exclude=[], pred_exempt=["single_project_start"], succ_exempt=["single_project_finish"]
     )
     assert dict(zip(strict.flagged["task_code"], strict.flagged["reason"], strict=True)) == {
@@ -3140,7 +3140,7 @@ def test_single_project_start_and_finish_pass_one_task_only():
         "S3": "no predecessor",
     }
     assert (strict.numerator, strict.denominator) == (3, 4)
-    lenient = RULES["missing_logic"].fn(
+    lenient = RULES["missing_logic"].function(
         AnalysisContext(s), exclude=[], pred_exempt=["project_start"], succ_exempt=["project_finish"]
     )
     assert codes(lenient) == ["S3"]
@@ -3161,7 +3161,7 @@ def test_single_project_start_passes_the_only_earliest_task():
         ],
         [("S1", "F1", "FS", 0), ("S3", "F2", "FS", 0)],
     )
-    r = RULES["missing_logic"].fn(
+    r = RULES["missing_logic"].function(
         AnalysisContext(s), exclude=[], pred_exempt=["single_project_start"], succ_exempt=["single_project_finish"]
     )
     assert dict(zip(r.flagged["task_code"], r.flagged["reason"], strict=True)) == {
@@ -3187,9 +3187,11 @@ def test_float_between_two_bounds_includes_both_bounds():
             todo("O", total_float_hr_cnt="168"),
         ]
     )
-    r = RULES["float"].fn(AnalysisContext(s), op="between", value=0, value_max=20, unit="days", exclude=[])
+    r = RULES["float"].function(AnalysisContext(s), op="between", value=0, value_max=20, unit="days", exclude=[])
     assert (codes(r), r.numerator, r.denominator) == (["T", "Z"], 2, 4)
-    in_hours = RULES["float"].fn(AnalysisContext(s), op="between", value=0, value_max=160, unit="hours", exclude=[])
+    in_hours = RULES["float"].function(
+        AnalysisContext(s), op="between", value=0, value_max=160, unit="hours", exclude=[]
+    )
     assert codes(in_hours) == ["T", "Z"]
 
 
@@ -3238,9 +3240,9 @@ def test_relationship_type_with_zero_lag_counts_the_type_and_the_lag_together():
             ("A", "E", "SS", 0),
         ],
     )
-    plain = RULES["relationship_type"].fn(AnalysisContext(s), type="FS", links="all")
+    plain = RULES["relationship_type"].function(AnalysisContext(s), type="FS", links="all")
     assert counts(plain) == (5, 6) and plain.value == pytest.approx(500 / 6)
-    strict = RULES["relationship_type"].fn(AnalysisContext(s), type="FS", links="all", zero_lag=True)
+    strict = RULES["relationship_type"].function(AnalysisContext(s), type="FS", links="all", zero_lag=True)
     assert counts(strict) == (3, 6) and strict.value == pytest.approx(50.0)
     assert links(strict) == [("A", "E"), ("B", "E"), ("D", "E")]  # the others, as before
 
@@ -3252,9 +3254,9 @@ def test_relationship_type_can_list_the_links_of_the_type():
     from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A"), todo("B"), todo("C")], [("A", "B", "SF", 0), ("B", "C", "FS", 0)])
-    of_type = RULES["relationship_type"].fn(AnalysisContext(s), type="SF", links="all", listed="of_type")
+    of_type = RULES["relationship_type"].function(AnalysisContext(s), type="SF", links="all", listed="of_type")
     assert links(of_type) == [("A", "B")] and counts(of_type) == (1, 2)
-    others = RULES["relationship_type"].fn(AnalysisContext(s), type="SF", links="all")
+    others = RULES["relationship_type"].function(AnalysisContext(s), type="SF", links="all")
     assert links(others) == [("B", "C")] and counts(others) == (1, 2)
 
 
@@ -3299,13 +3301,13 @@ def test_no_resource_can_require_budgeted_labour_units():
         ],
         costs=["N"],
     )
-    any_kind = RULES["no_resource"].fn(AnalysisContext(s), exclude=["milestones"], expenses_count=False)
+    any_kind = RULES["no_resource"].function(AnalysisContext(s), exclude=["milestones"], expenses_count=False)
     assert (codes(any_kind), counts(any_kind)) == (["N"], (1, 4))
-    labour = RULES["no_resource"].fn(
+    labour = RULES["no_resource"].function(
         AnalysisContext(s), exclude=["milestones"], expenses_count=False, kind="labour_units"
     )
     assert (codes(labour), counts(labour)) == (["M", "N", "Z"], (3, 4))
-    with_expenses = RULES["no_resource"].fn(AnalysisContext(s), exclude=["milestones"], kind="labour_units")
+    with_expenses = RULES["no_resource"].function(AnalysisContext(s), exclude=["milestones"], kind="labour_units")
     assert codes(with_expenses) == ["M", "Z"]  # N has an expense and expenses_count defaults to true
 
 
@@ -3331,16 +3333,16 @@ def test_on_data_date_flags_a_start_or_finish_on_the_status_date_day():
             active("B", early_start_date="2026-02-23 08:00", early_end_date="2026-03-13 17:00"),
         ]
     )
-    by_day = RULES["on_data_date"].fn(AnalysisContext(s), exclude=[])
+    by_day = RULES["on_data_date"].function(AnalysisContext(s), exclude=[])
     assert (codes(by_day), counts(by_day)) == (["A", "F", "S"], (3, 5))
     assert dict(zip(by_day.flagged["task_code"], by_day.flagged["reason"], strict=True)) == {
         "S": "starts on the data date",
         "F": "finishes on the data date",
         "A": "finishes on the data date",
     }
-    open_only = RULES["on_data_date"].fn(AnalysisContext(s), exclude=["complete"])
+    open_only = RULES["on_data_date"].function(AnalysisContext(s), exclude=["complete"])
     assert (codes(open_only), counts(open_only)) == (["F", "S"], (2, 4))
-    exact = RULES["on_data_date"].fn(AnalysisContext(s), exclude=[], date_grain="timestamp")
+    exact = RULES["on_data_date"].function(AnalysisContext(s), exclude=[], date_grain="timestamp")
     assert codes(exact) == ["S"]
 
 
@@ -3349,7 +3351,7 @@ def test_on_data_date_without_a_status_date_is_not_applicable():
     from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A")], data_date="")
-    r = RULES["on_data_date"].fn(AnalysisContext(s))
+    r = RULES["on_data_date"].function(AnalysisContext(s))
     assert r.value is None and r.numerator is None and "no status date" in r.note
 
 
@@ -3373,10 +3375,10 @@ def test_lag_limit_as_a_share_of_the_project_working_hours():
     a_week_in = {"data_date": "2026-03-09 08:00", "project": {"plan_start_date": "2026-03-02 08:00"}}
     s = snap(tasks, [("A", "B", "FS", 9), ("A", "C", "FS", 8), ("A", "D", "FS", -5)], **a_week_in)
     assert s.planned_start != s.data_date and s.project_work_hours() == 80
-    r = RULES["lag"].fn(AnalysisContext(s), op=">", value=10, unit="project_pct", links="all")
+    r = RULES["lag"].function(AnalysisContext(s), op=">", value=10, unit="project_pct", links="all")
     assert (links(r), counts(r)) == ([("A", "B")], (1, 3))
     edge = snap(tasks, [("A", "B", "FS", 9), ("A", "C", "FS", 8.5), ("A", "D", "FS", -5)], **a_week_in)
-    assert links(RULES["lag"].fn(AnalysisContext(edge), op=">", value=10, unit="project_pct", links="all")) == [
+    assert links(RULES["lag"].function(AnalysisContext(edge), op=">", value=10, unit="project_pct", links="all")) == [
         ("A", "B"),
         ("A", "C"),
     ]
@@ -3390,7 +3392,7 @@ def test_lag_share_of_the_project_without_dates_is_not_applicable():
 
     s = snap([todo("A"), todo("B")], [("A", "B", "FS", 9)], data_date="")
     assert s.project_work_hours() != s.project_work_hours()  # NaN
-    r = RULES["lag"].fn(AnalysisContext(s), op=">", value=10, unit="project_pct", links="all")
+    r = RULES["lag"].function(AnalysisContext(s), op=">", value=10, unit="project_pct", links="all")
     assert r.value is None and r.numerator is None and "planned start" in r.note
 
 
@@ -3438,7 +3440,7 @@ def test_the_float_rule_says_how_many_tasks_have_no_total_float(blank):
 
     floats = [""] * blank + ["0"] * (3 - blank)
     tasks = [todo(f"T{i}", total_float_hr_cnt=value) for i, value in enumerate(floats)]
-    out = RULES["float"].fn(AnalysisContext(snap(tasks)))
+    out = RULES["float"].function(AnalysisContext(snap(tasks)))
     assert counts(out) == (0, 3)
     assert out.note == ("" if not blank else f"{blank} task(s) without total float: not judged, still counted")
 

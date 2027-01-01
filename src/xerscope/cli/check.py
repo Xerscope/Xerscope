@@ -280,8 +280,8 @@ def _typed_table(expect_csv: str):
 
     try:
         typed = pd.read_csv(expect_csv, sep=None, engine="python", dtype=str, encoding="utf-8-sig")
-    except (ValueError, csv.Error) as exc:  # pandas.errors.ParserError is a ValueError
-        fail(f"{expect_csv}: not a readable CSV: {exc}")
+    except (ValueError, csv.Error) as error:  # pandas.errors.ParserError is a ValueError
+        fail(f"{expect_csv}: not a readable CSV: {error}")
     typed = typed.rename(columns=str.strip)
     missing = {"id", "found", "total"} - set(typed.columns)
     if missing:
@@ -295,8 +295,8 @@ def _whole_counts(typed, expect_csv: str):
 
     try:
         counts = checked_counts(typed)
-    except ValueError as exc:
-        fail(f"{expect_csv}: found and total must be whole numbers: {exc}")
+    except ValueError as error:
+        fail(f"{expect_csv}: found and total must be whole numbers: {error}")
     if counts[["found", "total"]].isna().all(axis=None):
         fail(f"{expect_csv}: no count to compare")
     return counts

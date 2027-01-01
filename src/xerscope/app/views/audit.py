@@ -286,8 +286,8 @@ with reset_column:
 target, params = settings_form(metric, prefix)
 try:
     audited = with_settings(metric, target, params)
-except ValueError as exc:
-    st.error(ui.md_text(exc), icon=":material/block:")
+except ValueError as error:
+    st.error(ui.md_text(error), icon=":material/block:")
     st.stop()
 st.info("  \n".join(ui.md_text(line) for line in settings_lines(audited)), icon=":material/rule:")
 

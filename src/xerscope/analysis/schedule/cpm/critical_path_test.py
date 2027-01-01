@@ -28,7 +28,7 @@ A_FEW_SECONDS_HR = 1e-6  # below it, two durations in hours are the same
 
 
 @dataclass
-class CptResult:
+class CriticalPathTest:
     """The verdict of the test, and what explains it."""
 
     passed: bool
@@ -38,12 +38,12 @@ class CptResult:
     blocking: list[dict] = field(default_factory=list)  # the activities that may hold the delay back
     held_task: str = ""  # the delayed activity, when a date on it absorbed part of the delay
 
-    def copy(self) -> CptResult:
+    def copy(self) -> CriticalPathTest:
         """Return the same result with rows of its own."""
         return replace(self, blocking=[dict(row) for row in self.blocking])
 
 
-def critical_path_test(snapshot: Snapshot, delay_days: float) -> CptResult:
+def critical_path_test(snapshot: Snapshot, delay_days: float) -> CriticalPathTest:
     """Tell whether a delay on the first open activity of the critical path reaches the project finish.
 
     ``delay_days``: working days of that activity's calendar. The result, a failure included, is held on the
@@ -58,25 +58,27 @@ def critical_path_test(snapshot: Snapshot, delay_days: float) -> CptResult:
     return results[delay_days].copy()
 
 
-def _result(snapshot: Snapshot, delay_days: float) -> CptResult:
+def _result(snapshot: Snapshot, delay_days: float) -> CriticalPathTest:
     """Schedule the project twice, without and with the delay, and read what moved."""
     code = None
     try:
         base = schedule(snapshot)
         activity = _first_open_on_longest_path(snapshot.activities, base.frame)
         if activity is None:
-            return CptResult(False, "no open task on the longest path: the critical path is not defined")
+            return CriticalPathTest(False, "no open task on the longest path: the critical path is not defined")
         code = activity["task_code"]
         delayed = schedule(snapshot, {code: delay_days * float(activity["hours_per_day"])}, base=base)
-    except ScheduleError as exc:  # a loop, or a duration or a lag the engine cannot place
-        return CptResult(False, str(exc), code)
+    except ScheduleError as error:  # a loop, or a duration or a lag the engine cannot place
+        return CriticalPathTest(False, str(error), code)
     move = _measured_move(snapshot, activity, delay_days, base, delayed)
     note = _move_note(move) + _calendar_note(snapshot, move) + _absorbed_note(move) + _project_finish_note(move)
     blocking: list[dict] = []
     if not move.passed:
         blocking, reasons = _what_stops_the_delay(snapshot, move)
         note += reasons
-    return CptResult(move.passed, note, code, move.shift_hr, blocking, held_task=code if move.finish_date else "")
+    return CriticalPathTest(
+        move.passed, note, code, move.shift_hr, blocking, held_task=code if move.finish_date else ""
+    )
 
 
 # --- what is delayed, and where the project finishes ---------------------------------------------------------
