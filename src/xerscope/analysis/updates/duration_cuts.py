@@ -63,6 +63,14 @@ def finish_without_cuts(snapshot: Snapshot, cuts: pd.DataFrame) -> FinishWithout
     return FinishWithoutCuts(finish, finish_move_wd(snapshot, plain.finish, finish))
 
 
+def has_first_durations(update: Snapshot, cuts: pd.DataFrame) -> bool:
+    """Tell whether ``update`` gives the first remaining duration of every task of ``cuts``.
+
+    ``update``: the first of the updates ``cuts`` was read on. False when a task was added, or shown not started, later.
+    """
+    return bool(cuts["task_code"].isin(_remaining_hr_not_started(update).dropna().index).all())
+
+
 def _tasks_not_started(updates: Sequence[Snapshot]) -> pd.DataFrame:
     """Give the tasks the last update shows not started, by Activity ID, with ``first_hr`` and ``cut_hr``.
 

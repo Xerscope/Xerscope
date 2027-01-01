@@ -597,8 +597,9 @@ steps on the **Delay analysis** page:
 2. Read the caption **Finish held by** (the last task, Must Finish By or a mandatory finish).
    Then read the cards: **Finish before replanning** with the week's slip, **Finish shown**,
    **Longest path float** and **Tasks matched**. Under them, a sentence appears when tasks not
-   started have a shorter remaining duration than in the first update loaded: how many, the finish
-   with their first durations, and how many working days earlier or later the shorter ones bring it.
+   started have a shorter remaining duration than in the first update loaded, or the first one that
+   shows them not started: how many, the finish with their first durations, and how many working days
+   earlier or later the shorter ones bring it.
    Open **Tasks with a shortened remaining duration** for the list, largest difference first, with the
    tasks on the longest path ticked. Before accepting the update, ask which crews make the shorter
    durations possible.

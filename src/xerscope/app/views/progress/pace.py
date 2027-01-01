@@ -42,8 +42,10 @@ from xerscope.viz.charts import build_finishes_promised
 RATES = ["highest_actual_rate", "highest_baseline_rate", "pace_reading", "average_actual_rate", "actual_last_weeks",
          "forecast_not_in_baseline"]  # fmt: skip
 SHOWN = ["weeks", "until", "forecast_finishes", *RATES, "weeks_wd", "finished", "open_tasks", "history_wd"]
-SHOWN_BY_PART = ["work_part", "forecast_finishes", "no_float_left", "lowest_total_float_d", *RATES, "finished",
-                 "open_tasks", "history_wd"]  # fmt: skip
+# The floats come after the word: before it, they push it out of view on a screen 1440 px wide.
+SHOWN_BY_PART = ["work_part", "forecast_finishes", "highest_actual_rate", "highest_baseline_rate", "pace_reading",
+                 "no_float_left", "lowest_total_float_d", "average_actual_rate", "actual_last_weeks",
+                 "forecast_not_in_baseline", "finished", "open_tasks", "history_wd"]  # fmt: skip
 WHOLE_PROJECT = "The whole project"
 
 

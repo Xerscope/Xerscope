@@ -690,8 +690,9 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    **Finish before replanning** (Fin avant replanification) avec le glissement de la semaine,
    **Finish shown** (Fin affichée), **Longest path float** (Float du Longest Path) et
    **Tasks matched** (Tâches rapprochées). Dessous, une phrase apparaît quand des tâches non commencées
-   ont une durée restante plus courte que dans la première mise à jour chargée : combien, la fin avec
-   leurs premières durées, et de combien de jours ouvrés les durées plus courtes l'avancent ou la reculent.
+   ont une durée restante plus courte que dans la première mise à jour chargée, ou la première qui les
+   montre non commencées : combien, la fin avec leurs premières durées, et de combien de jours
+   ouvrés les durées plus courtes l'avancent ou la reculent.
    Ouvrez **Tasks with a shortened remaining duration** (Tâches dont la durée restante a été raccourcie) pour
    la liste, la plus grande différence d'abord, où les tâches du Longest Path sont cochées. Avant d'accepter la
    mise à jour, demandez quelles équipes rendent ces durées plus courtes possibles.

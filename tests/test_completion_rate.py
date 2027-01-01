@@ -28,7 +28,7 @@ from xerkit import FM, active, done, xer_text
 
 from xerscope.analysis.readings import READINGS
 from xerscope.app.base import ui
-from xerscope.app.base.session import BL_NONE, PAGE_SHOWN
+from xerscope.app.base.session import BL_NONE, BL_PLANNED, PAGE_SHOWN
 
 DOCS = Path(__file__).parents[1] / "docs"
 SOURCES = Path(__file__).parents[1] / "src" / "xerscope"
@@ -264,6 +264,17 @@ def test_the_table_of_the_parts_gives_the_tasks_without_float_and_the_lowest_flo
     assert rows["Forecast finishes"].tolist() == [3, 2, 1]
     assert rows["Total float ≤ 0"].tolist() == [2, 0, 0]
     assert rows["Lowest total float (wd)"].tolist() == pytest.approx([-1, 1.8, float("nan")], nan_ok=True)
+
+
+@pytest.mark.oracle("standard")
+def test_the_word_of_each_part_stands_after_the_rates_and_before_the_floats(three_trades, monkeypatch):
+    """Contract: the rates compared come before the word (ADR-0052); at 1440 px the floats before it hide it."""
+    at = open_page(three_trades, monkeypatch)
+    columns = table_with(at, "Part of the work", "Highest actual rate").columns.tolist()
+    assert columns[:7] == [
+        "Part of the work", "Forecast finishes", "Highest actual rate", "Highest rate planned in the baseline",
+        "Compared with the past", "Total float ≤ 0", "Lowest total float (wd)",
+    ]  # fmt: skip
 
 
 @pytest.mark.oracle("standard")
@@ -527,6 +538,27 @@ def test_the_parts_without_enough_history_go_to_one_line_and_the_counts_add_up(t
 
 
 @pytest.mark.oracle("standard")
+def test_every_part_is_in_the_table_or_in_the_line_and_in_the_csv(tmp_path, monkeypatch):
+    """Sum of the parts, by hand, for 4 weeks. ELE: 20 at most, 20 forecast. MEC finished 5 in its last 60 days and is
+    forecast 6: fewer than 10 finishes, it stays in the table. CIV, 11 forecast: not enough history, in the line. 20 + 6
+    + 11 = 37, and the CSV has the three parts."""
+    tasks = {"ELE": finished_on(STEADY_DAYS, "EF") + due_together(20, "E"), "CIV": short_trade("C", 11)}
+    tasks["MEC"] = finished_on([-60, -59, -58, -57, -56], "MF") + due_together(6, "M")
+    given = csv_given(monkeypatch)
+    at = open_page(write_trades(tmp_path, tasks), monkeypatch)
+    given.clear()
+    pick_trade(at)
+    words = table_with(at, "Part of the work", "Compared with the past").set_index("Part of the work")
+    assert words.loc["MEC", "Compared with the past"] == "Fewer than 10 finishes"
+    assert rows_by_part(at) == {"ELE": 20, "MEC": 6}
+    (line,) = lines_on_short_history(at)
+    assert "CIV" in line and "MEC" not in line and 11 in numbers_in(line)
+    assert table_with(at, "Weeks", "Forecast finishes").set_index("Weeks").loc[4, "Forecast finishes"] == 37
+    (parts,) = [frame for frame, name in given if name.startswith("completion_rate_by_part")]
+    assert dict(zip(parts["work_part"], parts["forecast_finishes"], strict=True)) == {"ELE": 20, "CIV": 11, "MEC": 6}
+
+
+@pytest.mark.oracle("standard")
 @pytest.mark.parametrize(("first_day", "is_in_table"), [(-39, False), (-40, True)])
 def test_a_part_stays_in_the_table_from_twice_the_weeks_of_history(tmp_path, monkeypatch, first_day, is_in_table):
     """Boundary, by hand: twice 20 working days are needed. CIV has 39, then 40; 11 forecast either way."""
@@ -640,11 +672,18 @@ def test_what_ppc_counts_is_said_once_under_the_whole_project(sample_dir, monkey
 
 
 @pytest.mark.oracle("standard")
-def test_what_ppc_counts_is_not_said_without_a_baseline(tmp_path, monkeypatch):
-    """Equivalence class: without a baseline there is no finish it dates."""
+@pytest.mark.parametrize(
+    ("choice", "said"),
+    [(BL_NONE, "No baseline for this update"), (BL_PLANNED, "The planned dates of this update are no baseline")],
+)
+def test_what_ppc_counts_is_not_said_without_a_baseline(tmp_path, monkeypatch, choice, said):
+    """Equivalence classes: without a baseline, or with the planned dates of the update, there is no finish it dates."""
     folder = write_updates(tmp_path, {STATUS_DATE: finished_on(STEADY_DAYS) + asked_tasks(21)})
-    elements = elements_of(open_page(folder, monkeypatch, has_baseline=False).main)
-    texts = [plain(str(getattr(element, "value", ""))) for _, element in elements]
+    at = open_page(folder, monkeypatch)
+    baseline_box(at).set_value(choice).run()
+    assert not at.exception, [error.value for error in at.exception]
+    texts = [plain(str(getattr(element, "value", ""))) for _, element in elements_of(at.main)]
+    assert any(said in text for text in texts)
     assert [text for text in texts if "the baseline dates in" in text] == []
 
 

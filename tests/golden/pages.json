@@ -933,7 +933,7 @@
   "subheader: By part of the work",
   "caption: The same comparison for each WBS level 1, or each value of the task code picked in Group by, over the weeks picked. The parts with the most tasks without float come first, then those with the lowest float.",
   "popover: How to read",
-  "dataframe: 4 rows | work_part, forecast_finishes, no_float_left, lowest_total_float_d, highest_actual_rate, highest_baseline_rate, pace_reading, average_actual_rate, actual_last_4_weeks, forecast_not_in_baseline, finished, open_tasks, history_wd",
+  "dataframe: 4 rows | work_part, forecast_finishes, highest_actual_rate, highest_baseline_rate, pace_reading, no_float_left, lowest_total_float_d, average_actual_rate, actual_last_4_weeks, forecast_not_in_baseline, finished, open_tasks, history_wd",
   "caption: Not in the table, not enough history to compare: CIV · Civil works \\(3 forecast finishes\\)\\.",
   "button: Prepare anonymized downloads",
   "selectbox: Part of the work = The whole project",

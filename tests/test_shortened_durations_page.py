@@ -226,6 +226,29 @@ def test_the_sentence_goes_when_the_first_durations_are_back(tmp_path, monkeypat
 
 
 @pytest.mark.parametrize(
+    ("a_hr_on_11_may", "expected"),
+    [
+        pytest.param(
+            40, "2 tasks not started is shorter than in the first update loaded that shows each of them", id="A, N"
+        ),
+        pytest.param(16, "1 task not started is shorter than in the first update loaded that shows it", id="N alone"),
+    ],
+)
+def test_a_task_added_later_is_not_said_to_be_in_the_first_update(tmp_path, monkeypatch, a_hr_on_11_may, expected):
+    """Equivalence partition: N is added on 18 May with 40 h and has 24 h on 25 May; the update of 11 May has no N."""
+    first, second, third = (
+        path_tasks(hr, finish) for hr, finish in zip((a_hr_on_11_may, 16, 16), FINISHES, strict=True)
+    )
+    updates = [first, [*second, todo("N", **hours(40))], [*third, todo("N", **hours(24))]]
+
+    lines = lines_of(delay_analysis(tmp_path, updates, monkeypatch))
+
+    (sentence,) = [line for line in lines if "The remaining duration of " in line]
+    assert f"The remaining duration of {expected} not started. With " in sentence
+    assert "11 May 2026" not in sentence
+
+
+@pytest.mark.parametrize(
     ("p6_finish", "is_said"),
     [
         pytest.param("2026-05-21 17:00", False, id="P6 has the recalculated finish"),
@@ -354,6 +377,22 @@ def test_the_list_gives_both_durations_their_difference_and_the_longest_path(fou
     assert rows["Remaining duration (wd)"].tolist() == pytest.approx([5, 7, 7, 10])
     assert rows[difference].tolist() == pytest.approx([5, 3, 3, 2])
     assert rows[on_longest_path].tolist() == [False, False, False, True]
+
+
+def test_the_list_reads_the_longest_path_of_the_update_shown(tmp_path, monkeypatch):
+    """State transition: P6 flags A on 11 May and B on 18 May. Read on 18 May, B alone is on the longest path."""
+    updates = [
+        [
+            todo("A", **hours(hr), driving_path_flag="Y" if on_path == "A" else "N"),
+            todo("B", **hours(hr), driving_path_flag="Y" if on_path == "B" else "N"),
+            todo("Z", **hours(16), driving_path_flag="Y", early_end_date=finish),
+        ]
+        for hr, on_path, finish in zip((40, 16), "AB", FINISHES[:2], strict=True)
+    ]
+
+    rows = shortened_rows(delay_analysis(tmp_path, updates, monkeypatch))
+
+    assert dict(zip(rows["Task ID"], rows["On longest path"], strict=True)) == {"A": False, "B": True}
 
 
 def test_the_list_can_be_downloaded(four_shortened):
