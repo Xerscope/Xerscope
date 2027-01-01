@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from ....xer import Snapshot
+from ...schedule.populations import values_of
 
 
 @dataclass(frozen=True)
@@ -141,9 +142,3 @@ def _is_on_time(actual_dates: pd.Series, due: pd.Timestamp | None) -> pd.Series 
     if due is None:
         return False
     return actual_dates.notna() & (actual_dates <= due)
-
-
-def values_of(values: pd.Series, codes: pd.Series) -> pd.Series:
-    """Return the value of each of ``codes`` in ``values`` (indexed by Activity ID), in the rows of ``codes``."""
-    # not codes.map: pandas cannot map onto the dates of an update without a single activity
-    return values.reindex(codes).set_axis(codes.index)

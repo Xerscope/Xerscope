@@ -16,6 +16,7 @@ from ....schedule.populations import (
     has_driving_predecessor,
     has_driving_successor,
     joined_sorted,
+    values_of,
 )
 from ...rules import RuleOutput, rule
 
@@ -87,8 +88,8 @@ def _without_project_ends(context, codes: pd.Series, ends: _OpenEnds) -> _OpenEn
     baseline_dates = _reference_baseline(context).frame
     start_days = at_grain(baseline_dates["bl_start"], "day")
     finish_days = at_grain(baseline_dates["bl_finish"], "day")
-    is_first = codes.map(start_days) == start_days.min()
-    is_last = codes.map(finish_days) == finish_days.max()
+    is_first = values_of(start_days, codes) == start_days.min()
+    is_last = values_of(finish_days, codes) == finish_days.max()
     return _OpenEnds(
         open_start=ends.open_start & ~as_flag(is_first),
         open_finish=ends.open_finish & ~as_flag(is_last),

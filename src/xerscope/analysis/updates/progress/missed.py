@@ -13,7 +13,8 @@ import pandas as pd
 
 from ....store import SnapshotStore
 from ....xer import Snapshot
-from .commitments import FINISH, START, End, committed, values_of
+from ...schedule.populations import values_of
+from .commitments import FINISH, START, End, committed
 
 MISSED_COLUMNS = ["task_code", "task_name", "commitment", "times_missed", "first_planned", "forecast_now"]
 

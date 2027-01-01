@@ -74,3 +74,9 @@ def _is_spent_start_constraint(activities: pd.DataFrame, column: str) -> pd.Seri
 def joined_sorted(values: pd.Series) -> str:
     """Return the values as one sorted, comma-separated string (to aggregate a group of rows)."""
     return ", ".join(sorted(values))
+
+
+def values_of(values: pd.Series, codes: pd.Series) -> pd.Series:
+    """Return the value of each of ``codes`` in ``values`` (indexed by Activity ID), in the rows of ``codes``."""
+    # not codes.map: pandas cannot map onto the dates of an update without a single activity
+    return values.reindex(codes).set_axis(codes.index)

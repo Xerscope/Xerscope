@@ -3470,6 +3470,14 @@ def test_a_file_of_wbs_summaries_alone_has_no_relationship_to_judge():
     assert counts(r) == (0, 0) and r.status == "info", r.note
 
 
+@pytest.mark.oracle("standard")
+def test_a_file_of_wbs_summaries_alone_has_no_open_end():
+    """DECM 06A204b, X / Y = "incomplete tasks with dangling logic" / "incomplete tasks": summaries are no tasks, so
+    X = Y = 0, without an error."""
+    s = snap([todo("A", task_type="TT_WBS"), todo("B", task_type="TT_WBS")], [("A", "B", "FS", 0)])
+    assert counts(run(DECM, "06A204b", s)) == (0, 0)
+
+
 @pytest.mark.oracle("property")
 def test_the_reasons_of_int_07_and_int_08_write_dates_to_the_minute():
     """B must start Mon 2026-03-02 08:00 (mandatory) and follows A (8 h, FS), which finishes Mon 17:00: the link

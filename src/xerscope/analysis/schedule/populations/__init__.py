@@ -28,6 +28,7 @@ from .activities import (
     has_predecessor_in_project,
     has_successor_in_project,
     joined_sorted,
+    values_of,
     with_baseline,
 )
 from .exclusions import EXCLUSIONS, Exclusion, as_flag, without
@@ -75,6 +76,7 @@ __all__ = [
     "open_end_reason",
     "predecessors_ahead",
     "successors_elsewhere_note",
+    "values_of",
     "with_baseline",
     "without",
 ]

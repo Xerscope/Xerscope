@@ -164,7 +164,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Custom rules `dangling` and `missing_logic` read a link to another project by its type at a dangling end.
 - INT-07 and INT-08 reasons write every date to the minute.
 - The result, summary and set tables of no check are empty tables, not an error.
-- INT-08 no longer errors on a file whose only activities are WBS summaries.
+- INT-08 and 06A204b no longer error on a file whose only activities are WBS summaries.
 - A calendar that works through exceptions only, more than a week after each day off, is no longer refused as closed.
 - A calendar with no working time up to April 2262 is reported as a date out of range, not laid out past that date.
 - Baseline not found: the note no longer says the project id is not a number when the export only lacks another version.

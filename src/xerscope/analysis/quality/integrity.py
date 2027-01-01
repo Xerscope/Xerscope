@@ -39,8 +39,8 @@ from ..schedule.populations import (
     links_between,
     open_end_reason,
     predecessors_ahead,
+    values_of,
 )
-from ..updates.progress.commitments import values_of
 from .rules import COMPARE, RuleOutput, link_funnel, rule
 
 STORED_FIELDS = ["early_start_date", "early_end_date", "late_start_date", "late_end_date", "total_float_hr_cnt"]

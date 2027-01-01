@@ -1,7 +1,7 @@
 """Custom rules on external links, unread settings and reasons; each schedule is counted by hand."""
 
 import pytest
-from xerkit import DD, snap, todo, with_second_project, xer_text
+from xerkit import DD, todo, with_second_project, xer_text
 
 from xerscope.analysis import AnalysisContext
 from xerscope.analysis.quality.rules import RULES
