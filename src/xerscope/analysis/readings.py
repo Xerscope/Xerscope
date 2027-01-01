@@ -535,7 +535,7 @@ READINGS: dict[str, Reading] = {
             "two plots on one status date axis. Above: the task's forecast start and finish, one line each. "
             'Below: its total float in working days, a red dotted line at 0 labelled "critical"; a neighbour '
             "picked in Show on the chart is drawn there too, dotted (predecessor) or dashed (successor), in the "
-            "updates whose relationships link it, faded where its link does not drive, a diamond where it carries "
+            "updates whose relationships link it, drawn open where its link does not drive, a diamond where it carries "
             "a constraint. Hovering a status date on either plot opens one box with both plots' values at that "
             "date, and that update's predecessors and successors: link type, driving (recalculated by the CPM: "
             "the XER does not export P6's Driving flag), total float and constraints."
@@ -569,7 +569,7 @@ READINGS: dict[str, Reading] = {
             'labelled "critical". The hover of each point lists that update\'s predecessors and successors: link '
             "type, driving (recalculated by the CPM: the XER does not export P6's Driving flag), total float and "
             "constraints. A neighbour picked in Show on the chart is drawn too, dotted (predecessor) or dashed "
-            "(successor), in the updates whose relationships link it; a faded point: its link does not drive "
+            "(successor), in the updates whose relationships link it; an open point: its link does not drive "
             "there; a diamond: the activity carries a constraint."
         ),
         meaning=(

@@ -17,6 +17,14 @@ function picker(label, help, choices, value, onPick) {
   return field;
 }
 
+// A list is drawn again after each choice, its counts and choices with it: the one used keeps the keyboard's focus
+// (WCAG 2.2 SC 3.2.2)
+function redrawList(bar, field) {
+  const isUsed = bar.contains(bar.getRootNode().activeElement);
+  bar.replaceChildren(field);
+  if (isUsed) field.querySelector("select").focus();
+}
+
 const plainText = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // [the field, how many rows it finds]; Enter goes to the next one, Shift+Enter to the one before: `goTo(row)`

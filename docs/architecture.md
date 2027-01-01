@@ -28,6 +28,8 @@ The XER format is tab-separated:
   names characters `splitlines()` would break on.
 - **Rows:** padded or cut to the field count of the `%F` line as they are appended; `%R` rows outside
   a named `%T` table are skipped, with a warning.
+- **Lines with no tag:** passed over and counted per table, as a warning: a line break inside a value
+  cuts its row, the first part padded and the rest lost.
 - **Values:** everything is kept as **strings**. The parser knows the format, not P6.
 - **Structure P6 never writes:** a table written twice or a column named twice in a `%F` line
   raises `XerError`; so does a file with neither `ERMHDR` header nor table. Lines after `%E` are
@@ -75,7 +77,7 @@ reference files. Each P6 rule lives in one place:
 | EV technique | `ev_compute_type` / `ev_user_pct` of each activity's WBS; `Snapshot.wbs` also holds `ev_etc_compute_type` / `ev_etc_user_value` (ETC technique, reported, not applied) |
 | Links | `relationships`: codes and both lags (hours and days); `is_external` flags a predecessor in another project. A predecessor that is a `TASK` row of another project of the same file is named `[ext]<task_id>` in `pred_code`, as in `external_links`, never by its own Activity ID: that ID may also exist in this project and would read as a link from the local activity. Links whose other end has no `TASK` row in the file are dropped from `relationships` (counted in `external_links_dropped`). `external_links` keeps the links to and from other projects (same `[ext]` naming) |
 | Calendars | `work_calendars` (parsed `clndr_data`), `calendar(id)` falls back to the project's |
-| Options | `options["sched"]` = the raw SCHEDOPTIONS row, `options["project"]` = the raw PROJECT critical-path and plan-end fields, `options["export"]` = the P6 version and product of the `ERMHDR` line, `progressed` (retained logic / progress override / actual dates), `must_finish_by`, `lag_calendar` (successor when blank, per Oracle), `critical_path_type`, `critical_float_hr` |
+| Options | `options["sched"]` = the SCHEDOPTIONS row, its codes in P6's spelling, `options["project"]` = the raw PROJECT critical-path and plan-end fields, `options["export"]` = the P6 version and product of the `ERMHDR` line, `progressed` (retained logic / progress override / actual dates), `must_finish_by`, `lag_calendar` (successor when blank, per Oracle), `critical_path_type`, `critical_float_hr` |
 | Projects of the file | `file_projects`: one row per `PROJECT` row (TASK rows, `sum_base_proj_id`, `orig_proj_id`, the project settings); `file_baseline` reads the Project Baseline pointer from it (section 5) |
 
 `Snapshot.activities` excludes WBS summary rows: every count and chart uses it.
@@ -87,7 +89,7 @@ reference files. Each P6 rule lives in one place:
 The frames may carry more (raw XER columns); the lists are a floor, not a filter.
 
 **Value checks.** `xer/validate.py` holds one function per rule on a file's values (`unique_rows`,
-`unreadable_cells`, `bounded_sequence`, `usable_hours`, `nonnegative_remaining`, `placeholder_clashes`…):
+`unreadable_cells`, `unreadable_project_value`, `blank_activity_ids`, `bounded_sequence`, `usable_hours`, `nonnegative_remaining`, `placeholder_clashes`…):
 each repairs the frame the way the rule says (a duplicate key keeps its first row, an unusable number
 reads as 0, an unknown link type is dropped) and adds one line to the snapshot's warnings, so the CPM,
 the checks and the pages receive values that are unique, finite and bounded. Nothing there reads P6
@@ -98,9 +100,11 @@ semantics.
 the file, and the rows it counts when it counts some. `Snapshot.load_warnings` holds them in the order
 the build ran; `Snapshot.warnings` writes them as text ("file: message (N rows)"). `SnapshotStore.messages`
 groups the series' lines by category and message (`store.Message`: the files, the rows summed, each
-file's line). A coded column (`TASK.status_code`, `task_type`, `complete_pct_type`, `TASKPRED.pred_type`)
-is read through `model._p6_codes` before any flag is derived from it: a value that is a P6 code but for
-its case reads as that code, a value that is none keeps its reading; both are said with their rows.
+file's line). A coded column (`TASK.status_code`, `task_type`, `complete_pct_type`, `cstr_type`,
+`cstr_type2`, `driving_path_flag`, `TASKPRED.pred_type`, the `rsrc_type` of an assignment or its resource,
+the scheduling options of `SCHEDOPTIONS` and `PROJECT.critical_path_type`) is read through `model._p6_codes` before any flag is derived from it: a value that is a P6 code but for
+its case reads as that code, a value that is none keeps its reading; both are said with their rows, except an
+unknown `sched_outer_depend_type`, which ignores the external relationships without a warning.
 
 ## 3. `xer/calendar.py`: working time
 
@@ -113,7 +117,8 @@ The rest of `xer/` reads P6 XML exports, for their baselines only:
 
 - **`pmxml.py`:** baselines from a P6 XML export (`APIBusinessObjects`): each `BaselineProject`
   converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`,
-  `choose_baseline`; `index_pmxml` / `PmxmlIndex` for what the app lists).
+  `choose_baseline`; `index_pmxml` / `PmxmlIndex` for what the app lists). A character XML does not
+  allow, in a UTF-8 export, is replaced to read the baseline, with a warning (ADR-0019).
 - **`pmxml_scan.py`:** where the projects, baselines, calendars and resources of an export lie, found
   by searching its bytes instead of parsing every tag (`scan_export`); an export that is not plain
   elements (`NotPlain`) is parsed instead.

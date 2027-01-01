@@ -83,6 +83,8 @@ look, and the third day without its "ok" sends a mail too (ADR-0046).
 | A refresh token at Pocket ID | none accepted (10.4.8; our build, deploy/pocket-id/Dockerfile) | refused: a new sign-in |
 | The ID token | 1 hour, set by Pocket ID | an open page goes on; a new tab, a reload or a reconnection asks for the passkey |
 | Series read at once | 1 for the whole app | the next one waits |
+| Working periods of the calendars a file uses, over its dates | 6,000,000 (about 1 GB) | the file is refused, with the calendars named |
+| A Dalux export | 5,000,000 cells, 50,000,000 characters of text (numbers included, the XML's indentation not) | the file is refused with a message |
 | Memory of the app | 2 GB (`XERSCOPE_MEM_LIMIT`) | the app restarts; everybody signs in again |
 
 - No account is ever locked: a stranger could lock a reader out. The limits are per address, so readers behind one company proxy share

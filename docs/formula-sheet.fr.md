@@ -191,8 +191,8 @@ Tableau 4. Unités et calendriers
 |---|---|---|
 | Durées et Floats (marges) tels qu'enregistrés (`target_drtn_hr_cnt`, `remain_drtn_hr_cnt`, `total_float_hr_cnt`, `free_float_hr_cnt`) | heures | aucun : la valeur enregistrée par P6 |
 | Colonnes terminées par `_d` (`original_d`, `remaining_d`, `total_float_d`, `free_float_d`) | jours ouvrés (wd) | le calendrier propre à l'activité : heures / `hours_per_day`, arrondi à 0,000001 jour (`calendar.hours_to_days`) |
-| `hours_per_day` | heures | `CALENDAR.day_hr_cnt` du calendrier de l'activité ; vide, 0 ou inférieur à une minute : 8 h ; calendrier absent du fichier : la valeur du calendrier du projet, sinon celle du premier calendrier, sinon 8 h |
-| Lag (décalage entre activités liées) tel qu'enregistré (`lag_hr`) | heures | aucun ; un Lag vide vaut 0 |
+| `hours_per_day` | heures | `CALENDAR.day_hr_cnt` du calendrier de l'activité ; vide, 0 ou inférieur à une minute : 8 h ; illisible : de même, avec un avertissement ; calendrier absent du fichier : la valeur du calendrier du projet, sinon celle du premier calendrier, sinon 8 h |
+| Lag (décalage entre activités liées) tel qu'enregistré (`lag_hr`) | heures | aucun ; un Lag vide vaut 0, un Lag illisible aussi, avec un avertissement |
 | Lag en jours (`lag_d`) | jours ouvrés | le calendrier du prédécesseur : `lag_hr` / son `hours_per_day` ; affichage, et règle `lag` avec `unit = "days"` |
 | Lag dans le recalcul | minutes ouvrées | le calendrier que désignent les options de calcul (`SCHEDOPTIONS.sched_calendar_on_relationship_lag`) : prédécesseur, successeur (par défaut), 24 heures ou calendrier par défaut du projet |
 | Temps de travail entre deux dates d'une même activité | heures, ou wd | le calendrier de l'activité, à la minute près (`Snapshot.work_hours`, `working_days`, `activity_working_days`) |

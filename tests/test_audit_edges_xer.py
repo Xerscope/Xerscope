@@ -8,6 +8,7 @@ today. The others pass and document behaviour that held up. Nothing here judges 
 from __future__ import annotations
 
 import gc
+import sys
 import tracemalloc
 from datetime import date
 
@@ -17,13 +18,16 @@ import pytest
 from deadline import deadline
 from xerkit import MON_FRI_8H, clndr_data, snap, todo, with_second_project, xer_text
 
+from xerscope.analysis.schedule.cpm import ScheduleError, schedule
 from xerscope.xer import XerError, build_snapshot, parse_bytes, parse_text
+from xerscope.xer import calendar as calendar_module
 from xerscope.xer.calendar import (
     LIMIT_MARK,
     TimeAxis,
     WorkCalendar,
     hours_to_days,
     parse_clndr_data,
+    periods_between,
 )
 from xerscope.xer.model import HEADER_TABLES, projects_text, to_datetime, to_number
 
@@ -169,10 +173,50 @@ def test_cr_only_line_endings_give_no_tables_and_a_clear_model_error():
         build_snapshot(raw)  # "%E\r" is not the %E line: the file reads as cut short
 
 
-def test_lines_with_an_unknown_tag_are_dropped_without_a_count():
+PASSED_OVER = "without a %R tag passed over; a line break inside a value cuts its row"
+
+
+@pytest.mark.oracle("property")
+def test_lines_with_an_unknown_tag_are_dropped_and_counted():
     raw = parse_text(HEAD + "%T\tA\n%F\tx\n %R\t1\n%R \t2\n%X\t3\n%E\n")
     assert raw.table("A").empty
-    assert raw.warnings == []  # only %R rows before any %T are counted (orphans)
+    assert raw.warnings == [f"table A: 3 line(s) {PASSED_OVER}"]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("body", "warnings"),
+    [
+        ("stray\n%T\tA\n%F\tx\n%R\t1\n", ["1 line(s) outside any named %T table passed over"]),
+        ("%T\tA\n%F\tx\n%R\t1\nstray\n", [f"table A: 1 line(s) {PASSED_OVER}"]),
+        ("%T\tB\n%F\tx\n%R\t1\nstray\n%T\tA\n%F\tx\n%R\t1\n", []),  # B is left out by keep
+        ("%T\tA\n%F\tx\n \t \n\n%R\t1\n", []),  # blank lines hold nothing
+        ("%T\tA\n%F\tx\n%R\t1\n%E\nstray\n", []),  # nothing is read after %E
+        ("%T\tA\n%F\tx\n%R\ta\nb\n%R\tc\nd\n", [f"table A: 2 line(s) {PASSED_OVER}"]),
+        (
+            "%T\tA\n%F\tx\n%R\ta\nb\n%T\tC\n%F\tx\n%R\tc\nd\n",
+            [f"table A: 1 line(s) {PASSED_OVER}", f"table C: 1 line(s) {PASSED_OVER}"],
+        ),
+    ],
+)
+def test_a_line_passed_over_is_counted_on_the_table_that_is_read(body, warnings):
+    assert parse_text(HEAD + body + "%E\n", keep={"A": None, "C": None}).warnings == warnings
+
+
+@pytest.mark.oracle("property")
+def test_a_line_break_inside_an_activity_name_is_said_and_the_next_activity_is_whole():
+    """P6 writes task_code before task_name: the cut activity keeps its ID and loses what follows its name."""
+    text = (
+        HEAD + "%T\tPROJECT\n%F\tproj_id\tproj_short_name\tlast_recalc_date\n%R\t1\tT\t2026-03-02 08:00\n"
+        "%T\tTASK\n%F\ttask_id\tproj_id\ttask_code\ttask_name\tstatus_code\ttask_type\n"
+        "%R\t1\t1\tA1\tPIPE\nWORK\tTK_NotStart\tTT_Task\n"
+        "%R\t2\t1\tA2\tVALVE\tTK_NotStart\tTT_Task\n%E\n"
+    )
+    s = build_snapshot(parse_text(text, source="cut.xer"))
+    assert s.tasks["task_code"].tolist() == ["A1", "A2"]
+    assert s.tasks["task_name"].tolist() == ["PIPE", "VALVE"]
+    assert s.tasks["task_type"].tolist()[1] == "TT_Task"
+    assert f"cut.xer: table TASK: 1 line(s) {PASSED_OVER}" in s.warnings
 
 
 def test_empty_table_name_followed_by_rows_counts_them_as_outside_any_table():
@@ -246,11 +290,12 @@ def test_repeated_activity_id_keeps_the_first_row_with_a_warning():
     assert any("Activity ID repeated in the project ['A']" in w for w in s.warnings)
 
 
-def test_empty_task_code_is_accepted_as_an_identity_without_a_warning():
+@pytest.mark.oracle("property")
+def test_empty_task_code_is_accepted_as_an_identity_and_said():
     s = snap([{"task_code": ""}, todo("B")], [("", "B", "FS", 0)])
     assert s.tasks["task_code"].tolist() == ["", "B"]
     assert s.relationships[["pred_code", "succ_code"]].to_dict("records") == [{"pred_code": "", "succ_code": "B"}]
-    assert not [w for w in s.warnings if "task_code" in w or "Activity ID" in w]
+    assert "test.xer: 1 activity(ies) without an Activity ID (TASK.task_code blank)" in s.warnings
 
 
 def test_task_codes_differing_by_case_or_trailing_space_are_distinct_identities():
@@ -384,6 +429,32 @@ def test_every_iso_offset_spelling_on_a_date_cell_reads_as_blank(suffix):
     assert "test.xer: 1 TASK date cell(s) carry a time zone; read as blank" in s.warnings
 
 
+# Time-zoned spellings pandas reads that have no four-digit offset, or are no longer than "YYYY-MM-DD HH:MM".
+SHORT_ZONED = ["2026-03-02 08:00+05", "2026-03-02 08:00+5", "2026-03-02 08:00+050", "2026-03-02 08:00+05:0",
+               "2026-03-02 08Z", "2026-03-02T08+05", "20260302T0800Z", "2026-03-02  08-05"]  # fmt: skip
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("cell", SHORT_ZONED)
+@pytest.mark.parametrize("neighbour", ["", "2026-03-02 08:00"])
+def test_a_short_time_zoned_date_cell_reads_as_blank_alone_or_beside_a_naive_one(cell, neighbour):
+    """Load contract (docs/architecture.md): a Snapshot or XerError, never a TypeError of pandas."""
+    s = snap([todo("A", early_start_date=cell), todo("B", early_start_date=neighbour)])
+    assert pd.isna(s.tasks.iloc[0]["early_start_date"])
+    if neighbour:
+        assert s.tasks.iloc[1]["early_start_date"] == T(neighbour)
+    assert "test.xer: 1 TASK date cell(s) carry a time zone; read as blank" in s.warnings
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("cell", ["2026-03-02", "2026-03", "2026-03-02 08:00", "20260302", " 2026-03-02"])
+def test_a_date_that_only_looks_like_it_ends_in_an_offset_is_kept(cell):
+    """The "-02" of a day is no offset: only what follows a time of day is one."""
+    s = snap([todo("A", early_start_date=cell)])
+    assert s.tasks.iloc[0]["early_start_date"] == pd.to_datetime(cell.strip(), format="ISO8601")
+    assert not any("time zone" in w for w in s.warnings)
+
+
 def test_invalid_data_date_cells_fall_through_to_no_status_date():
     for text in ("03/02/2026", "2026-03-02 24:00", "0000-00-00"):
         s = snap([todo("A")], data_date=text)
@@ -457,7 +528,7 @@ def test_unusable_lag_reads_as_zero_and_an_unknown_link_type_is_kept_and_named()
         "test.xer: TASKPRED.pred_type 'PR_XX' is not a P6 code: "
         "kept with its code, ignored by the recalculation (1 row)"
     ]
-    # the infinite lag reads as blank before the bound is tested, so A->B is not in the list
+    # the infinite lag reads as blank before the bound is tested: A->B is warned of as unreadable, not here
     assert (
         "test.xer: 3 relationship lag(s) not finite or above 1e+06 h ['A->C', 'A->D', 'C->D']; read as 0" in s.warnings
     )
@@ -641,6 +712,89 @@ def test_a_negative_period_start_stops_the_load():
         calendar(clndr_data(range(2, 7), [("-1:00", "09:00")]))
 
 
+# --- TimeAxis: bounded memory -----------------------------------------------------------------
+
+# Working 720 minutes a day, one period every other minute: the most a day can hold.
+EVERY_OTHER_MINUTE = [(f"{h:02}:{m:02}", f"{h:02}:{m + 1:02}") for h in range(24) for m in range(0, 60, 2)]
+TWO_PERIODS = [("08:00", "12:00"), ("13:00", "17:00")]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("first", "last", "exceptions", "count"),
+    [
+        (date(2026, 3, 2), date(2026, 3, 15), {}, 20),  # two weeks, Monday to Sunday: 10 days of 2 periods
+        (date(2026, 3, 2), date(2026, 3, 15), {date(2026, 3, 13): []}, 18),
+        (date(2026, 3, 2), date(2026, 3, 15), {date(2026, 3, 8): [(480, 720)]}, 21),
+        (date(2026, 3, 7), date(2026, 3, 8), {}, 0),  # a week end
+        (date(2026, 3, 2), date(2026, 3, 6), {date(2026, 3, 13): []}, 10),  # an exception outside the window
+    ],
+)
+def test_the_periods_of_a_window_are_counted_without_laying_them_out(first, last, exceptions, count):
+    weekday = [(480, 720), (780, 1020)]
+    cal = WorkCalendar("X", "X", 8, (weekday,) * 5 + ([], []), exceptions)
+    assert periods_between(cal, first, last) == count
+    if count:
+        assert len(TimeAxis(cal, first, last)._window.starts) == count
+
+
+@pytest.mark.oracle("property")
+def test_an_axis_past_the_limit_is_refused_and_so_is_the_sum_of_two(monkeypatch):
+    cal = calendar(clndr_data(range(2, 7), TWO_PERIODS))
+    fortnight = date(2026, 3, 2), date(2026, 3, 15)  # 20 periods
+    monkeypatch.setattr(calendar_module, "MAX_AXIS_PERIODS", 39)
+    held = {}
+    TimeAxis(cal, *fortnight, held)
+    TimeAxis(cal, *fortnight)  # alone: its own count only
+    with pytest.raises(ValueError, match="date out of range.*40 working periods, more than 39"):
+        TimeAxis(cal, *fortnight, held)
+    monkeypatch.setattr(calendar_module, "MAX_AXIS_PERIODS", 19)
+    with pytest.raises(ValueError, match="date out of range: calendar 'X'"):
+        TimeAxis(cal, *fortnight)
+
+
+@pytest.mark.oracle("property")
+def test_an_axis_that_grows_counts_once(monkeypatch):
+    cal = calendar(clndr_data(range(2, 7), TWO_PERIODS))
+    axis = TimeAxis(cal, date(2026, 3, 2), date(2026, 3, 15))
+    axis.work(T("2026-06-01"))
+    assert list(axis.held.values()) == [len(axis._window.starts)]
+
+
+def far_constraint(calendars: int, year: int) -> str:
+    """A file of ``calendars`` calendars of 720 periods a day, each used, with one constraint in ``year``."""
+    rows = [
+        {"clndr_id": f"H{i}", "day_hr_cnt": "12", "clndr_data": clndr_data(range(1, 8), EVERY_OTHER_MINUTE)}
+        for i in range(calendars)
+    ]
+    tasks = [todo(f"A{i}", clndr_id=f"H{i}") for i in range(calendars)]
+    tasks[0] |= {"cstr_type": "CS_MSOA", "cstr_date": f"{year}-01-01 08:00"}
+    return xer_text(tasks, calendars=rows)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("calendars", "year"), [(1, 2110), (3, 2040)])
+def test_a_file_whose_axes_would_fill_the_memory_is_refused_at_load(calendars, year):
+    """CWE-770: 720 periods a day over decades took gigabytes; the file is refused, with the calendars named."""
+    raw = parse_text(far_constraint(calendars, year), source="far.xer")
+
+    def refusal():
+        with pytest.raises(XerError, match=r"far.xer: calendars \['H.*working periods.*more than 6,000,000"):
+            build_snapshot(raw)
+
+    with deadline(30):
+        _, peak = peak_memory(refusal)
+    assert peak < 100_000_000
+
+
+@pytest.mark.oracle("property")
+def test_a_recalculation_past_the_limit_is_a_schedule_error(monkeypatch):
+    s = snap([todo("A")])
+    monkeypatch.setattr(calendar_module, "MAX_AXIS_PERIODS", 100)
+    with pytest.raises(ScheduleError, match="working periods"):
+        schedule(s)
+
+
 # --- TimeAxis ---------------------------------------------------------------------------------
 
 
@@ -750,3 +904,58 @@ def test_hours_to_days_by_zero_differs_between_scalar_and_series():
         hours_to_days(80, 0)
     assert hours_to_days(pd.Series([80.0]), pd.Series([0.0])).tolist() == [np.inf]
     assert np.isnan(hours_to_days(float("nan"), 8))
+
+
+# --- a calendar's axis is shared by the page and the score thread (ADR-0017) --------------------
+
+WEEK_OF_2_MARCH = (T("2026-03-02 08:00"), T("2026-03-06 17:00"))  # 5 days x 8 h = 40 h
+
+
+def _at_each_line_of(grow, look) -> list:
+    """What ``look`` returns at every line of xer/calendar.py that ``grow`` runs, as another thread
+    could see it there. Python does not trace what the trace function itself calls."""
+    seen = []
+
+    def trace(frame, event, argument):
+        if frame.f_code.co_filename != calendar_module.__file__:
+            return None
+        if event == "line":
+            seen.append(look())
+        return trace
+
+    previous = sys.gettrace()
+    sys.settrace(trace)
+    try:
+        grow()
+    finally:
+        sys.settrace(previous)
+    return seen
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("look", "expected"),
+    [
+        (lambda c: c.work_hours(*WEEK_OF_2_MARCH), 40.0),
+        (lambda c: c.axis().work_many(list(WEEK_OF_2_MARCH)).tolist()[1] - c.axis().work(WEEK_OF_2_MARCH[0]), 2400),
+        (lambda c: c.axis().at(c.axis().work(WEEK_OF_2_MARCH[1]), finish=True), WEEK_OF_2_MARCH[1]),
+        (lambda c: c.axis().is_working(T("2026-03-02 09:00")), True),
+    ],
+    ids=["work_hours", "work_many", "at", "is_working"],
+)
+@pytest.mark.parametrize("grown_to", ["2015-03-02 08:00", "2040-03-05 08:00"])
+def test_a_growing_axis_is_read_as_one_window(look, expected, grown_to):
+    cal = calendar(MON_FRI_8H)
+    axis = cal.axis()
+    seen = _at_each_line_of(lambda: axis.work(T(grown_to)), lambda: look(cal))
+    assert seen and all(value == expected for value in seen)
+
+
+@pytest.mark.oracle("property")
+def test_a_growth_started_inside_another_loses_no_value():
+    cal = calendar(MON_FRI_8H)
+    axis = cal.axis()
+    later = (T("2040-03-05 08:00"), T("2040-03-09 17:00"))
+    earlier = (T("2015-03-02 08:00"), T("2015-03-06 17:00"))
+    _at_each_line_of(lambda: axis.work(earlier[0]), lambda: cal.work_hours(*later))
+    assert [cal.work_hours(*week) for week in (WEEK_OF_2_MARCH, earlier, later)] == [40.0, 40.0, 40.0]

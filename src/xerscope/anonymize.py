@@ -6,7 +6,9 @@ Built for sharing: a copy carries no name, code, user or free text of the origin
 Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map Guide
 (Project)", P6 23):
 
-- ``KEEP``: copied as is. Keys, dates, durations, units, flags and P6 enumerations only.
+- ``KEEP``: copied as is. Keys, dates, durations, units, flags and P6 enumerations only; a value that is
+  none of these (``P6_VALUE``, ``READ_IN_ANY_CASE``, ``TEXT_COLUMNS``), as in a row a tab shifted, is emptied
+  and reported.
 - ``CODES``: identifiers renamed X<kind><hex>, the hex being an HMAC-SHA256 of the original
   under a key drawn for the session: the same original value gets the same new code in every
   file and every download of the session (task_code, WBS, project, resource, role, OBS codes).
@@ -47,11 +49,22 @@ import secrets
 import zipfile
 from collections.abc import Callable, Iterable, Iterator, Mapping, Set
 from dataclasses import dataclass, field
+from itertools import chain
 
 import pandas as pd
 
 from .export import csv_bytes, zip_frames
 from .own_words import P6_NAMES, own_cells, p6_names
+from .xer.model import (
+    CONSTRAINT,
+    CRITICAL_PATH_TYPES,
+    PCT_COMPLETE_TYPE,
+    REL_TYPE,
+    RSRC_TYPE,
+    SCHEDOPTIONS_CODES,
+    STATUS,
+    TASK_TYPE,
+)
 from .xer.parser import RawXer
 
 _KEEP_COLUMNS = {
@@ -134,6 +147,35 @@ MONEY = {
 # it anonymises, as MONEY sets them in the XER. The ratio spi_cost reveals no amount and stays.
 MONEY_COLUMNS = frozenset({"bl_cost", "bac_cost", "pv_cost", "ev_cost"})
 GUIDS = {"guid"}
+# What P6 writes under a kept column: a date, a number, a Y/N flag or one of its codes (TK_Complete,
+# rcal_Predecessor), with these columns of free text apart. A date may also be written with "/", a "T" or
+# fractions of a second, forms xerscope reads too. Anything else is not copied: it is what is left of a broken
+# row (a tab inside a name puts its end under the next columns).
+P6_VALUE = re.compile(
+    r"|[YN]|(?:[A-Z]{1,4}|rcal)_[A-Za-z0-9_]+"
+    r"|\d{4}(?P<separator>[-/])\d\d(?P=separator)\d\d(?:[ T]\d\d:\d\d(?::\d\d(?:\.\d+)?)?)?"
+    r"|-?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?"
+)
+# The codes the reader takes in any letter case ("tt_task" for TT_Task): the copy keeps them, or it would
+# compute other dates.
+_OPTION_CODES = chain.from_iterable(known for known, _ in SCHEDOPTIONS_CODES.values())
+READ_IN_ANY_CASE = frozenset(
+    map(
+        str.casefold,
+        chain(
+            STATUS, TASK_TYPE, PCT_COMPLETE_TYPE, RSRC_TYPE, REL_TYPE, CONSTRAINT, CRITICAL_PATH_TYPES, _OPTION_CODES
+        ),
+    )
+)
+TEXT_COLUMNS = {
+    "PROJECT": {"name_sep_char"},
+    "CALENDAR": {"clndr_data"},  # checked word by word (_check_calendar)
+    "SCHEDOPTIONS": {"LevelPriorityList"},
+    "CURRTYPE": {"curr_short_name", "curr_symbol", "curr_type", "decimal_symbol", "digit_group_symbol",
+                 "neg_curr_fmt_type", "pos_curr_fmt_type"},
+    "UMEASURE": {"unit_abbrev", "unit_name"},
+    "UDFTYPE": {"table_name"},
+}  # fmt: skip
 # Columns holding a P6 project id (PROJECT.proj_id, sum_base_proj_id, orig_proj_id, source_proj_id,
 # base_proj_id1, TASKPRED.pred_proj_id…), and the Debug column that lists them comma-separated.
 PROJECT_ID_COLUMN = re.compile(r"(?:\w+_)?proj_id\d*")
@@ -174,6 +216,13 @@ def _project_ids_in(raw: RawXer) -> Iterator[str]:
     for frame in raw.tables.values():
         for column in filter(is_project_id_column, frame.columns):
             yield from (value for value in frame[column] if value)
+
+
+def _is_as_p6_writes(table: str, column: str, value: str) -> bool:
+    """Whether a kept column may copy ``value``."""
+    written = value.strip()
+    is_code = P6_VALUE.fullmatch(written) is not None or written.casefold() in READ_IN_ANY_CASE
+    return is_code or column in TEXT_COLUMNS.get(table, ())
 
 
 def _codes_in(raw: RawXer) -> dict[str, set[str]]:
@@ -528,7 +577,7 @@ class Anonymizer:
         """A column that is neither a code nor a label: kept as it is when KEEP lists it, an amount
         (MONEY) written 0, a GUID replaced; anything else is emptied, and reported when it held a value."""
         if column in KEEP[name]:
-            return self._kept(column, values)
+            return self._kept(name, column, values)
         if column in MONEY.get(name, ()):
             return ["0" if value.strip() else "" for value in values]
         if column in GUIDS:
@@ -537,13 +586,18 @@ class Anonymizer:
             self.report.emptied_columns.add(f"{name}.{column}")
         return ""
 
-    def _kept(self, column: str, values: pd.Series) -> pd.Series | list[str]:
-        """A kept column as written: the calendar data checked, the project ids renewed."""
+    def _kept(self, table: str, column: str, values: pd.Series) -> pd.Series | list[str]:
+        """A kept column as written: the calendar data checked, the project ids renewed, a value P6
+        does not write there emptied and reported."""
         if column == "clndr_data":
             self._check_calendar(values)
         elif is_project_id_column(column):
             return [self.project_id(value) for value in values]
-        return values
+        copied = values.map(lambda value: _is_as_p6_writes(table, column, value)).astype(bool)
+        if copied.all():
+            return values
+        self.report.emptied_columns.add(f"{table}.{column}")
+        return values.where(copied, "")
 
     @staticmethod
     def _check_calendar(values: pd.Series) -> None:

@@ -28,8 +28,9 @@ CALENDAR = WorkCalendar("X", "shifts, a holiday, a worked Saturday", 8.0, WEEK, 
 
 def _scalar_and_array(axis: TimeAxis) -> tuple[list[int], list[int]]:
     """Every minute offset from one day before the axis to one day after it, by both searches."""
-    minutes = np.arange(-1440, axis.span_min + 1440, dtype=np.int64)
-    return [axis._raw_one(int(m)) for m in minutes], axis._raw(minutes).tolist()
+    window = axis._window
+    minutes = np.arange(-1440, window.span_min + 1440, dtype=np.int64)
+    return [window.raw_one(int(m)) for m in minutes], window.raw(minutes).tolist()
 
 
 def test_every_minute_of_the_axis_reads_the_same_by_both_searches():

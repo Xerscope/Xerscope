@@ -56,6 +56,8 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.9 %
 identical (79 differ).
 
+- [ ] **Inferred day of 17 to 23 h**: a calendar without a work week gets one period from 08:00 of `day_hr_cnt`
+      hours, cut at midnight, so 17 to 23 h/day give 16 h. No source says how P6 lays such a day out.
 - [ ] **Resource-dependent work**: 99.8 % of its 12,858 values (`cpm.py rsrc_early`,
       `place_late`, `analysis/schedule/resource_placement.py`). What differs lies mostly in H30 and H29,
       early dates and total float (H24-01 A1170, started, Retained Logic, FT_Min; H26-09 A1200).
@@ -205,9 +207,11 @@ identical (79 differ).
       Flan-T5-small on synthetic pairs under ONNX Runtime; or a GPU host on the tailnet. The
       measurement client has been removed: a new measurement needs one again.
 - [ ] Parser: a tab inside a text value shifts the row's later fields (only fields beyond
-      the %F width are warned of); a line break inside one cuts the row, its first part padded
-      and the rest passed over, without a warning. None in the 407 XER files of
-      `tests/reference`.
+      the %F width are warned of). None in the 407 XER files of `tests/reference`.
+- [ ] Gantt column separators: a width is narrowed by dragging or the arrow keys only (**Fit names** widens,
+      a double click resets), against WCAG 2.2 SC 2.5.7.
+- [ ] Gantt links: in an update that can be scheduled, a relationship with no recalculated driving flag (a
+      level of effort's) is dashed like one that does not drive; Trace Logic says it is not known.
 
 ## Deployment and CI
 

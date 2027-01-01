@@ -143,7 +143,7 @@ def pick_neighbours(logic: pd.DataFrame, task_code: str) -> list[str]:
         key=f"task_float_shown:{task_code}",
         placeholder="Predecessors and successors to draw",
         help="Hover a point of the task for that update's predecessors and successors; pick one here to draw "
-        "its total float too (dotted: predecessor, dashed: successor; faded where the link does not drive).",
+        "its total float too (dotted: predecessor, dashed: successor; drawn open where the link does not drive).",
     )
 
 

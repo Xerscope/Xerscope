@@ -144,6 +144,32 @@ def test_activity_charts_follow_the_history(store):
     assert [trace.name for trace in picked.data] == ["C3020 · task", "C3030 · succ"]
 
 
+@pytest.mark.oracle("standard")
+def test_a_point_whose_link_does_not_drive_is_open_not_faded(store):
+    """WCAG 2.2 SC 1.4.11, 3:1 for a mark: at 35 % opacity a point was under 2:1. The series colour reaches
+    3:1 (test_marks_reach_3_to_1_on_both_themes), so the point keeps it whole and is drawn open instead."""
+    logic = logic_by_update(store, "C3020")
+    logic.loc[logic["role"] == "task", "driving_link"] = False
+    marker = build_activity_float(logic).data[0].marker
+    assert all(symbol.endswith("-open") for symbol in marker.symbol)
+    assert marker.opacity is None or all(share == 1 for share in marker.opacity)
+
+
+@pytest.mark.oracle("property")
+def test_only_an_open_point_of_the_float_history_has_a_line(store):
+    """A driving point is a filled mark: a line round it is drawn in Plotly's grey and takes from its colour. An
+    unknown driving flag is filled too."""
+    logic = logic_by_update(store, "C3020")
+    own = logic.index[logic["role"] == "task"]
+    logic["driving_link"] = logic["driving_link"].astype(object)
+    logic.loc[own, "driving_link"] = True
+    logic.loc[own[0], "driving_link"] = False
+    logic.loc[own[1], "driving_link"] = None
+    marker = build_activity_float(logic).data[0].marker
+    assert [symbol.endswith("-open") for symbol in marker.symbol] == [True] + [False] * (len(own) - 1)
+    assert list(marker.line.width) == [2] + [0] * (len(own) - 1)
+
+
 @pytest.mark.oracle("property")
 def test_activity_history_stacks_dates_and_float_on_one_date_axis(store):
     """The task panel's chart: Start and Finish above, the float lines below, every line on the same x

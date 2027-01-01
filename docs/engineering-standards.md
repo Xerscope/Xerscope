@@ -117,6 +117,7 @@ Open questions (2026-12-14), each to be settled by the reading named:
 | SEC-08 | Logs keep no token, no OAuth code or state, no secret prefix and no project code. | ADR-0025, ADR-0031 | `deploy/` | `tests/test_docker.py::test_caddy_logs_keep_no_token_and_no_project_code`; `tests/test_docker.py::test_the_logs_keep_no_oauth_code_or_state`; `tests/test_docker.py::test_ci_fails_when_the_secret_prefix_reaches_the_log` |
 | SEC-09 | Static and dependency scanning on every pull request: CodeQL, Bandit (medium and high), pip-audit. | ADR-0028 | `src/`, `uv.lock` | `codeql.yml:analyze`; `tests.yml:audit` |
 | SEC-10 | Zero known HIGH or CRITICAL finding with a fix, and no scan exception kept. | ADR-0028 | images | `tests/test_docker.py::test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes`; `scanner.yml:trivy`; `scanner.yml:published` |
+| SEC-11 | The memory of the time axes is bounded: a file beyond the limit is refused at load or by the recalculation. | ADR-0002 (CWE-770) | `xer/calendar.py`, `xer/validate.py` | `tests/test_audit_edges_xer.py::test_a_file_whose_axes_would_fill_the_memory_is_refused_at_load` |
 
 ### 7.2 Supply chain
 
@@ -195,7 +196,7 @@ breaks; a rule held by Review only is listed last.
 | Guard | Rules |
 |---|---|
 | `tests.yml:lint` | COD-01, COD-04, TST-06, PRV-01 |
-| `tests.yml:test` (whole suite) | EVD-02, EVD-04, DOM-01, DOM-02, DOM-04, DOM-05, DOM-06, DOM-07, DOM-08, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, COD-02, COD-03, COD-06, TST-02, TST-03, TST-04, TST-05, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-10, SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, PRIV-01, PRIV-02, PRIV-03, PRIV-04, PRIV-05, ACC-01, DEL-05, EVD-05 |
+| `tests.yml:test` (whole suite) | EVD-02, EVD-04, DOM-01, DOM-02, DOM-04, DOM-05, DOM-06, DOM-07, DOM-08, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, COD-02, COD-03, COD-06, TST-02, TST-03, TST-04, TST-05, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-10, SEC-11, SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, PRIV-01, PRIV-02, PRIV-03, PRIV-04, PRIV-05, ACC-01, DEL-05, EVD-05 |
 | `tests.yml:fitness` | COD-02 |
 | `tests.yml:audit` | SEC-09, DEL-04 |
 | `tests.yml:crosscheck` | DOM-07 |
@@ -248,5 +249,5 @@ The planned guard names the item of the remediation queue that brings it.
 | ADP-16 | Least privilege, host: root jobs are scheduled tasks and SSH stays off; data drops use a non-admin account; each secret is readable by its one reader; secrets renewed yearly. | section 7.3 | `docs/deploy.md`, host | tests on the deployment guide; yearly Review on the host |
 | ADP-17 | Least privilege, tooling: tests and scripts start from a stripped environment; every build input is pinned by digest or hash; a gate runs the base branch's copy of its checker. | section 7.3 | `tests/`, `scripts/`, `Dockerfile*` | an isolation test with CI canaries; pin tests for each build input |
 | ADP-18 | Documents ASVS level 2 asks for: authorization rules, data classification, log inventory, key and cryptographic inventory, remediation time frames, recovery objectives (RTO, RPO). | ASVS 5.0.0 V1–V16 documentation requirements; Regulation 2024/2690 annex 4, 12 | `docs/` | a link test from this page to each document |
-| ADP-19 | Work and memory per session are bounded (uploads count and size, checks per standard, periods per day). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
+| ADP-19 | Work and memory per session are bounded (uploads count and size, checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
 | ADP-20 | Uploads stay in the session's memory and are never written to disk. | SECURITY.md; ADR-0017 | app | a test that uploads a file and finds nothing new on disk |

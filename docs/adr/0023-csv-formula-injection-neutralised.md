@@ -29,15 +29,22 @@ dtypes a reader relies on.
 
 ## Decision
 
-`csv_safe.csv_safe(frame)` returns a copy of the frame with `'` prefixed to every `str` cell
-that starts with one of `FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")` (OWASP CSV injection
-guidance). Only columns of dtype `object` or `string` are read, and in them only `str` cells
-change: numeric and date columns keep their values and dtype, a negative number stays a number,
-`None` stays missing, the caller's frame is untouched.
+`csv_safe.csv_safe(frame)` returns a copy of the frame with `'` put, in every `str` cell:
+
+- before each formula sign (`=`, `+`, `-`, `@` and their full-width forms) that starts the text or
+  follows `;`, a tab, a carriage return or a line feed, past any blanks and control characters: a
+  spreadsheet may split the file on these, and a cell then starts there (OWASP CSV injection
+  guidance on field separators);
+- in front of a text that starts with a tab or a carriage return.
+
+Quoting every field, OWASP's other recipe, does not help once the file is split on `;`: the quote is
+no longer at the start of the cell. Only columns of dtype `object` or `string` are read, and in them
+only `str` cells change: numeric and date columns keep their values and dtype, a negative number
+stays a number, `None` stays missing, the caller's frame is untouched.
 
 The index and the column headers are cells of the written file too (`recalc --out` writes
 `task_code` as its index): every text index value, every index name and every column header
-starting with one of `FORMULA_STARTS` gets the same apostrophe (`neutralised_labels`), each level of
+is neutralised the same way (`neutralised_labels`), each level of
 a MultiIndex included; a numeric or date index keeps its values and dtype.
 
 `csv_safe` is called in one place, `export.csv_bytes` (UTF-8 with BOM, floats to four decimals,
@@ -70,19 +77,22 @@ Positive:
 
 Negative:
 
-- A legitimate text starting with `-` or `+` (a note such as `+2 d`, a name starting with a dash)
-  reads with a leading apostrophe in the CSV; a reader removes it (Excel: Data > Text to
+- A legitimate text starting with `-` or `+` (a note such as `+2 d`, a name starting with a dash),
+  or holding one after a `;` or at the start of a line (`a; -5 d`, a list of dashes), reads with an
+  apostrophe in the CSV; a reader removes it (Excel: Data > Text to
   Columns) or reads the Parquet export.
 - A `str` cell in a mixed column is neutralised too: the column is text for a spreadsheet anyway.
-- The module docstring of `csv_safe.py` names `app/state.py` among the page-download writers; the
-  page downloads now go through `app/downloads.py` and `app/views/health.py` (a docstring to align).
+- Not tested in Excel.
 
 Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
 
 ## Verification
 
-- `tests/test_audit_edges_app.py::test_csv_safe_touches_text_cells_only` (the six starts, numbers,
+- `tests/test_audit_edges_app.py::test_csv_safe_touches_text_cells_only` (the starts, numbers,
   dates, mixed column, caller's frame untouched),
+  `::test_csv_safe_neutralises_a_formula_after_a_separator`,
+  `::test_no_cell_a_spreadsheet_splits_off_starts_with_a_formula_sign`,
+  `::test_a_long_run_of_line_ends_is_neutralised_in_linear_time`,
   `::test_csv_export_neutralises_formula_cells` (Power BI CSVs and zip neutralised, Parquet raw,
   numeric columns still numbers), `::test_cli_csv_writers_neutralise_formula_cells` (`check
   --flagged`, `check --out`, `recalc --out`, BOM kept), `::test_anonymised_csv_neutralises_formula_cells`

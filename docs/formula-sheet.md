@@ -183,8 +183,8 @@ Table 4. Units and calendars
 |---|---|---|
 | Durations and floats as stored (`target_drtn_hr_cnt`, `remain_drtn_hr_cnt`, `total_float_hr_cnt`, `free_float_hr_cnt`) | hours | none: the value P6 stored |
 | Columns ending in `_d` (`original_d`, `remaining_d`, `total_float_d`, `free_float_d`) | working days (wd) | the activity's own calendar: hours / `hours_per_day`, rounded to 0.000001 day (`calendar.hours_to_days`) |
-| `hours_per_day` | hours | `CALENDAR.day_hr_cnt` of the activity's calendar; blank, 0 or under a minute: 8 h; calendar not in the file: the project calendar's value, else the first calendar's, else 8 h |
-| Lag as stored (`lag_hr`) | hours | none; a blank lag is 0 |
+| `hours_per_day` | hours | `CALENDAR.day_hr_cnt` of the activity's calendar; blank, 0 or under a minute: 8 h; unreadable: the same, with a warning; calendar not in the file: the project calendar's value, else the first calendar's, else 8 h |
+| Lag as stored (`lag_hr`) | hours | none; a blank lag is 0, and an unreadable one, with a warning |
 | Lag in days (`lag_d`) | working days | the predecessor's calendar: `lag_hr` / its `hours_per_day`; display, and the `lag` rule with `unit = "days"` |
 | Lag in the recalculation | working minutes | the calendar the scheduling options designate (`SCHEDOPTIONS.sched_calendar_on_relationship_lag`): predecessor, successor (the default), 24 hours or project default |
 | Working time between two dates of one activity | hours, or wd | the activity's calendar, to the minute (`Snapshot.work_hours`, `working_days`, `activity_working_days`) |

@@ -296,6 +296,80 @@ def test_a_small_file_that_asks_for_gigabytes_is_refused_before_it_is_opened(con
         read_dalux_export(contents, columns, "2026-10-19.xlsx")
 
 
+def one_text_cell(kind: str, text: str) -> bytes:
+    """A workbook of one cell holding ``text`` itself, not an index into the shared texts."""
+    value = f"<is><t>{text}</t></is>" if kind == "inlineStr" else f"<v>{text}</v>"
+    attribute = f' t="{kind}"' if kind else ""
+    return hostile_workbook(f'<row r="1"><c r="A1"{attribute}>{value}</c></row>')
+
+
+@pytest.mark.parametrize("kind", ["inlineStr", "str", "d", ""], ids=["inline", "formula", "date", "no-type"])
+def test_text_written_in_a_cell_counts_against_the_character_bound(kind, columns, monkeypatch):
+    """ADR-0035, Bounds: at the bound the file is read, one past it is refused before it is opened."""
+    monkeypatch.setattr(archive, "MAX_TEXT_CHARS", 1_000)
+    with pytest.raises(DaluxError, match="no row has"):
+        read_dalux_export(one_text_cell(kind, "a" * 1_000), columns, "2026-10-19.xlsx")
+    monkeypatch.setattr(reader, "CalamineWorkbook", None)
+    with pytest.raises(DaluxError, match="more than 1,000 characters"):
+        read_dalux_export(one_text_cell(kind, "a" * 1_001), columns, "2026-10-19.xlsx")
+
+
+def indented_workbook() -> bytes:
+    """One cell that shows a shared text and one that holds a number, indented as a pretty printer writes XML:
+    3,000 blanks or more between elements, 3 characters in values ("0", "ab" for the shared text, "7")."""
+    gap = "\n" + " " * 500
+    cells = f'<c r="A1" t="s">{gap}<v>0</v>{gap}</c>{gap}<c r="B1">{gap}<v>7</v>{gap}</c>'
+    return hostile_workbook(f'{gap}<row r="1">{gap}{cells}{gap}</row>{gap}', f"<si>{gap}<t>ab</t>{gap}</si>")
+
+
+def test_the_indentation_between_elements_is_not_counted(columns, monkeypatch):
+    """ADR-0035, Bounds: the blanks between two elements are no text of a cell; the workbook is read."""
+    monkeypatch.setattr(archive, "MAX_TEXT_CHARS", 10)
+    with pytest.raises(DaluxError, match="no row has"):
+        read_dalux_export(indented_workbook(), columns, "2026-10-19.xlsx")
+
+
+@pytest.mark.parametrize(
+    "contents",
+    [one_text_cell("inlineStr", " " * 1_001), hostile_workbook("", f"<si><t>{' ' * 1_001}</t></si>")],
+    ids=["inline", "shared"],
+)
+def test_a_text_made_of_blanks_counts_against_the_character_bound(contents, columns, monkeypatch):
+    """ADR-0035, Bounds: blanks inside a value are text the reader keeps."""
+    monkeypatch.setattr(archive, "MAX_TEXT_CHARS", 1_000)
+    with pytest.raises(DaluxError, match="more than 1,000 characters"):
+        read_dalux_export(contents, columns, "2026-10-19.xlsx")
+
+
+def named_twice(contents: bytes) -> bytes:
+    """``contents`` with its first sheet part listed under a second name."""
+    source = zipfile.ZipFile(io.BytesIO(contents))
+    changed = io.BytesIO()
+    with zipfile.ZipFile(changed, "w") as target:
+        for name in source.namelist():
+            text = source.read(name)
+            if name == "xl/workbook.xml":
+                text = text.replace(b"</sheets>", b'<sheet name="Again" sheetId="9" r:id="rId1"/></sheets>')
+            target.writestr(name, text)
+    return changed.getvalue()
+
+
+@pytest.mark.parametrize("bound, value, message", [("MAX_CELLS", 20, "cells"), ("MAX_TEXT_CHARS", 250, "characters")])
+def test_a_sheet_part_under_two_names_counts_each_time_it_is_read(bound, value, message, columns, monkeypatch):
+    """CWE-770: the reader converts every name; 14 cells or 140 characters under two names pass the bound once."""
+    contents = xlsx_bytes([["a" * 10] * 7] * 2)  # no list: both names are read
+    monkeypatch.setattr(archive, bound, value)
+    with pytest.raises(DaluxError, match="no row has"):
+        read_dalux_export(contents, columns, "2026-10-19.xlsx")
+    with pytest.raises(DaluxError, match=message):
+        read_dalux_export(named_twice(contents), columns, "2026-10-19.xlsx")
+
+
+def test_the_sheets_after_the_list_are_not_read(columns, monkeypatch):
+    monkeypatch.setattr(archive, "MAX_CELLS", 14)
+    assert len(read_dalux_export(named_twice(xlsx_bytes([HEADER, LEAK])), columns, "2026-10-19.xlsx").items) == 1
+
+
 def test_a_workbook_with_a_doctype_is_refused(columns):
     source = zipfile.ZipFile(io.BytesIO(xlsx_bytes([HEADER, LEAK])))
     changed = io.BytesIO()

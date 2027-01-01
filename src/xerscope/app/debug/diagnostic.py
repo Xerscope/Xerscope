@@ -125,7 +125,8 @@ def _row(option: str, source: str, raw: object, applied: object, default: object
 
 
 def options_table(snapshot: Snapshot) -> pd.DataFrame:
-    """One row per scheduling option ``Options.from_snapshot`` reads: raw XER value, value applied, origin."""
+    """One row per scheduling option ``Options.from_snapshot`` reads: XER value (a SCHEDOPTIONS code in P6's
+    spelling), value applied, origin."""
     options = Options.from_snapshot(snapshot)
     sched = snapshot.options.get("sched", {}) or {}
     project = snapshot.options.get("project", {})

@@ -25,7 +25,7 @@ Key decisions
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from operator import attrgetter
@@ -120,6 +120,22 @@ PCT_COMPLETE_TYPE = {"CP_Phys": "Physical", "CP_Drtn": "Duration", "CP_Units": "
 # TASKRSRC / RSRC rsrc_type, P6's "Resource Type"; "role" and "" are role assignments (_assignments)
 RSRC_TYPE = {"RT_Labor": "Labor", "RT_Equip": "Nonlabor", "RT_Mat": "Material", "role": "Role", "": "Role"}
 LAG_CALENDARS = {"rcal_Predecessor", "rcal_Successor", "rcal_24Hour", "rcal_ProjDefault"}
+# SCHEDOPTIONS.sched_float_type; which float each one reports is analysis/schedule/cpm.py's FLOAT_TYPE
+FLOAT_TYPES = ("FT_FF", "FT_SS", "FT_Min", "FT_Start", "FT_Total")
+CRITICAL_PATH_TYPES = ("CT_TotFloat", "CT_DrivPath")
+# SCHEDOPTIONS column -> (the codes P6 writes, how an unknown one reads). No reading: any other
+# value keeps its own meaning (analysis/schedule/cpm.py), so only the case is rewritten.
+SCHEDOPTIONS_CODES = {
+    "sched_calendar_on_relationship_lag": (LAG_CALENDARS, "successor activity calendar used"),
+    "sched_float_type": (FLOAT_TYPES, "read as finish float"),
+    "sched_retained_logic": (("Y", "N"), "read as not set"),
+    "sched_progress_override": (("Y", "N"), "read as not set"),
+    "sched_open_critical_flag": (("Y", "N"), "read as no"),
+    "sched_lag_early_start_flag": (("Y", "N"), "read as no"),
+    "sched_use_expect_end_flag": (("Y", "N"), "read as no"),
+    "enable_multiple_longest_path_calc": (("Y", "N"), "read as no"),
+    "sched_outer_depend_type": (("SD_Both", "SD_None"), None),
+}
 REL_TYPE = {"PR_FS": "FS", "PR_SS": "SS", "PR_FF": "FF", "PR_SF": "SF"}
 # DCMA "hard" constraints = they can stop the network from moving (MSO, MFO, SNLT, FNLT).
 HARD_CONSTRAINTS = frozenset({"CS_MSO", "CS_MSOB", "CS_MEO", "CS_MEOB", "CS_MANDSTART", "CS_MANDFIN"})
@@ -296,7 +312,7 @@ def _require(frame: pd.DataFrame, source: str, table: str, columns: list[str]) -
             raise XerError(f"{source}: table {table} has no column {column}")
 
 
-def _p6_codes(codes: pd.Series, known: dict, column: str, reading: str, inputs: _BuildInputs) -> pd.Series:
+def _p6_codes(codes: pd.Series, known: Collection[str], column: str, reading: str, inputs: _BuildInputs) -> pd.Series:
     """``codes`` with each value that is a code of ``known`` but for its case written as P6 writes it
     ('TT_TASK' reads as TT_Task), so that every flag derived from the code reads it. Each value
     rewritten, and each value that is no P6 code at all (kept, read as ``reading`` says), is one
@@ -321,6 +337,15 @@ def _value_counts(written: pd.Series, rewritten: pd.Series) -> pd.Series:
     """The rows of each (written value, P6 code it reads as or NaN), sorted by the written value."""
     pairs = pd.DataFrame({"written": written, "p6_code": rewritten})
     return pairs.value_counts(dropna=False, sort=False).sort_index()
+
+
+def _p6_option(written: str, known: Collection[str], column: str, reading: str | None, inputs: _BuildInputs) -> str:
+    """One option code as ``_p6_codes`` reads it; a blank is silent, and without a ``reading`` so is a
+    value that is no P6 code."""
+    codes = {*known, ""}
+    if reading is None and written.casefold() not in {code.casefold() for code in codes}:
+        return written
+    return _p6_codes(pd.Series([written]), codes, column, reading, inputs).iloc[0]
 
 
 def _unique(frame: pd.DataFrame, source: str, table: str, column: str) -> None:
@@ -1027,6 +1052,15 @@ def _assignments(inputs: _BuildInputs, tasks: pd.DataFrame) -> pd.DataFrame:
     has_no_resource = assignments["rsrc_id"].astype(str).str.strip() == ""
     has_role = assignments["role_id"].astype(str).str.strip() != ""
     role_only = has_no_resource & has_role
+    # "role" is xerscope's own word, not P6's: the roles, and a file that writes it, are left as they are
+    coded = ~role_only & (assignments["rsrc_type"] != "role")
+    assignments.loc[coded, "rsrc_type"] = _p6_codes(
+        assignments.loc[coded, "rsrc_type"],
+        {code: label for code, label in RSRC_TYPE.items() if code != "role"},
+        "TASKRSRC or RSRC rsrc_type",
+        "kept with its code, its hours counted neither as labour nor as nonlabour",
+        inputs,
+    )
     assignments.loc[role_only, "rsrc_type"] = "role"
     assignments["rsrc_name"] = assignments["rsrc_id"].map(resources["rsrc_name"]).astype(object)
     assignments["rsrc_short_name"] = assignments["rsrc_id"].map(resources["rsrc_short_name"]).astype(object)
@@ -1193,7 +1227,7 @@ def _calendars(
     raw: RawXer, settings: Settings, warnings: list[LoadWarning]
 ) -> tuple[pd.DataFrame, pd.Series, dict[str, WorkCalendar]]:
     """CALENDAR table, hours per working day by calendar id, and the parsed work calendars; what
-    ``WorkCalendar.from_row`` had to repair in a row (an unreadable blob, an exception out of range,
+    ``WorkCalendar.from_row`` had to infer or repair in a row (a work week the blob does not give,
     a day under a minute) is one warning per calendar, under LIMITS when xerscope reads it apart from P6
     (``calendar.LIMIT_MARK``)."""
     calendars = raw.table("CALENDAR")
@@ -1202,7 +1236,17 @@ def _calendars(
     _require(calendars, raw.source, "CALENDAR", ["clndr_id"])
     _unique(calendars, raw.source, "CALENDAR", "clndr_id")
     calendars = _ensure_cols(calendars.copy(), ["clndr_name", "day_hr_cnt", "week_hr_cnt", "clndr_data"])
-    calendars["day_hr_cnt"] = to_number(calendars["day_hr_cnt"])
+    written_hours = calendars["day_hr_cnt"]
+    calendars["day_hr_cnt"] = to_number(written_hours)
+    validate.unreadable_cells(
+        written_hours,
+        calendars["day_hr_cnt"],
+        "CALENDAR.day_hr_cnt",
+        calendars["clndr_id"],
+        raw.source,
+        warnings,
+        used_instead=f"{settings.default_hours_per_day:g} h/day",
+    )
     work_calendars = {
         str(row["clndr_id"]): WorkCalendar.from_row(row, settings.default_hours_per_day)
         for _, row in calendars.iterrows()
@@ -1293,6 +1337,42 @@ def _header_field(header: list[str], index: int) -> str:
     return header[index].strip() if index < len(header) else ""
 
 
+def _write_as_p6(schedule_row: dict[str, str], inputs: _BuildInputs) -> None:
+    """Write the codes of the SCHEDOPTIONS row in P6's spelling, in place (``SCHEDOPTIONS_CODES``)."""
+    for column, (known, reading) in SCHEDOPTIONS_CODES.items():
+        if column in schedule_row:
+            written = str(schedule_row[column])
+            schedule_row[column] = _p6_option(written, known, f"SCHEDOPTIONS.{column}", reading, inputs)
+
+
+def _project_schedule_options(inputs: _BuildInputs) -> tuple[str, float | None, pd.Timestamp | None]:
+    """PROJECT's critical path type, critical float threshold in hours and Must Finish By; a value
+    filled but not read is said."""
+    project_row = inputs.project_row
+    critical_path_type = _p6_option(
+        str(project_row["critical_path_type"] or ""),
+        CRITICAL_PATH_TYPES,
+        "PROJECT.critical_path_type",
+        "read as total float",
+        inputs,
+    )
+    critical_hours = to_number(pd.Series([project_row["critical_drtn_hr_cnt"]])).iloc[0]
+    critical_hours = None if pd.isna(critical_hours) else float(critical_hours)
+    must_finish_by = _parse_date(project_row["plan_end_date"])
+    validate.unreadable_project_value(
+        project_row,
+        "critical_drtn_hr_cnt",
+        critical_hours,
+        "the threshold of the settings applies",
+        inputs.source,
+        inputs.warnings,
+    )
+    validate.unreadable_project_value(
+        project_row, "plan_end_date", must_finish_by, "no Must Finish By", inputs.source, inputs.warnings, DATES
+    )
+    return critical_path_type or "CT_TotFloat", critical_hours, must_finish_by
+
+
 def _scheduling_options(inputs: _BuildInputs) -> dict:
     """P6 scheduling options that change how stored numbers must be read."""
     schedule_options = inputs.raw.table("SCHEDOPTIONS")
@@ -1311,6 +1391,7 @@ def _scheduling_options(inputs: _BuildInputs) -> dict:
                     inputs.source,
                 )
             )
+    _write_as_p6(schedule_row, inputs)
     # Oracle (P6 Professional 24, Schedule Options > General): "If you do not select a
     # calendar, Successor Activity Calendar is used to calculate lag."
     chosen_lag_calendar = schedule_row.get("sched_calendar_on_relationship_lag")
@@ -1325,18 +1406,18 @@ def _scheduling_options(inputs: _BuildInputs) -> dict:
     elif retained_logic == "N" and progress_override == "N":
         progressed = "actual_dates"
     project_row = inputs.project_row
-    critical_hours = to_number(pd.Series([project_row["critical_drtn_hr_cnt"]])).iloc[0]
+    critical_path_type, critical_hours, must_finish_by = _project_schedule_options(inputs)
     return {
         "lag_calendar": lag_calendar,
         "progressed": progressed,
-        "critical_path_type": project_row["critical_path_type"] or "CT_TotFloat",
-        "critical_float_hr": None if pd.isna(critical_hours) else float(critical_hours),
-        "sched": schedule_row,  # the raw SCHEDOPTIONS row: read by analysis.schedule.cpm
+        "critical_path_type": critical_path_type,
+        "critical_float_hr": critical_hours,
+        "sched": schedule_row,  # the SCHEDOPTIONS row, its codes in P6's spelling: read by analysis.schedule.cpm
         # ERMHDR: P6 version and product that wrote the file ("" when the header leaves them out)
         "export": {"version": _header_field(inputs.raw.header, 0), "product": _header_field(inputs.raw.header, 6)},
         # the raw PROJECT fields the three values above come from: "" when the file leaves them blank
         "project": {key: project_row[key] for key in ("critical_path_type", "critical_drtn_hr_cnt", "plan_end_date")},
-        "must_finish_by": _parse_date(project_row["plan_end_date"]),
+        "must_finish_by": must_finish_by,
     }
 
 
@@ -1360,6 +1441,7 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
         + TASK_DATE_COLS
         + TASK_NUM_COLS,
     )
+    validate.blank_activity_ids(tasks["task_code"], source, inputs.warnings)
     _typed_dates(tasks, TASK_DATE_COLS, "TASK", inputs)
     _typed_numbers(tasks, TASK_NUM_COLS, "TASK", inputs)
     # The remaining duration drives the CPM and the % complete: unusable values read as 0, said once.
@@ -1397,6 +1479,14 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
     tasks["is_started"] = tasks["status_code"] != "TK_NotStart"
     tasks["is_start_milestone"] = tasks["task_type"].isin(START_MILESTONES)
     tasks["is_milestone"] = tasks["is_start_milestone"] | (tasks["task_type"] == "TT_FinMile")
+    for column in ("cstr_type", "cstr_type2"):
+        tasks[column] = _p6_codes(
+            tasks[column],
+            {**CONSTRAINT, "": "blank"},
+            f"TASK.{column}",
+            "kept with its code, not a hard constraint, ignored by the recalculation",
+            inputs,
+        )
     if (tasks["task_type"] == "TT_StartMile").any():
         inputs.warnings.append(
             LoadWarning(CODES, "non-standard task_type TT_StartMile read as a start milestone", source)
@@ -1418,6 +1508,13 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
     tasks["remaining_d"] = hours_to_days(tasks["remain_drtn_hr_cnt"], tasks["hours_per_day"])
     tasks["original_d"] = hours_to_days(tasks["target_drtn_hr_cnt"], tasks["hours_per_day"])
 
+    tasks["driving_path_flag"] = _p6_codes(
+        tasks["driving_path_flag"],
+        {"Y", "N", ""},
+        "TASK.driving_path_flag",
+        "read as not on the longest path",
+        inputs,
+    )
     tasks["on_longest_path"] = tasks["driving_path_flag"] == "Y"
     # Critical as P6 defines it for this project: longest path, or total float <= threshold.
     if options["critical_path_type"] == "CT_DrivPath":
@@ -1462,6 +1559,15 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
     return tasks
 
 
+def _lag_hours(written: pd.Series, names: pd.Series, inputs: _BuildInputs) -> pd.Series:
+    """TASKPRED.lag_hr_cnt in hours; a blank, unreadable or unusable lag is 0, the last two with a warning."""
+    typed = to_number(written)
+    validate.unreadable_cells(
+        written, typed, "TASKPRED.lag_hr_cnt", names, inputs.source, inputs.warnings, used_instead="0"
+    )
+    return validate.usable_hours(typed.fillna(0.0), "relationship lag", names, inputs.source, inputs.warnings)
+
+
 def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     """The project's schedulable relationships, the successors that also have an external predecessor,
     those whose external predecessor is linked FS or SS (it drives their start), and the number of
@@ -1494,10 +1600,7 @@ def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     )
     relationships["type"] = relationships["pred_type"].map(REL_TYPE).fillna(relationships["pred_type"])
     lag_names = relationships["pred_code"].astype(str) + "->" + relationships["succ_code"].astype(str)
-    lag_hours = to_number(relationships["lag_hr_cnt"]).fillna(0.0)
-    relationships["lag_hr"] = validate.usable_hours(
-        lag_hours, "relationship lag", lag_names, inputs.source, inputs.warnings
-    )
+    relationships["lag_hr"] = _lag_hours(relationships["lag_hr_cnt"], lag_names, inputs)
     # Lag hours -> days. Oracle: "Lag entered in a unit other than hours is converted
     # to hours based on the predecessor activity's calendar", whatever calendar the lag
     # is then scheduled on (that one is the CPM's business, analysis/schedule/cpm.py).
@@ -1580,12 +1683,15 @@ def _external_links(
             "direction": "in",
         }
     )
+    predecessor_codes = outbound_links["pred_task_id"].map(own_code)
+    successor_codes = outbound_links["task_id"].map(external_code)
+    lag_names = predecessor_codes.astype(str) + "->" + successor_codes.astype(str)
     outbound = pd.DataFrame(
         {
-            "pred_code": outbound_links["pred_task_id"].map(own_code),
-            "succ_code": outbound_links["task_id"].map(external_code),
+            "pred_code": predecessor_codes,
+            "succ_code": successor_codes,
             "type": outbound_links["pred_type"].map(REL_TYPE).fillna(outbound_links["pred_type"]),
-            "lag_hr": to_number(outbound_links["lag_hr_cnt"]).fillna(0.0),
+            "lag_hr": _lag_hours(outbound_links["lag_hr_cnt"], lag_names, inputs),
             "direction": "out",
         }
     )
@@ -1646,6 +1752,20 @@ def _warn_leveling(tasks: pd.DataFrame, inputs: _BuildInputs) -> None:
                 "different from their early start (resource leveling?)",
                 inputs.source,
             )
+        )
+
+
+def _warn_unreadable_costs(expenses: pd.DataFrame, tasks: pd.DataFrame, inputs: _BuildInputs) -> None:
+    """Warn of the PROJCOST costs of the project's activities that are filled but no number; the
+    frame keeps its cells as written."""
+    activity_codes = expenses["task_id"].map(tasks.set_index("task_id")["task_code"])
+    held = activity_codes.notna()
+    for column in ("target_cost", "act_cost", "remain_cost"):
+        if column not in expenses.columns:
+            continue
+        written = expenses.loc[held, column]
+        validate.unreadable_cells(
+            written, to_number(written), f"PROJCOST.{column}", activity_codes[held], inputs.source, inputs.warnings
         )
 
 
@@ -1722,6 +1842,43 @@ def _parser_warnings(raw: RawXer) -> list[LoadWarning]:
     return [LoadWarning(STRUCTURE, note, raw.source) for note in raw.warnings]
 
 
+def axis_date_range(snapshot: Snapshot):
+    """Return the first and last day of the time axes.
+
+    The earliest and latest activity dates and data date of the file, 60 days before and 400 days after.
+    """
+    activities = snapshot.activities
+    date_columns = [
+        "early_start_date",
+        "early_end_date",
+        "late_start_date",
+        "late_end_date",
+        "act_start_date",
+        "act_end_date",
+        "cstr_date",
+        "cstr_date2",
+        "target_end_date",
+    ]
+    stamps = pd.concat([activities[column] for column in date_columns if column in activities]).dropna()
+    first, last = snapshot.data_date, snapshot.data_date
+    if len(stamps):
+        known_data_date = [] if snapshot.data_date is None else [snapshot.data_date]
+        first = min([stamps.min()] + known_data_date)
+        last = max([stamps.max()] + known_data_date)
+    # margins: before the earliest stored date (negative lags, constraints) and far past the
+    # last one, so the time axis covers everything the passes can reach
+    return (first - pd.Timedelta(days=60)).date(), (last + pd.Timedelta(days=400)).date()
+
+
+def _bounded_time_axes(snapshot: Snapshot) -> None:
+    """Refuse the file when the calendars its activities use would not fit the time axes."""
+    if snapshot.data_date is None and snapshot.activities[["early_start_date", "early_end_date"]].isna().all().all():
+        return  # nothing to schedule from: the recalculation says so
+    used = [*snapshot.activities["clndr_id"], *snapshot.assignments["rsrc_clndr_id"], snapshot.project_clndr_id]
+    calendars = {calendar.clndr_id: calendar for calendar in map(snapshot.calendar, set(used))}
+    validate.bounded_time_axes(list(calendars.values()), *axis_date_range(snapshot), snapshot.source)
+
+
 def build_snapshot(
     raw: RawXer,
     project_code: str | None = None,
@@ -1794,6 +1951,7 @@ def build_snapshot(
                     raw.source,
                 )
             )
+    _warn_unreadable_costs(expenses, tasks, inputs)
     tasks["has_expense"] = tasks["task_id"].isin(expenses["task_id"])
     tasks["constraint"] = tasks["cstr_type"].map(CONSTRAINT).fillna(tasks["cstr_type"])
     code_values, task_codes = _activity_codes(raw, tasks)
@@ -1834,4 +1992,5 @@ def build_snapshot(
         xer_columns={name: _filled_cells(table) for name, table in raw.tables.items()},
     )
     _check_snapshot_columns(snapshot)
+    _bounded_time_axes(snapshot)
     return snapshot

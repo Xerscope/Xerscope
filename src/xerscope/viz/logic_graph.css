@@ -113,6 +113,7 @@ marker .changed { fill: var(--changed); }
   position: fixed; z-index: 10; pointer-events: none; display: none; max-width: 440px; padding: 8px 11px;
   background: var(--background); border: 1px solid var(--axis); border-radius: 4px; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
 }
+@media (hover: hover) { .tip { pointer-events: auto; } } /* reached by the pointer; a finger's taps go through */
 .tip div + div { margin-top: 3px; }
 .tip .title { font-weight: 600; }
 .tip .quiet { color: var(--secondary); }

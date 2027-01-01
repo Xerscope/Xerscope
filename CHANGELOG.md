@@ -103,6 +103,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Ask the schedule: a branch, a code or a resource whose name begins with a small word such as "Phase", "Lot",
+  "Partie" or "A" is found ("critical phase 2"), and an Activity ID such as A-1000, written as in the file, keeps
+  that task alone. "à 5 jours" is not the branch or code "A-5".
+- Ask the schedule: a word gives the same tasks each time the app starts. A word found in the names in the singular
+  and in the plural could give the tasks of one form only.
 - Weekly and monthly reports: the line under the title says how the baseline of the SPI relates to the update
   (uncertain, chosen, fallback, planned dates, none...), for the latest update and for an earlier one whose SPI is
   shown on a doubtful plan. It gave a probable baseline the words of an exact one, and an anonymised report named
@@ -116,11 +121,46 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   updates, so the percentage rises when tasks started or finished in between. The tasks listed as checked are those of
   the earlier update, as they were there: the population says so, and the note names that update and says how many of
   its tasks were deleted since. The checks read n/a when nothing was dated in the earlier update.
-- Ask the schedule: a branch, a code or a resource whose name begins with a small word such as "Phase", "Lot",
-  "Partie" or "A" is found ("critical phase 2"), and an Activity ID such as A-1000, written as in the file, keeps
-  that task alone. "à 5 jours" is not the branch or code "A-5".
-- Ask the schedule: a word gives the same tasks each time the app starts. A word found in the names in the singular
-  and in the plural could give the tasks of one form only.
+- Reader: a line break inside a value cut its row without a word. The lines passed over are now counted per table,
+  and activities left without an Activity ID are said. No value changes.
+- Reader: a date whose offset has no four digits (`08:00+05`, `08Z`) is read as blank with the time zone warning; it
+  stopped the load with a Python error. P6 writes no offset.
+- Working time: while a calendar's axis grew for one computation, another one at the same moment could read wrong
+  hours. Each computation now reads one window.
+- P6 XML: a baseline holding a character XML does not allow, which P6 can write, is read with a warning; it was
+  refused, and the error said the file had changed.
+- Reader: a scheduling option written in another case (lag calendar, float type, progressed work, critical path type,
+  external relationships, open ends critical, lag from early start, expected finish, multiple longest paths) or a
+  longest path flag written so is applied; each fell back to another reading without a word. An unknown value is said,
+  except for external relationships, which it ignores as before.
+- Reader: a constraint type or a resource type that is P6's but for its case reads as that code (its constraint was
+  ignored, its hours lost), and an unknown one is said.
+- Calendars: the exceptions of a calendar whose data holds no work week are kept, as documented and as MPXJ reads
+  them; its holidays were worked by the recalculation. A malformed or out of range exception date in such a calendar
+  is now refused, as beside a work week; the file loaded.
+- Calendars: a work week inferred because the file holds no work periods is now said, by calendar.
+- Reader: a relationship lag, a calendar's hours per day, the critical float threshold, Must Finish By or an expense
+  cost that cannot be read (a decimal comma) was replaced without a word; it is now said, with the rows. No value
+  changes.
+- Gantt and Tasks grid: the rows work from the keyboard and are exposed as a tree grid (level, open state, selection).
+  `Tab` reaches them; the arrows, `Home` and `End` move, open and close; `Enter` or `Space` does what a click does.
+  Opening one branch and picking a row needed a mouse (WCAG 2.2 SC 2.1.1, 4.1.2). After a click on a name, the
+  arrows move over the rows; after a click in the timeline, they scroll it as before.
+- Gantt and Trace Logic: `Esc` closes a tooltip first (Trace Logic and the full screen stay open), and the pointer can
+  move onto it. A tooltip up now changes once the pointer rests on another row or card: while the
+  pointer keeps moving, it still shows the first one, and a click on it only closes it. The wheel over a tooltip
+  does what it does without it (WCAG 2.2 SC 1.4.13).
+- Trace Logic: four arrow buttons move the view half a screen. A mouse or a finger could only move it by dragging
+  (WCAG 2.2 SC 2.5.7).
+- Float history of a task: a point whose link does not drive is drawn open instead of faded. At 35 % opacity it was
+  under 2:1 on the page (WCAG 2.2 SC 1.4.11).
+- Gantt: every bar reads at 3:1 on the page in both themes (WCAG 2.2 SC 1.4.11): a 1 px frame round open and completed
+  bars and milestones, the line of the update compared with at full strength, and a darker WBS summary. An open bar
+  was at 1.7:1 on the light theme.
+- Gantt: a choice made from the keyboard in **Rows**, **Scale** or **Relationships** keeps the focus on that list. It
+  fell back to the page (WCAG 2.2 SC 3.2.2).
+- Trace Logic: a relationship whose driving flag is not known (an update that cannot be scheduled, a level of effort's
+  relationship) says so. It was written "not driving: another relationship sets the dates".
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.
@@ -158,13 +198,6 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Anonymised downloads: a text that another program than P6 wrote in place of an activity type, a status or a
   constraint type no longer leaves in the tables.
 - CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
-- Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
-  durations step; the slip by task code follows.
-- Recalculated dates and floats: an SS or SF lag out of work that was suspended no longer counts the suspension as
-  elapsed. The successors start when P6 Professional 23.12.1 starts them, later than before, and their floats follow
-  (P6 probes and held-out corpus; P6 26.8 not measured).
-- Resource-dependent work under a Mandatory Start, a Start On or a Start On or Before has P6 Professional 23.12.1's
-  late dates and total float again when its resources work other hours than the activity.
 - Filtering or searching a table while one of its rows is selected no longer offers to open another task in the Gantt:
   the selection is dropped when the rows change. So is a step picked in a population table when the table changes
   (another check on Audit).
@@ -172,9 +205,30 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   read; it used to leave the series without a message. A file the app never reached is named with what brings it back:
   untick it and press Done, then tick it and press Done again.
 - A file that cannot be read for lack of memory says so; its line among the files not read was the file name alone.
+- Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
+  durations step; the slip by task code follows.
+- Recalculated dates and floats: an SS or SF lag out of work that was suspended no longer counts the suspension as
+  elapsed. The successors start when P6 Professional 23.12.1 starts them, later than before, and their floats follow
+  (P6 probes and held-out corpus; P6 26.8 not measured).
+- Resource-dependent work under a Mandatory Start, a Start On or a Start On or Before has P6 Professional 23.12.1's
+  late dates and total float again when its resources work other hours than the activity.
 
 ### Security
 
+- Anonymised XER: a row shifted by a tab inside a name left the end of the name, as written, under a copied column.
+  A copied column now takes only dates, numbers, Y/N and P6 codes; another value is emptied and its column listed.
+  The anonymised copies of the reference files are unchanged.
+- Anonymised XER: a P6 code written in another letter case ("tt_task"), which the reader takes, was emptied: the copy
+  computed other dates than the original.
+- A Dalux export under the upload limit could still take gigabytes (CWE-770): text written in the cells was not
+  counted, and one sheet listed under many names was read once per name. All text now counts, numbers included and
+  the XML's indentation apart, the bound goes from 200 to 50 million characters, and one sheet is converted at a
+  time under the same bounds. Sheets after the one that holds the list are no longer read.
+- A crafted calendar of hundreds of periods a day with one far date took gigabytes of memory when the file was
+  scheduled (CWE-770). A file whose calendars hold more than 6,000,000 working periods over its dates is now refused,
+  with the calendars named. The largest reference file holds 17,477.
+- CSV: a formula after a `;`, a tab or a line break inside a text, or behind a control character, gets the apostrophe
+  too: a spreadsheet that splits the file on `;` started a cell there (CWE-1236). The full-width signs count.
 - Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
   accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
   `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
@@ -217,6 +271,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   readers type to `STREAMLIT_SERVER_ALLOWED_HOSTS`, or their pages no longer connect. Your value replaces the three
   names: keep in it those still used. A `server.allowedHosts` list in `~/.streamlit/config.toml` no longer counts there:
   move its names to that variable (docs/it-deployment-guide.md).
+- Reader: an `.xer` made of one very long %F line, or of thousands of repeated ones, is read in time linear in its
+  length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
 
 ## [1.0.0-rc.1] - not tagged yet
 

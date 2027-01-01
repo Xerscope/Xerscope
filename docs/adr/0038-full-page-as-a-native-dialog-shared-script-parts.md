@@ -21,7 +21,7 @@ page. The two scripts, one closure of 1,380 lines and one of 400, copied each ot
 - **One file, one subject**, joined into the component's single module by `component_assets`. Streamlit takes
   one script per component: no bundler, no new dependency.
 - **A gesture always has a button**: the long press opens what "Open Trace Logic" opens, the drag and the wheel
-  what the arrows, `+`, `-` and Fit do.
+  what the move buttons of Trace Logic, the arrow keys, `+`, `-` and Fit do.
 - **All the logic is drawn.** Trace Logic showed twelve tasks a level and counted the others; it now draws
   them all and folds a crowded level into columns.
 

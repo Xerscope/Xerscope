@@ -513,7 +513,11 @@ def trace_logic(gantt, check) -> None:
     trace = page.locator("#logic_graph")
     gantt.press("Expand all")
     gantt.pick("Project")
+    if page.evaluate(HAS_HOVER):
+        wheel_over_row_tooltip(gantt, check)
     gantt.press("Full screen")
+    if page.evaluate(HAS_HOVER):
+        wheel_over_row_tooltip(gantt, check)
     bar = root.evaluate(VISIBLE_BAR)
     if bar is None:
         check("a task bar is in sight to hold", False)
@@ -555,6 +559,169 @@ def trace_logic(gantt, check) -> None:
     page.keyboard.press("Escape")
     page.wait_for_timeout(500)
     check("Esc again gives the page back", root.get_by_role("button", name="Full screen", exact=True).count() == 1)
+
+
+def open_trace(gantt, check):
+    """Trace Logic opened by a long press on a task bar in sight; None when no bar is."""
+    page = gantt.page
+    gantt.press("Expand all")
+    gantt.pick("Project")
+    bar = gantt.root.evaluate(VISIBLE_BAR)
+    if bar is None:
+        check("a task bar is in sight to hold", False)
+        return None
+    page.mouse.move(*bar)
+    page.mouse.down()
+    page.wait_for_timeout(HELD_MS)
+    page.mouse.up()
+    settle(page)
+    return page.locator("#logic_graph")
+
+
+def trace_moves(gantt, check) -> None:
+    """Trace Logic is moved by clicks alone, no drag and no key (WCAG 2.2 SC 2.5.7): each button brings into view
+    what lies on its side."""
+    trace = open_trace(gantt, check)
+    if trace is None:
+        return
+    # where the task's card goes: the sheet slides away from the side asked for
+    for name, x, y in (("Move left", 1, 0), ("Move right", -1, 0), ("Move up", 0, 1), ("Move down", 0, -1)):
+        card = trace.locator(".card.center")
+        before = card.bounding_box()
+        button = trace.get_by_role("button", name=name)
+        if not button.count():
+            check(f"Trace Logic has a button to {name.lower()}", False)
+            continue
+        button.click()
+        after = card.bounding_box()
+        moved = (after["x"] - before["x"], after["y"] - before["y"])
+        along, across = moved[0] * x + moved[1] * y, moved[0] * y - moved[1] * x
+        check(f"{name}: the sheet moves {moved[0]:.0f}, {moved[1]:.0f} px", along > 50 and abs(across) < 2)
+    gantt.page.keyboard.press("Escape")
+    gantt.page.wait_for_timeout(500)
+
+
+HAS_HOVER = "matchMedia('(hover: hover)').matches"
+
+
+def reach_the_tip(page, tip) -> tuple[bool, str]:
+    """The pointer goes from where it is onto the tooltip, slowly: whether it is still there, and its text."""
+    box = tip.bounding_box()
+    x, y = box["x"] + 30, box["y"] + box["height"] / 2
+    start_x, start_y = page.pointer
+    for step in range(1, 7):
+        page.mouse.move(start_x + (x - start_x) * step / 6, start_y + (y - start_y) * step / 6)
+        page.wait_for_timeout(60)
+    page.wait_for_timeout(400)
+    is_there = tip.is_visible() and tip.bounding_box() == box
+    return is_there, tip.inner_text() if tip.is_visible() else ""
+
+
+def point_at(page, x: float, y: float) -> None:
+    page.mouse.move(x, y)
+    page.pointer = (x, y)
+    page.wait_for_timeout(500)
+
+
+def wheel_on_the_tip(page, tip, at, delta_px: int, key: str | None = None) -> None:
+    """The wheel turned with the pointer on the tooltip that shows at ``at``, ``key`` held."""
+    point_at(page, *at)
+    reach_the_tip(page, tip)
+    if key:
+        page.keyboard.down(key)
+    page.mouse.wheel(0, delta_px)
+    if key:
+        page.keyboard.up(key)
+    page.wait_for_timeout(500)
+
+
+def wheel_over_row_tooltip(gantt, check) -> None:
+    """The row tooltip takes the pointer, not the wheel: the rows scroll as they do without it."""
+    page, tip, scroller = gantt.page, gantt.root.locator(".tip"), gantt.scroller
+    for scale, key, side in (("Project", None, "scrollTop"), ("Week", "Shift", "scrollLeft")):
+        gantt.pick(scale)
+        scroller.evaluate("scroller => { scroller.scrollTop = 0; scroller.scrollLeft = 0; }")
+        at = gantt.root.evaluate(VISIBLE_BAR)
+        if at is None:
+            check(f"a task bar is in sight at {scale} to point at", False)
+            continue
+        wheel_on_the_tip(page, tip, at, 120, key)
+        moved = scroller.evaluate(f"scroller => scroller.{side}")
+        name = "Shift and the wheel" if key else "the wheel"
+        check(f"{name} on the row's tooltip scrolls the rows ({side} {moved:.0f} px)", abs(moved - 120) < 2)
+    scroller.evaluate("scroller => { scroller.scrollTop = 0; scroller.scrollLeft = 0; }")
+    gantt.pick("Project")
+    page.mouse.move(1, 1)
+    page.wait_for_timeout(500)
+
+
+def gantt_tooltip(gantt, check) -> None:
+    """A row's tooltip takes the pointer and leaves at Esc, before the full screen does (WCAG 2.2 SC 1.4.13)."""
+    page, root = gantt.page, gantt.root
+    tip = root.locator(".tip")
+    gantt.press("Expand all")
+    gantt.pick("Project")
+    if page.evaluate(HAS_HOVER):
+        wheel_over_row_tooltip(gantt, check)
+    gantt.press("Full screen")
+    if page.evaluate(HAS_HOVER):
+        wheel_over_row_tooltip(gantt, check)
+    bar = root.evaluate(VISIBLE_BAR)
+    if bar is None:
+        check("a task bar is in sight to point at", False)
+        return
+    point_at(page, *bar)
+    said = tip.inner_text() if tip.is_visible() else ""
+    if page.evaluate(HAS_HOVER):  # a finger's taps go through the tooltip (gantt.css)
+        held, after = reach_the_tip(page, tip)
+        check("the pointer goes onto the row's tooltip, which stays as it was", held and said != "" and after == said)
+    point_at(page, *bar)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    is_full = root.get_by_role("button", name="Exit full screen").count() == 1
+    check("Esc closes the tooltip and leaves the chart in full screen", not tip.is_visible() and is_full)
+    point_at(page, bar[0] + 3, bar[1])
+    check("it stays closed while the pointer is on that row", not tip.is_visible())
+    point_at(page, bar[0], bar[1] + ROW_PX)
+    check("another row has its tooltip", tip.is_visible())
+    page.mouse.move(1, 1)
+    page.wait_for_timeout(500)
+    check("it goes when the pointer leaves the rows", not tip.is_visible())
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    check("Esc then gives the page back", root.get_by_role("button", name="Full screen", exact=True).count() == 1)
+
+
+def trace_tooltip(gantt, check) -> None:
+    """A tooltip of Trace Logic takes the pointer and leaves at Esc, which leaves the logic open
+    (WCAG 2.2 SC 1.4.13)."""
+    page = gantt.page
+    trace = open_trace(gantt, check)
+    if trace is None:
+        return
+    tip, cards = trace.locator(".tip"), trace.locator(".card")
+    name = trace.locator(".card.center .name").bounding_box()
+    point_at(page, name["x"] + 20, name["y"] + name["height"] / 2)
+    said = tip.inner_text() if tip.is_visible() else ""
+    if page.evaluate(HAS_HOVER):
+        held, after = reach_the_tip(page, tip)
+        check("the pointer goes onto a card's tooltip, which stays as it was", held and said != "" and after == said)
+        sheet = trace.locator(".sheet")
+        before = sheet.evaluate("sheet => sheet.style.transform")
+        wheel_on_the_tip(page, tip, (name["x"] + 20, name["y"] + name["height"] / 2), -120)
+        zoomed = sheet.evaluate("sheet => sheet.style.transform")
+        check("the wheel on a card's tooltip zooms the logic", zoomed != before and not tip.is_visible())
+        page.mouse.move(1, 1)
+        name = trace.locator(".card.center .name").bounding_box()
+    point_at(page, name["x"] + 20, name["y"] + name["height"] / 2)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    is_open = cards.count() > 0
+    check("Esc closes the tooltip and leaves Trace Logic open", is_open and not tip.is_visible())
+    page.mouse.move(1, 1)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    check("Esc again closes Trace Logic", cards.count() == 0)
 
 
 def relationship_changes(gantt, check) -> None:
@@ -824,6 +991,203 @@ def splitter_and_fit(gantt, check) -> None:
     check(f"Fit names: grid {gantt.state()['grid']:.0f} px", gantt.state()["grid"] != after["grid"])
 
 
+# the label of the chart's list that has the keyboard's focus, its choice and whether it is the last one
+FOCUSED_LIST = """root => {
+  const list = root.getRootNode().activeElement;
+  if (!list || list.tagName !== 'SELECT') return { label: list && list.tagName, value: null, isLast: false };
+  const label = list.closest('.picker').querySelector('span').textContent;
+  return { label, value: list.value, isLast: list.selectedIndex === list.options.length - 1 };
+}"""
+
+
+def lists_keep_focus(gantt, check) -> None:
+    """A choice made from the keyboard in Rows, Relationships or Scale leaves the focus on that list, which the
+    chart draws again (WCAG 2.2 SC 3.2.2)."""
+    page = gantt.page
+    for label in ("Rows", "Relationships", "Scale"):
+        gantt.root.get_by_role("combobox", name=label).focus()
+        before = gantt.root.evaluate(FOCUSED_LIST)
+        page.keyboard.press("ArrowUp" if before["isLast"] else "ArrowDown")
+        page.wait_for_timeout(500)
+        after = gantt.root.evaluate(FOCUSED_LIST)
+        said = f"{before['value']} -> {after['value']}, focus on {after['label']}"
+        check(
+            f"{label} keeps the focus after a choice ({said})", after["label"] == label and after["value"] is not None
+        )
+    gantt.root.get_by_role("combobox", name="Rows").select_option("wbs")  # the tree's buttons work on it alone
+    page.wait_for_timeout(400)
+
+
+# for each sign drawn, the contrast (WCAG 2.2, contrast ratio) of the colour its extent is read by against the
+# page: the frame when it has one, else its fill, with its opacity, painted over the page on a canvas
+PAINTED = r"""(root, signs) => {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const ground = getComputedStyle(root).backgroundColor;
+  const luminance = (colour, opacity) => {
+    canvas.globalAlpha = 1; canvas.fillStyle = ground; canvas.fillRect(0, 0, 1, 1);
+    canvas.globalAlpha = opacity; canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => value / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  return signs.map((selector) => {
+    const node = root.querySelector(selector);
+    if (!node) return null;
+    const style = getComputedStyle(node);
+    const colour = style.boxShadow === 'none' ? style.backgroundColor : style.boxShadow.match(/^[a-z-]+\([^)]*\)/)[0];
+    const [high, low] = [luminance(colour, Number(style.opacity)), luminance(ground, 0)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  });
+}"""
+SIGNS = [
+    ".trow .bar:not(.complete)", ".trow .bar.complete", ".trow .diamond.complete", ".trow .outline",
+    ".trow .summary", ".legend .swatch.complete",
+]  # fmt: skip
+
+
+def bar_contrast(gantt, check) -> None:
+    """The extent of every bar reads at 3:1 on the page (WCAG 2.2 SC 1.4.11)."""
+    gantt.press("Expand all")
+    gantt.pick("Project")
+    for sign, ratio in zip(SIGNS, gantt.root.evaluate(PAINTED, SIGNS), strict=True):
+        said = "not drawn" if ratio is None else f"{ratio:.2f}:1"
+        check(f"{sign} reaches 3:1 ({said})", ratio is not None and ratio >= 3)
+
+
+# the grid of rows: whether it has the focus, and what its active row exposes
+ACTIVE_ROW = """root => {
+  const grid = root.querySelector('[role=treegrid]');
+  if (!grid) return null;
+  const id = grid.getAttribute('aria-activedescendant');
+  const row = id && root.querySelector('#' + CSS.escape(id));
+  const view = root.querySelector('.scroll').getBoundingClientRect();
+  const box = row && row.getBoundingClientRect();
+  return {
+    focused: root.getRootNode().activeElement === grid, rows: Number(grid.getAttribute('aria-rowcount')),
+    role: row && row.getAttribute('role'), index: row && Number(row.getAttribute('aria-rowindex')),
+    level: row && Number(row.getAttribute('aria-level')), expanded: row && row.getAttribute('aria-expanded'),
+    selected: row && row.getAttribute('aria-selected'), code: row && row.querySelector('.code')?.textContent,
+    isTask: row && row.classList.contains('task'),
+    inSight: Boolean(box) && box.top >= view.top + 60 && box.bottom <= view.bottom + 1,
+  };
+}"""
+
+
+def tab_to_the_rows(gantt) -> bool:
+    """Tab from the box that scrolls the rows until the grid of rows has the focus."""
+    gantt.scroller.focus()
+    for _ in range(20):
+        gantt.page.keyboard.press("Tab")
+        state = gantt.root.evaluate(ACTIVE_ROW)
+        if state and state["focused"]:
+            return True
+    return False
+
+
+def row_keyboard(gantt, check) -> None:
+    """The rows from the keyboard, as the WAI-ARIA treegrid: one tab stop, open, close, move and pick, with
+    level, open state and selection exposed (WCAG 2.2 SC 2.1.1 and 4.1.2)."""
+    page = gantt.page
+
+    def press(key: str) -> dict:
+        page.keyboard.press(key)
+        page.wait_for_timeout(250)
+        return gantt.root.evaluate(ACTIVE_ROW)
+
+    gantt.press("Collapse all")
+    if not tab_to_the_rows(gantt):
+        check("Tab reaches the rows", False)
+        return
+    top = press("Home")
+    held = (top["role"], top["index"], top["level"], top["expanded"]) == ("row", 1, 1, "false")
+    check(f"Tab reaches the rows; Home is a closed row of level 1 (of {top['rows']})", held)
+    opened = press("ArrowRight")
+    held = opened["expanded"] == "true" and opened["rows"] > top["rows"]
+    check(f"Right opens it ({top['rows']} -> {opened['rows']} rows)", held)
+    child = press("ArrowRight")
+    check(f"Right again goes to its first child (level {child['level']})", (child["index"], child["level"]) == (2, 2))
+    parent = press("ArrowLeft")
+    check("Left goes back to the parent", parent["index"] == 1)
+    closed = press("ArrowLeft")
+    check(f"Left closes it ({closed['rows']} rows)", closed["expanded"] == "false" and closed["rows"] == top["rows"])
+    gantt.press("Expand all")
+    tab_to_the_rows(gantt)
+    row = press("Home")
+    for _ in range(12):
+        row = press("ArrowDown")
+        if row["isTask"] and row["selected"] == "false":
+            break
+    check(f"Down moves to a task ({row['code']})", row["isTask"])
+    press("Enter")
+    settle(page)
+    picked = gantt.root.evaluate(ACTIVE_ROW)
+    sheet = gantt.root.locator(".panel .code")
+    opened_sheet = sheet.first.inner_text() if sheet.count() else "none"
+    held = opened_sheet == row["code"] and picked["selected"] == "true" and picked["focused"]
+    held = held and gantt.root.evaluate(FOCUS)["ring"]
+    check(f"Enter picks it (sheet of {opened_sheet}), the rows keep the focus and its ring over the rerun", held)
+    last = press("End")
+    check(f"End brings the last row in sight ({last['index']} of {last['rows']})", last["index"] == last["rows"])
+    check("and it is in sight", last["inSight"])
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
+    page.wait_for_timeout(300)
+    back = press("ArrowUp")
+    held = back["index"] == back["rows"] - 1 and back["inSight"]
+    check("after a scroll away, Up goes on from the same row and shows it", held)
+
+
+# where the keyboard is once a click has drawn the chart again, and whether a focus ring shows there
+FOCUS = """root => {
+  const active = root.getRootNode().activeElement, scroller = root.querySelector('.scroll');
+  const rows = root.querySelector('[role=treegrid]');
+  return {
+    on: active === rows ? 'rows' : active === scroller ? 'timeline' : 'elsewhere',
+    ring: Boolean(active?.matches(':focus-visible')), top: scroller.scrollTop,
+  };
+}"""
+
+
+def click_a_name(gantt, check, where: str) -> None:
+    """A click on the name of a task not picked yet gives the arrow keys to the rows, with no focus ring."""
+    page = gantt.page
+    gantt.root.locator(".gcol .row.task:not(.sel) .name").first.click()
+    settle(page)
+    held = gantt.root.evaluate(FOCUS)
+    clicked = gantt.root.evaluate(ACTIVE_ROW)["index"]
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(250)
+    moved = gantt.root.evaluate(ACTIVE_ROW)["index"]
+    detail = f"focus {held['on']}, ring {held['ring']}, row {clicked} -> {moved}"
+    check(
+        f"{where}: after a click on a name, Down moves over the rows ({detail})",
+        held["on"] == "rows" and not held["ring"] and moved == clicked + 1,
+    )
+
+
+def click_keeps_focus(gantt, check) -> None:
+    """A pick runs the page again: the keyboard stays where the click put it (WCAG 2.2 SC 2.4.3, focus order),
+    on the rows after a click on a name, on the box that scrolls them after a click in the timeline."""
+    page = gantt.page
+    gantt.press("Expand all")
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
+    click_a_name(gantt, check, "Gantt")
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
+    index = gantt.root.locator(".gcol .row.task:not(.sel)").first.get_attribute("data-i")
+    row = gantt.root.locator(f'.trow[data-i="{index}"]').bounding_box()
+    grid = gantt.root.locator(".gcol").bounding_box()
+    page.mouse.click(grid["x"] + grid["width"] + 30, row["y"] + row["height"] / 2)
+    settle(page)
+    held = gantt.root.evaluate(FOCUS)
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(500)
+    top = gantt.root.evaluate(FOCUS)["top"]
+    detail = f"focus {held['on']}, ring {held['ring']}, rows scrolled {held['top']:.0f} -> {top:.0f} px"
+    check(
+        f"after a click in the timeline, Down scrolls the rows ({detail})",
+        held["on"] == "timeline" and not held["ring"] and top > held["top"],
+    )
+
+
 def keyboard_and_touch(gantt, check, phone) -> None:
     """The scroller takes the arrow keys, and a finger on the timeline scrolls it."""
     page = gantt.page
@@ -987,12 +1351,43 @@ def tasks_page(page, check) -> None:
     )
     gantt.press("Expand all")
     gantt.root.evaluate("root => { window.keptRows = root.getRootNode().xsDrawn.rows; }")
-    gantt.root.locator(".gcol .row.task").first.click()
+    click_a_name(gantt, check, "Tasks page")
     page.get_by_role("button", name="Next task").click()
     settle(page)
     are_kept = gantt.root.evaluate("root => root.getRootNode().xsDrawn.rows === window.keptRows")
     picked = gantt.root.locator(".gcol .row.task.sel").count()
     check(f"Tasks page: a click and Next task send no row again ({picked} picked)", are_kept and picked == 1)
+    if page.evaluate(HAS_HOVER):
+        wheel_over_tasks_tooltip(gantt, check)
+
+
+def wheel_over_tasks_tooltip(gantt, check) -> None:
+    """The Tasks grid does not scroll sideways, hiding what a narrow page cuts: neither does it under a tooltip."""
+    page, tip = gantt.page, gantt.root.locator(".tip")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 800, "height": 700})
+    page.wait_for_timeout(700)
+    cut = gantt.state()["overflow"]
+    check(f"Tasks page at 800 px: the grid is wider than its box ({cut:.0f} px)", cut > 0)
+    name = gantt.root.locator(".gcol .row.task .name").nth(1).bounding_box()
+    at = (name["x"] + 60, name["y"] + name["height"] / 2)
+    for gesture, key, turn in (("Shift and the wheel", "Shift", (0, 120)), ("the wheel sideways", None, (120, 0))):
+        gantt.scroller.evaluate("scroller => { scroller.scrollLeft = 0; scroller.scrollTop = 0; }")
+        page.mouse.move(1, 1)
+        page.wait_for_timeout(500)
+        point_at(page, *at)
+        reach_the_tip(page, tip)
+        shown = tip.is_visible()
+        if key:
+            page.keyboard.down(key)
+        page.mouse.wheel(*turn)
+        if key:
+            page.keyboard.up(key)
+        page.wait_for_timeout(500)
+        moved = gantt.state()["scroll"]
+        check(f"{gesture} on a Tasks tooltip leaves the grid in place ({moved} px)", shown and moved == 0)
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
 
 
 def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -> list[str]:
@@ -1033,8 +1428,15 @@ def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -
         (rows_sent_once, (gantt, check)),
         (full_screen, (gantt, check)),
         (trace_logic, (gantt, check)),
+        (trace_moves, (gantt, check)),
+        (gantt_tooltip, (gantt, check)),
+        (trace_tooltip, (gantt, check)),
         (relationship_changes, (gantt, check)),
         (bar_on_two_lines, (gantt, check)),
+        (lists_keep_focus, (gantt, check)),
+        (row_keyboard, (gantt, check)),
+        (click_keeps_focus, (gantt, check)),
+        (bar_contrast, (gantt, check)),
         (menu_and_tabs, (gantt, check)),
         *([] if phone else [(scaled_pages, (gantt, check)), (scaled_gantt, (gantt, check))]),
         (tasks_page, (page, check)),

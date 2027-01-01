@@ -276,7 +276,7 @@ def test_any_damage_gives_a_snapshot_or_a_xer_error():
 
 
 @pytest.mark.oracle("property")
-@pytest.mark.parametrize("suffix", ["Z", "+02:00"])
+@pytest.mark.parametrize("suffix", ["Z", "+02:00", "+05"])
 @pytest.mark.parametrize("column", ["last_recalc_date", "plan_start_date", "plan_end_date", "scd_end_date"])
 def test_a_time_zoned_project_date_loads_with_a_warning_or_is_refused(column, suffix):
     """A file is loaded or refused with XerError, nothing else (ADR-0002): never a TypeError of pandas."""

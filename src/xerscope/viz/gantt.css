@@ -18,6 +18,10 @@
 }
 button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* the grid of rows from the keyboard (gantt_keys.js): a frame round it, a heavier one round its row */
+.gcol:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.gcol:focus-visible .row.active { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 /* The command bar: the search, what is drawn (rows, scale, relationships), the changes, the full screen */
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .toolbar button {
@@ -121,29 +125,32 @@ button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-v
 
 /* Bars. Each fact has its own sign, so that a bar reads without its colour: the part done is full and what is
    left lighter; the longest path is a line under the bar on a faint ground; a completed task is hatched; a
-   negative float is a frame; the sequence of the task picked is the accent. */
+   negative float is a frame; the sequence of the task picked is the accent. The light fills are under 3:1 on the
+   page: the extent of a bar is read by its 1px frame in the full colour (WCAG 2.2 SC 1.4.11). */
 .bar, .outline, .summary, .diamond, .lp-line, .lp-halo, .tag { position: absolute; }
 .bar {
   top: calc(var(--row) / 2 - 5px); height: 10px; border-radius: 2px; overflow: hidden;
-  background: color-mix(in srgb, var(--bar) 50%, var(--background));
+  background: color-mix(in srgb, var(--bar) 50%, var(--background)); box-shadow: inset 0 0 0 1px var(--bar);
 }
 .done { height: 100%; background: var(--bar); }
 .bar.complete {
   background: repeating-linear-gradient(135deg, var(--Complete) 0 2px, color-mix(in srgb, var(--Complete) 35%, var(--background)) 2px 5px);
 }
+.bar.complete, .diamond.complete { box-shadow: inset 0 0 0 1px var(--Normal); } /* the hatch's grey is too light to frame */
 .bar.neg { outline: 1.5px solid var(--late); outline-offset: 1px; }
 .bar.seq, .diamond.seq { --bar: var(--accent); }
 .bar.seq.complete {
   background: repeating-linear-gradient(135deg, var(--accent) 0 2px, color-mix(in srgb, var(--accent) 30%, var(--background)) 2px 5px);
+  box-shadow: inset 0 0 0 1px var(--bar);
 }
 .lp-halo { top: calc(var(--row) / 2 - 9px); height: 18px; margin-left: -4px; padding-right: 8px; box-sizing: content-box; border-radius: 3px; background: color-mix(in srgb, var(--path) 13%, transparent); }
 .lp-line { top: calc(var(--row) / 2 + 7px); height: 2px; background: var(--path); }
 /* the same task in the update compared with: a thin line under the bar */
-.outline { top: calc(var(--row) / 2 + 10px); height: 1.5px; background: var(--muted); opacity: 0.6; }
+.outline { top: calc(var(--row) / 2 + 10px); height: 1.5px; background: var(--muted); }
 .tag { top: calc(var(--row) / 2 - 8px); font: 12px/16px var(--st-code-font); white-space: nowrap; color: var(--secondary); }
 .tag.loss { color: var(--late-text); }
 .tag.gain { color: var(--st-green-text-color, var(--added)); }
-.summary { top: calc(var(--row) / 2 - 2px); height: 3px; overflow: hidden; background: color-mix(in srgb, var(--ink) 30%, var(--background)); }
+.summary { top: calc(var(--row) / 2 - 2px); height: 3px; overflow: hidden; background: color-mix(in srgb, var(--ink) 50%, var(--background)); }
 .summary i { display: block; height: 100%; background: var(--ink); } /* the % complete of the branch */
 .path-span {
   position: absolute; top: calc(var(--row) / 2 + 4px); height: 2px; background: var(--path);
@@ -219,7 +226,7 @@ svg.links { transition: opacity var(--motion); }
 .legend i { width: 18px; height: 8px; display: inline-block; flex: none; }
 .legend .swatch { border-radius: 2px; background: var(--bar); }
 .legend .swatch.lp { background: linear-gradient(to bottom, var(--bar) 0 5px, transparent 5px 6px, var(--path) 6px 8px); } /* a bar and its line */
-.legend .swatch.complete { background: repeating-linear-gradient(135deg, var(--Complete) 0 2px, color-mix(in srgb, var(--Complete) 35%, var(--background)) 2px 5px); }
+.legend .swatch.complete { background: repeating-linear-gradient(135deg, var(--Complete) 0 2px, color-mix(in srgb, var(--Complete) 35%, var(--background)) 2px 5px); box-shadow: inset 0 0 0 1px var(--Normal); }
 .legend .swatch.neg { outline: 1.5px solid var(--late); outline-offset: 1px; }
 .legend i.ring { height: 1.5px; background: var(--muted); }
 .legend i.line { height: 0; border-top: 2px solid var(--line); }
@@ -231,6 +238,7 @@ svg.links { transition: opacity var(--motion); }
   background: var(--card);
   border: 1px solid var(--axis); border-radius: 4px; box-shadow: 0 10px 30px -8px var(--shadow);
 }
+@media (hover: hover) { .tip { pointer-events: auto; } } /* reached by the pointer; a finger's taps go through */
 .tip .title { font-weight: 600; margin-bottom: 4px; }
 .tip .line { color: var(--secondary); }
 .empty { padding: 16px; color: var(--muted); }

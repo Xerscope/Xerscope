@@ -912,3 +912,18 @@ def test_a_finished_level_of_effort_is_not_on_the_longest_path(actual_finish, la
     frame = schedule(snap(tasks, [("L", "C", "FS", lag_hr)])).frame
     assert bool(frame.at["C", "longest_path"]) is True
     assert bool(frame.at["L", "longest_path"]) is False
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("lag_calendar", "start_of_b"),
+    # A finishes Friday 2026-03-13 17:00, 16 h lag to B. On 24 hours it ends Saturday 09:00, so B
+    # starts Monday 16 March; on the successor's calendar 16 h are Monday and Tuesday.
+    [("RCAL_24HOUR", "2026-03-16 08:00"), ("rcal_24Hour", "2026-03-16 08:00"), ("", "2026-03-18 08:00")],
+)
+def test_the_lag_calendar_is_applied_whatever_its_case(lag_calendar, start_of_b):
+    tasks = [todo("A", **hours(80)), todo("B", **hours(8))]
+    sched = {"sched_calendar_on_relationship_lag": lag_calendar}
+    frame = schedule(snap(tasks, [("A", "B", "FS", 16)], sched=sched)).frame
+    assert frame.loc["A", "ef"] == pd.Timestamp("2026-03-13 17:00")
+    assert frame.loc["B", "es"] == pd.Timestamp(start_of_b)

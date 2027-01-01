@@ -16,6 +16,10 @@ export default function (component) {
   const { rows, links: sentLinks } = host.xsDrawn;
   const root = host.querySelector("#gantt");
   const dialog = host.querySelector("dialog.cover"); // covers the page with the chart (page_cover.js)
+  // the rows, or the box that scrolls them (a click in the timeline), take the focus again once drawn: a pick
+  // runs the page again
+  const focused = root.getRootNode().activeElement;
+  const focusedPart = [".gcol", ".scroll"].find((part) => focused && focused === root.querySelector(part));
   root.replaceChildren(); // drawn again from scratch when the data change
   root.style.height = payload.height + "px";
   // page colours come from the theme in gantt.css; the bars' from the data
@@ -76,6 +80,8 @@ export default function (component) {
     }
     const isOut = column.key === "float_d" && isShown && text < 0;
     node.append(element("span", isOut ? "float none" : null, text));
+    // the headers stand outside the grid of rows: the cell says its column
+    withAttributes(node, { role: "gridcell", "aria-label": column.label + " " + (isShown ? text : "none") });
     return node;
   };
 
@@ -372,7 +378,7 @@ export default function (component) {
     const offered = [["wbs", "WBS"], ["path", "Longest path + changes"]];
     if (selectedTask) offered.push(["driving", "Driving path of " + byId.get(selectedTask).code]);
     const help = "The rows drawn: the whole tree, the longest path with what changed, or what drives the task picked.";
-    modes.replaceChildren(picker("Rows", help, offered, mode(), (name) => {
+    redrawList(modes, picker("Rows", help, offered, mode(), (name) => {
       host.xsMode = name;
       showModes();
       render();
@@ -387,7 +393,7 @@ export default function (component) {
     if (selectedTask) choices.push(["sequence", "Sequence of " + byId.get(selectedTask).code]);
     const help = "Project fits the whole project in the width; Quarter, Month and Week zoom in and scroll sideways. "
       + "Whole project opens every branch and keeps the names alone. Sequence frames the task picked with what drives it and what it drives.";
-    scaleBar.replaceChildren(picker("Scale", help, choices, scaleShown(), pickScale));
+    redrawList(scaleBar, picker("Scale", help, choices, scaleShown(), pickScale));
   };
   const showFull = () => {
     if (!payload.timeline) return;
@@ -438,7 +444,7 @@ export default function (component) {
       choices.push([name, label + count]);
     }
     const help = LINK_CHOICES.map(([, label, , words]) => label + ": " + words).join("\n");
-    linkBar.replaceChildren(picker("Relationships", help, choices, linksShown(), (name) => {
+    redrawList(linkBar, picker("Relationships", help, choices, linksShown(), (name) => {
       host.xsLinks = name;
       areLinksNew = true;
       showLinkBar();
@@ -529,6 +535,8 @@ export default function (component) {
   });
   timelineColumn.append(gridLines, timeLayer, linksDrawn.svg, linksDrawn.labels);
 
+  // whether the branch of a row is open; null for a row with none
+  const isOpenRow = (row) => (children.has(row.id) ? mode() !== "wbs" || open.has(row.id) : null);
   const toggle = (row) => {
     if (!children.has(row.id) || mode() !== "wbs") return; // the other modes draw their rows open
     if (open.has(row.id)) open.delete(row.id); else open.add(row.id);
@@ -553,13 +561,17 @@ export default function (component) {
     const name = element("div", "name");
     name.style.paddingLeft = 8 + row.depth * 16 + "px";
     let arrow = "";
-    if (children.has(row.id)) arrow = mode() !== "wbs" || open.has(row.id) ? "▾" : "▸";
-    name.append(element("span", "toggle", arrow));
+    if (children.has(row.id)) arrow = isOpenRow(row) ? "▾" : "▸";
+    name.setAttribute("role", "gridcell");
+    name.append(withAttributes(element("span", "toggle", arrow), { "aria-hidden": "true" })); // aria-expanded says it
     if (row.code) name.append(element("span", "code", row.code));
     const text = element("span", "text", row.name);
     text.title = row.name;
     name.append(text, ...rowMarks(row));
     shell.append(name, ...columns.map((column) => cell(row, column)));
+    describeRow(shell, {
+      index, level: row.depth + 1, isOpen: isOpenRow(row), isSelected: row.kind === "task" ? row.id === pickedId : null,
+    });
     return shell;
   };
 
@@ -696,6 +708,7 @@ export default function (component) {
     placeBefore = null;
     linksDrawn.draw(firstIndex, lastIndex, areLinksNew);
     areLinksNew = false;
+    keys.mark();
   };
 
   // The scroller's height for the rows drawn. The horizontal scrollbar, when the timeline scrolls, takes
@@ -781,7 +794,7 @@ export default function (component) {
   const goToRow = (id) => {
     const top = Math.max(0, (indexById.get(id) + 1) * payload.rowPx - scroll.clientHeight / 2);
     scroll.scrollTo({ top, behavior: isCalm() ? "auto" : "smooth" });
-    host.xsFound = id;
+    host.xsFound = host.xsActive = id;
     drawWindow(true);
   };
   const showRow = (row) => {
@@ -830,6 +843,9 @@ export default function (component) {
     pickedId = row.id;
     for (const node of body.querySelectorAll(".sel")) node.classList.remove("sel");
     for (const node of body.querySelectorAll(`[data-i="${indexById.get(row.id)}"]`)) node.classList.add("sel");
+    for (const node of gridLayer.querySelectorAll("[aria-selected]")) {
+      node.setAttribute("aria-selected", String(node.classList.contains("sel")));
+    }
     host.xsSide = "task";
     host.xsSideFor = row.code; // shown here: the page's answer must not move a view changed since
     main.classList.add("with-side");
@@ -857,9 +873,12 @@ export default function (component) {
   body.addEventListener("mousemove", (event) => {
     const index = rowIndexAt(event);
     setHover(index);
-    if (index >= 0) tip.show(shown[index], event); else tip.hide();
+    if (index >= 0) tip.show(shown[index], event); else tip.leave();
   });
-  body.addEventListener("mouseleave", () => { setHover(-1); tip.hide(); });
+  body.addEventListener("mouseleave", () => { setHover(-1); tip.leave(); });
+  // Esc closes the tooltip first: the full screen, which the browser would close, waits for the next one
+  const dismissTip = (event) => { if (event.key === "Escape" && tip.dismiss()) event.preventDefault(); };
+  listenOnce(host, "xsOnEscape", "keydown", dismissTip);
   // the page scrolling under the pointer (wheel outside the chart's own scroll box): the tip would
   // stay where the row was
   listenOnce(host, "xsOnScroll", "scroll", tip.hide);
@@ -871,18 +890,24 @@ export default function (component) {
     return payload.timeline && row && row.kind === "task" ? row : null;
   };
   onLongPress(body, taskAt, (row) => {
+    tip.hide(); // Trace Logic covers the page: Esc is its own
     askTrace(row.code, false);
     if (row.id !== payload.selected) setTriggerValue("picked", row.id);
   });
-  body.addEventListener("click", (event) => {
-    const index = rowIndexAt(event);
-    if (index < 0) return;
-    const row = shown[index];
+  // what a click on a row does, and Enter from the keyboard
+  const activate = (row) => {
     host.xsFound = null;
     if (row.kind !== "task") { toggle(row); return; }
     if (row.id === payload.selected) setSide("task"); // its sheet was closed: open again
     else markPicked(row);
     setTriggerValue("picked", row.id);
+  };
+  body.addEventListener("click", (event) => {
+    const index = rowIndexAt(event);
+    if (index < 0) return;
+    host.xsActive = shown[index].id; // the keys go on from the row clicked
+    activate(shown[index]);
+    keys.mark();
   });
   // a double click on a WBS row makes it the page's focus ("w:<wbs_id>"); the two single
   // clicks before it toggled the branch twice, so it is left as it was
@@ -890,6 +915,18 @@ export default function (component) {
     const index = rowIndexAt(event);
     if (index >= 0 && shown[index].kind === "wbs") setTriggerValue("focus", shown[index].id);
   });
+
+  // the row at `index` among the rows in sight, under the header, then on the page's own screen; drawn if it was not
+  const bringIntoSight = (index) => {
+    const top = index * payload.rowPx, rowsPx = scroll.clientHeight - header.offsetHeight;
+    scroll.scrollTop = Math.min(top, Math.max(scroll.scrollTop, top + payload.rowPx - rowsPx));
+    drawWindow(false);
+    rowNodes.get(index)?.[0].scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const keys = rowKeys(host, gridColumn, {
+    shownRows: () => shown, indexOf: (id) => indexById.get(id), parentOf: (id) => byId.get(id)?.parent,
+    isOpen: isOpenRow, toggle, activate, bringIntoSight,
+  }, () => payload.selected);
 
   let pending = false;
   scroll.addEventListener("scroll", () => {
@@ -929,8 +966,10 @@ export default function (component) {
   showSelected();
   if (isPickNew && byId.get(pickedId)?.kind === "task") showBar(byId.get(pickedId)); // picked in the Task list or in Trace Logic
   drawWindow(false);
+  if (focusedPart) root.querySelector(focusedPart).focus({ preventScroll: true });
   return () => {
     roomObserver.disconnect();
     window.removeEventListener("scroll", tip.hide);
+    window.removeEventListener("keydown", dismissTip);
   };
 }

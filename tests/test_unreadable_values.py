@@ -7,9 +7,10 @@ no such warning; an unreadable status date says where the status date was taken 
 
 import pandas as pd
 import pytest
-from xerkit import todo, xer_text
+from xerkit import MON_FRI_8H, hours, snap, todo, with_second_project, xer_text
 
-from xerscope.xer import load_snapshot
+from xerscope.analysis.schedule.cpm import schedule
+from xerscope.xer import build_snapshot, load_snapshot, parse_text
 from xerscope.xer.validate import placeholder_clashes
 
 pytestmark = pytest.mark.oracle("property")
@@ -98,3 +99,118 @@ def test_a_warning_names_the_first_five_offending_ids_and_counts_all():
     assert "activity ID(s) ['[ext]1', '[ext]2', '[ext]3', '[ext]4', '[ext]5'] are also the placeholder names" in str(
         warnings[0]
     )
+
+
+def _file(**kwargs):
+    """A -> B, 8 h each, A finish-to-start B: the two-activity schedule of the cells below."""
+    tasks = [todo("A", **hours(8)), todo("B", **hours(8))]
+    kwargs.setdefault("preds", [("A", "B", "FS", 0)])
+    return snap(tasks, **kwargs)
+
+
+def _calendar(day_hr_cnt):
+    return {
+        "clndr_id": "1",
+        "clndr_name": "C1",
+        "day_hr_cnt": day_hr_cnt,
+        "week_hr_cnt": "40",
+        "clndr_data": MON_FRI_8H,
+    }
+
+
+# cell -> (the file that writes ``value`` in it, the warning expected for one unreadable value)
+CELLS = {
+    "lag": (
+        lambda value: _file(preds=[("A", "B", "FS", value)]),
+        f"test.xer: TASKPRED.lag_hr_cnt: 1 value(s) {WARNING}, read as 0 ['A->B']",
+    ),
+    "hours per day": (
+        lambda value: _file(calendars=[_calendar(value)]),
+        f"test.xer: CALENDAR.day_hr_cnt: 1 value(s) {WARNING}, read as 8 h/day ['1']",
+    ),
+    "critical float": (
+        lambda value: _file(project={"critical_drtn_hr_cnt": value}),
+        f"test.xer: PROJECT.critical_drtn_hr_cnt {{value!r}} {WARNING}: the threshold of the settings applies",
+    ),
+    "must finish by": (
+        lambda value: _file(project={"plan_end_date": value}),
+        f"test.xer: PROJECT.plan_end_date {{value!r}} {WARNING}: no Must Finish By",
+    ),
+    "expense cost": (
+        lambda value: _file(costs=[{"task_code": "A", "target_cost": value}]),
+        f"test.xer: PROJCOST.target_cost: 1 value(s) {WARNING}, read as blank ['A']",
+    ),
+}
+VALID = {"must finish by": "2026-04-01 17:00"}
+UNREADABLE = [(cell, value) for cell in CELLS for value in ("8,5", "abc", "1e400")]
+UNREADABLE.append(("must finish by", "2026-02-30 08:00"))
+
+
+@pytest.mark.parametrize(("cell", "value"), UNREADABLE)
+def test_a_value_replaced_outside_task_is_said(cell, value):
+    written, warning = CELLS[cell]
+    assert _unreadable(written(value)) == [warning.format(value=value)]
+
+
+@pytest.mark.parametrize("cell", list(CELLS))
+def test_a_blank_or_valid_value_outside_task_is_silent(cell):
+    written, _warning = CELLS[cell]
+    assert _unreadable(written("")) == []
+    assert _unreadable(written(VALID.get(cell, "8"))) == []
+
+
+@pytest.mark.parametrize("cell", list(CELLS))
+def test_the_warning_changes_no_value(cell):
+    """Metamorphic: unreadable or blank, the typed schedule is the same."""
+    written, _warning = CELLS[cell]
+    unreadable, blank = written("abc"), written("")
+    pd.testing.assert_frame_equal(unreadable.activities, blank.activities)
+    # lag_hr_cnt is the cell as the file writes it, kept beside the typed lag_hr
+    typed_links = [snapshot.relationships.drop(columns="lag_hr_cnt") for snapshot in (unreadable, blank)]
+    pd.testing.assert_frame_equal(*typed_links)
+    assert unreadable.work_calendars == blank.work_calendars
+    assert unreadable.options["must_finish_by"] == blank.options["must_finish_by"]
+    assert unreadable.options["critical_float_hr"] == blank.options["critical_float_hr"]
+
+
+def test_several_unreadable_lags_are_one_warning_naming_five():
+    codes = [f"T{i}" for i in range(7)]
+    preds = [("T0", code, "FS", "abc") for code in codes[1:]]
+    warnings = _unreadable(snap([todo(code) for code in codes], preds))
+    listed = [f"T0->{code}" for code in codes[1:6]]
+    assert warnings == [f"test.xer: TASKPRED.lag_hr_cnt: 6 value(s) {WARNING}, read as 0 {listed}"]
+
+
+def _outbound_link(lag: str):
+    """Project 1 holds A, project 2 holds X, and X follows A with ``lag`` (a link of the other project)."""
+    main = xer_text([todo("A")])
+    both = with_second_project(main, "U", ["X"], "2026-03-02 08:00").splitlines()
+    both[-1:] = [
+        "%T\tTASKPRED",
+        "%F\ttask_pred_id\ttask_id\tpred_task_id\tproj_id\tpred_proj_id\tpred_type\tlag_hr_cnt",
+        f"%R\t1\t100\t1\t2\t1\tPR_FS\t{lag}",
+        "%E",
+    ]
+    return build_snapshot(parse_text("\n".join(both) + "\n", source="test.xer"), project_id="1")
+
+
+def test_the_lag_of_a_link_to_another_project_is_said_and_bounded():
+    unreadable = _outbound_link("abc")
+    assert _unreadable(unreadable) == [
+        f"test.xer: TASKPRED.lag_hr_cnt: 1 value(s) {WARNING}, read as 0 ['A->[ext]100']"
+    ]
+    huge = _outbound_link("1e7")
+    assert "test.xer: 1 relationship lag(s) not finite or above 1e+06 h ['A->[ext]100']; read as 0" in huge.warnings
+    assert huge.external_links["lag_hr"].tolist() == [0.0]
+
+
+@pytest.mark.parametrize(
+    ("lag", "finish", "said"),
+    # A: Mon 2 March 08:00-17:00, 8 h. B, 8 h: without lag Tue 3; after a 40 h lag (5 days, Tue 3
+    # to Mon 9) on Tue 10 March.
+    [("40,0", "2026-03-03 17:00", True), ("40.0", "2026-03-10 17:00", False)],
+)
+def test_a_lag_with_a_decimal_comma_is_recalculated_as_no_lag_and_said(lag, finish, said):
+    snapshot = _file(preds=[("A", "B", "FS", lag)])
+    assert schedule(snapshot).frame.loc["B", "ef"] == pd.Timestamp(finish)
+    assert bool(_unreadable(snapshot)) is said

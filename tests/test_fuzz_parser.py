@@ -41,7 +41,23 @@ BASE = xer_text(
     rsrc=["A"],
 ).encode("cp1252")
 
-TOKENS = [b"\t", b"\n", b"\r\n", b"%T\t", b"%F\t", b"%R\t", b"%E", b"%", b"ERMHDR\t", b"\x00", b"\xff", b'"', b"\\"]
+TOKENS = [
+    b"\t",
+    b"\n",
+    b"\r\n",
+    b"%T\t",
+    b"%F\t",
+    b"%R\t",
+    b"%E",
+    b"%",
+    b"ERMHDR\t",
+    b"\x00",
+    b"\xff",
+    b'"',
+    b"\\",
+    b"+05",
+    b"08Z",
+]
 
 # (finding, exception, "module.py:function", minimal failing input). The crash site, not the bytes,
 # identifies a known crash: random inputs reach the same line in many ways.

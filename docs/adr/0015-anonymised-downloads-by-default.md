@@ -43,7 +43,15 @@ always anonymised. The pages always show the files' own data.
 
 - `KEEP`: columns copied as they are, per table (`PROJECT`, `PROJWBS`, `CALENDAR`, `TASK`,
   `TASKPRED`, `TASKRSRC`, `RSRC`, `ROLES`, `PROJCOST`, `SCHEDOPTIONS`, `CURRTYPE`, `UMEASURE`,
-  `OBS`, `UDFTYPE`): keys, dates, durations, units, flags and P6 enumerations only.
+  `OBS`, `UDFTYPE`): keys, dates, durations, units, flags and P6 enumerations only. A value is
+  copied when it is blank, a date, a number, `Y`/`N` or a P6 code (`P6_VALUE`): a tab inside a name
+  puts the end of the name under the next columns. A date is `YYYY-MM-DD` or `YYYY/MM/DD`, with an
+  optional time after a space or a `T`; another form xerscope reads (dots, a month of one digit) is emptied. Another value is emptied and its column reported;
+  it stays outside the leak check's values, as any value of a kept column does, because an exporter
+  other than P6 writes free text in enumeration columns and the tables shown by the app must still
+  leave with those cells emptied. The columns of free text P6 fills (`TEXT_COLUMNS`:
+  currency formats and names, unit names, `LevelPriorityList`, `name_sep_char`, `table_name`) are
+  copied as written.
   `CALENDAR.clndr_data` passes only when it holds no word outside `CALENDAR_WORDS`
   (otherwise `LeakError`).
 - `CODES`: Activity ID, WBS, project, resource, role and OBS codes become `X<kind>` followed

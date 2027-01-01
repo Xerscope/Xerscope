@@ -27,6 +27,15 @@ const UPDATE_STATES = {
   same: "no change against the update before",
   changed: "changed against the update before: a date, the remaining duration, the total float, the criticality or a relationship of the task",
 };
+// null: xerscope's CPM gives no flag, which is not "not driving"
+const drivingText = (driving) => {
+  if (driving === null) {
+    return "Driving is not known: xerscope's CPM gives no flag for this relationship (the update cannot be scheduled, or the relationship is a level of effort's).";
+  }
+  return driving
+    ? "Driving: it sets the successor's early dates (recalculated: the XER does not export P6's Driving flag)."
+    : "Not driving: another relationship, a constraint or the status date sets the successor's dates.";
+};
 const relationshipHelp = (link) => {
   const type = (link.label.match(/(FS|SS|FF|SF)(?!.*(FS|SS|FF|SF))/) || [""])[0];
   const lines = [`${link.from} → ${link.to}`, RELATIONSHIPS[type] || ""];
@@ -36,9 +45,7 @@ const relationshipHelp = (link) => {
   if (link.state === "changed") lines.push("Type or lag changed since the update compared with: before → after.");
   if (link.state === "added") lines.push("Added since the update compared with.");
   if (link.state === "deleted") lines.push("Deleted since the update compared with.");
-  lines.push(link.driving
-    ? "Driving: it sets the successor's early dates (recalculated: the XER does not export P6's Driving flag)."
-    : "Not driving: another relationship, a constraint or the status date sets the successor's dates.");
+  lines.push(drivingText(link.driving));
   if (link.drivingChange) lines.push("Since the update compared with: " + link.drivingChange + ".");
   return lines.filter(Boolean).join("\n");
 };

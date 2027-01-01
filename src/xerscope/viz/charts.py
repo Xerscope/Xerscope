@@ -538,7 +538,6 @@ def _widen_dates(update_axis, low, high) -> None:
 # analysis.updates.activity_trail.logic_by_update, written here as text: viz does not import that module).
 LOGIC_DASH = {"task": "solid", "predecessor": "dot", "successor": "dash"}
 LOGIC_ROLE = {"task": "task", "predecessor": "pred", "successor": "succ"}
-NOT_DRIVING_OPACITY = 0.35  # a point whose link does not drive, still readable on both themes
 NEIGHBOUR_HEADINGS = [("predecessor", "Predecessors"), ("successor", "Successors")]
 
 
@@ -547,7 +546,7 @@ def build_activity_float(logic: pd.DataFrame, shown: Sequence[str] = ()) -> go.F
 
     ``logic``: rows of ``activity_trail.logic_by_update``. The hover of each point of the task lists that
     update's predecessors and successors (link, driving, total float, constraints). ``shown``: Activity
-    IDs of neighbours drawn as lines too, in the updates whose relationships link them; a faded point:
+    IDs of neighbours drawn as lines too, in the updates whose relationships link them; an open point:
     the link does not drive there; a diamond: the activity carries a constraint.
     """
     figure = go.Figure()
@@ -642,12 +641,12 @@ def _role_text(role: str, level: int) -> str:
 
 
 def _logic_markers(constraints: list[str], driving: pd.Series) -> dict:
-    """A diamond where the activity carries a constraint; faded where its link does not drive."""
-    return dict(
-        size=9,
-        symbol=["diamond" if text else "circle" for text in constraints],
-        opacity=[NOT_DRIVING_OPACITY if flag is False else 1.0 for flag in driving],
-    )
+    """A diamond where the activity carries a constraint; drawn open where its link does not drive, not faded:
+    a faded mark falls under 3:1 (WCAG 2.2 SC 1.4.11). Only an open mark has a line: round a filled one, Plotly
+    draws it in grey."""
+    shapes = ["diamond" if text else "circle" for text in constraints]
+    symbols = [shape + "-open" if flag is False else shape for shape, flag in zip(shapes, driving, strict=True)]
+    return dict(size=9, symbol=symbols, line=dict(width=[2 if flag is False else 0 for flag in driving]))
 
 
 def _hover_line(text: str) -> str:

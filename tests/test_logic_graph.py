@@ -206,6 +206,27 @@ def test_script_never_parses_text_as_html_nor_calls_out():
 
 
 @pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("change", "driving", "sent"),
+    [
+        ("", True, True),
+        ("", False, False),
+        ("", None, None),  # links_with_driving: the update cannot be scheduled, or a level of effort's link
+        ("deleted", None, None),  # the flag of a deleted link is the older update's
+    ],
+)
+def test_an_unknown_driving_flag_is_not_sent_as_not_driving(change, driving, sent):
+    update = snap([todo("A", **hours(8)), todo("B", **hours(8))])
+    before, after = (driving, True) if change == "deleted" else (True, driving)
+    links = pd.DataFrame(
+        [("A", "B", "FS", "FS", change, before, after)],
+        columns=["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving"],
+    )
+    graph = logic_graph(update, update, links, changelog(update, update), "B")
+    assert _payload(graph)["links"][0]["driving"] is sent
+
+
+@pytest.mark.oracle("property")
 def test_a_task_of_another_project_has_no_value():
     """``[ext]`` neighbours are in neither update's tasks: a card with the ID alone."""
     update = snap([todo("B", **hours(8))])

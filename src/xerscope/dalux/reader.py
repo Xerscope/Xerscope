@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -17,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 from python_calamine import CalamineError, CalamineWorkbook
 
-from .archive import checked_workbook
+from .archive import check_read, checked_workbook
 from .columns import OPTIONAL, REQUIRED, DaluxColumns, DaluxError, matching_text
 
 HEADER_SEARCH_ROWS = 20  # a title block may stand above the header
@@ -69,18 +70,32 @@ def read_dalux_export(source: str | Path | bytes, columns: DaluxColumns, name: s
     return DaluxExport(items, name, export_date, warnings)
 
 
-def _sheet_rows(file: Path | BytesIO) -> list[list[list]]:
-    """Return the cells of every sheet, from the first row and column of the spreadsheet."""
+def _sheet_rows(file: Path | BytesIO) -> Iterator[list[list]]:
+    """Yield the cells of each sheet of a workbook checked for its size (``checked_workbook``)."""
     checked = checked_workbook(file)
     try:
         with CalamineWorkbook.from_object(checked) as workbook:
-            sheets = [workbook.get_sheet_by_name(name) for name in workbook.sheet_names]
-            return [sheet.to_python(skip_empty_area=False) for sheet in sheets]
+            yield from _bounded_sheets(workbook)
     except CalamineError as error:
         raise DaluxError(f"not a readable XLSX file ({error})") from None
 
 
-def _list_found(sheets: list[list[list]], columns: DaluxColumns) -> tuple[list[list], int, dict[str, int]]:
+def _bounded_sheets(workbook: CalamineWorkbook) -> Iterator[list[list]]:
+    """Yield each sheet, from the first row and column of the spreadsheet.
+
+    One at a time, under running bounds: several names of the workbook may point to one part, which is
+    counted once before it is opened and converted once per name.
+    """
+    cells = characters = 0
+    for name in workbook.sheet_names:
+        rows = workbook.get_sheet_by_name(name).to_python(skip_empty_area=False)
+        cells += sum(map(len, rows))
+        characters += sum(len(value) for row in rows for value in row if isinstance(value, str))
+        check_read(cells, characters)
+        yield rows
+
+
+def _list_found(sheets: Iterator[list[list]], columns: DaluxColumns) -> tuple[list[list], int, dict[str, int]]:
     """Return the first sheet that holds the list, the index of its header row and each field's position."""
     closest: dict[str, int] = {}
     candidates = ((rows, index) for rows in sheets for index in range(min(len(rows), HEADER_SEARCH_ROWS)))
