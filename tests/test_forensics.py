@@ -12,9 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-import xerkit
 from conftest import P6_CORPUS_HINT, missing
-from xerkit import FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo, xer_text
+from xerkit import CALENDAR_IDS, FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo, xer_text
 
 from xerscope.analysis.schedule.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
 from xerscope.analysis.updates import forensics
@@ -988,7 +987,7 @@ def test_work_added_on_a_new_calendar_that_takes_the_project_calendars_id(monkey
     """The later file numbers Mon-Fri 8h 9 and gives id 8, the earlier one's Mon-Fri 8h, to Site."""
     earlier = snap([todo("A", **week())])
     with monkeypatch.context() as patch:
-        patch.setitem(xerkit.CALENDAR_IDS, "C8", "9")
+        patch.setitem(CALENDAR_IDS, "C8", "9")
         later = added_on_site(site("8"))
     read = half_step(earlier, later)
     assert shifts(read)["scope"] == -6.0 and shifts(read)["calendars and options"] == 0.0

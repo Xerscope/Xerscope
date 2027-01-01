@@ -7,8 +7,7 @@ Mon-Fri 8h is id 8 and Site, every day 8 h, id 9 unless a test says otherwise.
 """
 
 import pytest
-import xerkit
-from xerkit import clndr_data, snap, todo
+from xerkit import CALENDAR_IDS, clndr_data, snap, todo
 
 from xerscope.analysis.updates.changelog import changelog, with_earlier_calendar_ids
 
@@ -30,7 +29,7 @@ def exchanged(monkeypatch, a: str, b: str):
     """The plan with the ids of its two calendars exchanged, in the file: Mon-Fri 8h is id 9 and Site id 8.
     ``a`` and ``b``: the calendar of each activity, "C8" for Mon-Fri 8h and "8" for Site."""
     with monkeypatch.context() as patch:
-        patch.setitem(xerkit.CALENDAR_IDS, "C8", "9")
+        patch.setitem(CALENDAR_IDS, "C8", "9")
         return plan([site("8")], a=a, b=b)
 
 
