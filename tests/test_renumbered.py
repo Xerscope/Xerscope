@@ -7,7 +7,7 @@ from xerkit import active, snap, todo
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import ev_point
-from xerscope.analysis.schedule.baseline import relinked, renumbered, under_earlier_ids
+from xerscope.analysis.schedule.baseline import relinked, renumbered_by_guid, under_earlier_ids
 from xerscope.analysis.schedule.task_filters import CodeFilter
 
 WEEK = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-13 17:00", "target_work_qty": "80"}
@@ -21,7 +21,7 @@ def test_a_task_with_the_same_guid_under_a_new_activity_id_is_renumbered():
     # B becomes B2 with its GUID; A keeps code and GUID; C is deleted; D is new with its own GUID
     old = snap([todo("A", guid="g1"), todo("B", guid="g2"), todo("C", guid="g3")])
     new = snap([todo("A", guid="g1"), todo("B2", guid="g2"), todo("D", guid="g4")])
-    assert _codes(renumbered(old, new)) == [("B", "B2")]
+    assert _codes(renumbered_by_guid(old, new)) == [("B", "B2")]
 
 
 def test_blank_and_shared_guids_and_codes_still_present_are_left_out():
@@ -29,7 +29,7 @@ def test_blank_and_shared_guids_and_codes_still_present_are_left_out():
     # H is still in the update, so H2 is a new task that copied a GUID, not H renumbered
     old = snap([todo("E", guid="dup"), todo("F", guid="dup"), todo("G"), todo("H", guid="g8")])
     new = snap([todo("E2", guid="dup"), todo("G2"), todo("H", guid="g9"), todo("H2", guid="g8")])
-    assert renumbered(old, new).empty
+    assert renumbered_by_guid(old, new).empty
 
 
 @pytest.mark.oracle("characterization")
@@ -38,13 +38,13 @@ def test_a_new_code_already_used_in_the_old_file_is_not_a_renumbering():
     # "the new one not in old" (renumbered docstring), so this is a reuse of B, not A renumbered
     old = snap([todo("A", guid="ga"), todo("B", guid="gb")])
     new = snap([todo("B", guid="ga")])
-    assert renumbered(old, new).empty
+    assert renumbered_by_guid(old, new).empty
     # control: the same GUID under a code the old file never held is the renumbering A -> A2
-    assert _codes(renumbered(old, snap([todo("A2", guid="ga")]))) == [("A", "A2")]
+    assert _codes(renumbered_by_guid(old, snap([todo("A2", guid="ga")]))) == [("A", "A2")]
 
 
 def test_a_file_without_guid_column_finds_nothing():
-    assert renumbered(snap([todo("A")]), snap([todo("A2")])).empty
+    assert renumbered_by_guid(snap([todo("A")]), snap([todo("A2")])).empty
 
 
 @pytest.mark.oracle("property")

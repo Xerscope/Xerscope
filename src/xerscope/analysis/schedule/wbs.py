@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from ...xer import Snapshot
+from ...xer.model.hierarchy import chain_to_top
 from .baseline import Baseline
 
 
@@ -23,16 +24,8 @@ def tree(snapshot: Snapshot) -> pd.DataFrame:
     nodes = nodes[nodes["proj_node_flag"] != "Y"].copy()
     by_id = nodes.set_index("wbs_id")
     parent = by_id["parent_wbs_id"].where(by_id["parent_wbs_id"].isin(by_id.index))
-
-    def chain(wbs_id):
-        ancestors, seen = [], set()
-        while isinstance(wbs_id, str) and wbs_id in by_id.index and wbs_id not in seen:
-            seen.add(wbs_id)
-            ancestors.append(wbs_id)
-            wbs_id = parent.get(wbs_id)
-        return ancestors
-
-    nodes["ancestors"] = [chain(wbs_id) for wbs_id in nodes["wbs_id"]]  # self first, then up to the top
+    parents = parent.to_dict()
+    nodes["ancestors"] = [chain_to_top(wbs_id, parents) for wbs_id in nodes["wbs_id"]]  # self first
     nodes["depth"] = nodes["ancestors"].map(len)
     nodes["parent"] = nodes["wbs_id"].map(parent)
     return (

@@ -3,7 +3,7 @@ from functools import partial
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.schedule.baseline import renumbered
+from xerscope.analysis.schedule.baseline import renumbered_by_guid
 from xerscope.analysis.schedule.task_filters import rows_of_tasks, search_mask
 from xerscope.analysis.updates.changelog import (
     category_totals,
@@ -47,7 +47,7 @@ def show_kpis(log: pd.DataFrame, counts: pd.DataFrame) -> None:
 
 def show_renumbered(old, new) -> None:
     """Say which tasks changed Task ID between the two updates: the changes read them as deleted and added."""
-    pairs = memo(("renumbered", old.label, new.label), renumbered, old, new, baseline=False)
+    pairs = memo(("renumbered", old.label, new.label), renumbered_by_guid, old, new, baseline=False)
     if pairs.empty:
         return
     sentence = f"{counted(len(pairs), 'Task ID')} changed since the update compared with: read as deleted and added."

@@ -19,6 +19,7 @@ from .content.amounts import LABOR_COLS
 from .content.relationships import REL_COLS_MODEL
 from .content.resources import ASSIGNMENT_COLS_MODEL
 from .content.user_fields import UDF_FIELD_COLUMNS
+from .hierarchy import chain_to_top
 from .projects.baselines import FileBaseline, file_baseline
 from .projects.listing import FILE_PROJECT_COLUMNS, project_counts_text
 
@@ -223,7 +224,7 @@ class Snapshot:
         values = self.code_values[self.code_values["code_type"] == code_type]
         parent = dict(zip(values["code_id"], values["parent_id"], strict=True))
         short = dict(zip(values["code_id"], values["value"], strict=True))
-        paths = {code_id: " / ".join(short[c] for c in reversed(_chain(code_id, parent))) for code_id in short}
+        paths = {code_id: " / ".join(short[c] for c in reversed(chain_to_top(code_id, parent))) for code_id in short}
         return dict(sorted(paths.items(), key=lambda item: item[1]))
 
     def tasks_with_codes(self, code_type: str, code_ids: Iterable[str]) -> set[str]:
@@ -239,15 +240,6 @@ class Snapshot:
     def by_code(self) -> pd.DataFrame:
         """Return the activities indexed by task_code (first row wins); read-only, it is cached."""
         return self.activities.drop_duplicates("task_code").set_index("task_code")
-
-
-def _chain(code_id: str, parent: dict[str, str]) -> list[str]:
-    """``code_id`` then its parents up to the top value; a cycle in a broken file ends it."""
-    chain, current = [], code_id
-    while current in parent and current not in chain:
-        chain.append(current)
-        current = parent[current]
-    return chain
 
 
 def check_snapshot_columns(snapshot: Snapshot) -> None:

@@ -19,7 +19,7 @@ from ....store import SnapshotStore
 from ....xer import Snapshot
 from ...schedule.task_filters import CodeFilter
 from .commitments import committed
-from .renumbering import renumbered
+from .renumbering import renumbered_by_guid_or_task_id
 
 RENUMBERED_SHOWN = 5
 PPC_WEEK_DAYS = 7
@@ -143,7 +143,7 @@ def _undated_note(previous: Snapshot) -> str | None:
 
 def _renumbered_note(previous: Snapshot, current: Snapshot) -> str | None:
     """Return the note that names the first Activity IDs changed since W-1, which the PPC reads as deleted."""
-    pairs = renumbered(previous, current)
+    pairs = renumbered_by_guid_or_task_id(previous, current)
     if pairs.empty:
         return None
     first_pairs = pairs.head(RENUMBERED_SHOWN).itertuples(index=False)

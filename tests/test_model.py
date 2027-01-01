@@ -8,6 +8,7 @@ from xerkit import active, done, hours, snap, todo, xer_text
 from xerscope.analysis.schedule.cpm import FLOAT_TYPE, Options, schedule
 from xerscope.xer import HEADER_TABLES, Snapshot, XerError, build_snapshot, parse_text, read_header, read_xer, xer_files
 from xerscope.xer.model import CONSTRAINT, FLOAT_TYPES, filled_cells
+from xerscope.xer.model.hierarchy import chain_to_top
 
 
 def test_snapshot_identity(store):
@@ -1019,3 +1020,16 @@ def test_filled_cells_runs_no_pandas_operation_per_column(monkeypatch):
         return len(calls)
 
     assert conversions(1) == conversions(20)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("element", "parents", "expected"),
+    [
+        ("room", {"room": "level", "level": "building", "building": "site"}, ["room", "level", "building"]),
+        ("room", {"level": "building"}, []),  # not an element of the table
+        ("a", {"a": "b", "b": "a"}, ["a", "b"]),  # a cycle of a broken file: each element once
+    ],
+)
+def test_the_chain_to_the_top_stops_at_the_last_element_or_at_a_cycle(element, parents, expected):
+    assert chain_to_top(element, parents) == expected

@@ -199,7 +199,7 @@ def show_read_errors(target) -> None:
 
 
 def renumbering_listed(pairs: pd.DataFrame) -> str:
-    """Return the pairs of ``analysis.schedule.baseline.renumbered`` as "A100 → X100, ...", shown literally."""
+    """Return the pairs of ``analysis.schedule.baseline.renumbered_by_guid`` as "A100 → X100, ...", shown literally."""
     return ", ".join(f"{md_text(old)} → {md_text(new)}" for old, new in pairs.itertuples(index=False))
 
 

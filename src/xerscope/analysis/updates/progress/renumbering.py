@@ -11,14 +11,13 @@ from __future__ import annotations
 import pandas as pd
 
 from ....xer import Snapshot
-from ...schedule.baseline import RENUMBERED_COLUMNS
-from ...schedule.baseline import renumbered as renumbered_by_guid
+from ...schedule.baseline import RENUMBERED_COLUMNS, renumbered_by_guid
 
 
-def renumbered(previous: Snapshot, current: Snapshot) -> pd.DataFrame:
+def renumbered_by_guid_or_task_id(previous: Snapshot, current: Snapshot) -> pd.DataFrame:
     """Return the pairs (``old_code``, ``new_code``): the old ID gone from W, the new one absent from W-1.
 
-    The two are linked by their GUID (``baseline.renumbered``, the link the baseline uses) or, where the GUID does
+    The two are linked by their GUID (``renumbered_by_guid``, the link the baseline uses) or, where the GUID does
     not answer, by P6's ``task_id``.
     """
     by_guid = renumbered_by_guid(previous, current)
@@ -28,7 +27,7 @@ def renumbered(previous: Snapshot, current: Snapshot) -> pd.DataFrame:
 
 
 def _renumbered_by_task_id(previous: Snapshot, current: Snapshot, by_guid: pd.DataFrame) -> pd.DataFrame:
-    """Return the pairs of ``renumbered`` that P6's ``task_id`` links, its internal key in one database.
+    """Return the pairs that P6's ``task_id`` links, its internal key in one database.
 
     Not a task the GUID already pairs, nor two tasks whose GUIDs, both filled, differ.
     """

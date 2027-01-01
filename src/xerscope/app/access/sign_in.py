@@ -460,18 +460,18 @@ Arguments = ParamSpec("Arguments")
 Result = TypeVar("Result")
 
 
-def checked(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
-    """Return ``part`` checking the reader first, its rerun recorded as an action, for a fragment or a dialog.
+def checked(part: Callable[Arguments, Result], is_action: bool = True) -> Callable[Arguments, Result]:
+    """Return ``part`` checking the reader first, for a fragment or a dialog; its rerun is recorded as an action.
 
     Streamlit reruns a fragment or a dialog alone, without ``require_reader``. A refused reader gets a
     run of the whole app instead, which shows "Sign in again" and logs why. Goes right above the def,
-    under Streamlit's st.fragment or st.dialog decorator.
+    under Streamlit's st.fragment or st.dialog decorator. ``is_action`` False: see ``polled``.
     """
 
     @functools.wraps(part)
     def checked_part(*args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
         if is_required():
-            _, reason = _checked_reader()
+            reason = _checked_reader()[-1] if is_action else _refusal_now()[-1]
             if reason is not None:
                 st.rerun(scope="app")
         return part(*args, **kwargs)
@@ -484,16 +484,7 @@ def polled(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
 
     A poll is not the reader's action: counted as one, an open page would never go idle (ASVS 5.0.0 7.3.1).
     """
-
-    @functools.wraps(part)
-    def polled_part(*args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
-        if is_required():
-            _, _, reason = _refusal_now()
-            if reason is not None:
-                st.rerun(scope="app")
-        return part(*args, **kwargs)
-
-    return polled_part
+    return checked(part, is_action=False)
 
 
 @st.fragment(run_every=WATCH_SECONDS)

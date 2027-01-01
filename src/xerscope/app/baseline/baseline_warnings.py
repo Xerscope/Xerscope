@@ -19,7 +19,7 @@ from xerscope.analysis.schedule.baseline import (
     absent_project_baselines,
     other_project_baselines,
     project_codes,
-    renumbered,
+    renumbered_by_guid,
     uses_project_baseline,
 )
 from xerscope.analysis.schedule.baseline_resolution import LOADED_UPDATE
@@ -522,7 +522,7 @@ def _renumbered_per_update(store: SnapshotStore) -> dict[str, int]:
         baseline = baseline_for(snapshot, link=False)
         if baseline is None or baseline.snapshot is snapshot:
             continue
-        count = len(renumbered(baseline.snapshot, snapshot))
+        count = len(renumbered_by_guid(baseline.snapshot, snapshot))
         if count:
             found[snapshot.source] = count
     return found

@@ -49,7 +49,7 @@ from .kinds import (
 from .parts import held_by_both, restricted
 from .plan import Baseline
 from .pointers import absent_project_baselines, other_project_baselines, project_codes, uses_project_baseline
-from .renumbering import RENUMBERED_COLUMNS, relinked, renumbered, under_earlier_ids
+from .renumbering import RENUMBERED_COLUMNS, relinked, renumbered_by_guid, under_earlier_ids
 from .same_plan import COPY_COLUMNS, FIELD_SEPARATOR, PLAN_AMOUNTS, PLAN_DATES, content_digest, is_same_plan
 
 __all__ = [
@@ -84,7 +84,7 @@ __all__ = [
     "other_project_baselines",
     "project_codes",
     "relinked",
-    "renumbered",
+    "renumbered_by_guid",
     "restricted",
     "under_earlier_ids",
     "uses_project_baseline",

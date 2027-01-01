@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.readings import KPI_FORMULAS
-from xerscope.analysis.schedule.baseline import renumbered
+from xerscope.analysis.schedule.baseline import renumbered_by_guid
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.updates.delay_by_code import delay_by_code, half_step_and_delays
 from xerscope.analysis.updates.forensics import (
@@ -69,7 +69,7 @@ def show_case(new) -> None:
 
 def show_renumbered(old, new) -> None:
     """Say which tasks changed Task ID: the steps below read them as deleted and added."""
-    pairs = memo(("renumbered", old.label, new.label), renumbered, old, new, baseline=False)
+    pairs = memo(("renumbered", old.label, new.label), renumbered_by_guid, old, new, baseline=False)
     if pairs.empty:
         return
     sentence = f"{counted(len(pairs), 'Task ID')} changed since the update compared with: read as deleted and added."

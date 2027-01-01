@@ -12,9 +12,16 @@ import pandas as pd
 from ..viz.charts import INDEX_ALERT, PPC_TARGET, build_scurve, build_slip_trend
 from .month import DAYS_AHEAD, NEXT_TASKS, MonthFigures
 from .sections import (
+    HALF_STEP_SOURCE,
+    MILESTONES_SOURCE,
+    PPC_SOURCE,
     SMALLEST_WD,
+    STANDARDS_SOURCE,
+    TASK_CODE_CAUTION,
+    TASK_CODE_SOURCE,
     Content,
     Table,
+    alerts_content,
     float_card,
     format_date,
     format_index,
@@ -24,6 +31,7 @@ from .sections import (
     format_wd,
     in_words,
     missed_date_alerts,
+    quality_alerts,
     why_no_spi,
     written_wd,
 )
@@ -176,10 +184,7 @@ def _performance_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
         opening = "" if before is None else f", {format_index(before)} at the start of the month"
         message = f"SPI is {format_index_beside_threshold(now)}{opening}: less work earned than planned."
         found.append(("Earned value", message))
-    failing = figures.quality[figures.quality["newly_failing"] != ""]
-    return found + [
-        ("Schedule quality", f"{row.standard}: now failing {row.newly_failing}.") for row in failing.itertuples()
-    ]
+    return found + quality_alerts(figures.quality)
 
 
 # --- one function per kind of section -------------------------------------------------------------------
@@ -192,12 +197,7 @@ def _attention(figures: MonthFigures) -> Content:
         *_performance_alerts(figures),
         *_reading_alerts(figures),
     ]
-    frame = pd.DataFrame(alerts, columns=["alert_subject", "alert_message"])
-    return Content(
-        tables=(Table("report_attention", frame, "No figure crossed a threshold in this month."),),
-        source=f"xerscope thresholds: PPC under {PPC_TARGET} %, SPI under {INDEX_ALERT}, a duration raised by "
-        f"{LARGE_RAISE_D} days or more, a check that begins to fail",
-    )
+    return alerts_content(alerts, "month", f"a duration raised by {LARGE_RAISE_D} days or more, ")
 
 
 def _with_month(rows: pd.DataFrame, dates: pd.Series, month: dict) -> pd.DataFrame:
@@ -215,7 +215,7 @@ def _finish(figures: MonthFigures) -> Content:
         ("Slip: the plan was followed late. Replanning: the plan itself was changed.",),
         build_slip_trend(figures.charted),
         (table,),
-        "half-stepped update analysis, AACE RP 29R-03 MIP 3.4, one reading per week",
+        f"{HALF_STEP_SOURCE}, one reading per week",
     )
 
 
@@ -226,17 +226,17 @@ def _code(figures: MonthFigures) -> Content:
         (
             f"Read by {figures.code_type}: what the finish would have done each week had only that value left the "
             "plan. Weeks and values are not added up: two delays can move the finish once.",
-            "A value says who carries the task, not who answers for the delay.",
+            TASK_CODE_CAUTION,
         ),
         tables=(Table("report_code_weeks", figures.by_code, "No task left the plan by itself in this month."),),
-        source="xerscope's reading of the half-step, docs/formulas.md §5.4",
+        source=TASK_CODE_SOURCE,
     )
 
 
 def _milestones(figures: MonthFigures) -> Content:
     return Content(
         tables=(Table("report_month_milestones", figures.milestones, "No milestone is still open."),),
-        source="milestone trend; working days of each milestone's own calendar, days lost negative",
+        source=MILESTONES_SOURCE,
     )
 
 
@@ -261,7 +261,7 @@ def _commitments(figures: MonthFigures) -> Content:
     return Content(
         (_ppc_words(figures),),
         tables=(by_week, missed) if committed else (by_week,),
-        source="Last Planner System, percent plan complete; the month counts every weekly commitment",
+        source=f"{PPC_SOURCE}; the month counts every weekly commitment",
     )
 
 
@@ -314,8 +314,7 @@ def _ahead(figures: MonthFigures) -> Content:
 def _quality(figures: MonthFigures) -> Content:
     return Content(
         tables=(Table("report_quality", figures.quality, "No standard was run."),),
-        source="P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, xerscope integrity checks; end of the month "
-        "against its start; out-of-sequence work is INT-02",
+        source=f"{STANDARDS_SOURCE}; end of the month against its start; out-of-sequence work is INT-02",
     )
 
 

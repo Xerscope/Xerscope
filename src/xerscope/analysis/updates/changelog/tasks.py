@@ -11,6 +11,7 @@ from __future__ import annotations
 import pandas as pd
 
 from ....xer import Snapshot
+from ....xer.model.hierarchy import chain_to_top
 from .rows import Change, differs, values_where
 
 
@@ -81,16 +82,7 @@ def _wbs_places(snapshot: Snapshot) -> dict[str, tuple[str, ...]]:
     if snapshot.wbs.empty:  # a file without PROJWBS
         return {}
     parents = dict(zip(snapshot.wbs["wbs_id"], snapshot.wbs["parent_wbs_id"], strict=True))
-    return {wbs_id: _chain_to_top(wbs_id, parents) for wbs_id in parents}
-
-
-def _chain_to_top(wbs_id: str, parents: dict) -> tuple[str, ...]:
-    """Return ``wbs_id`` and its parents, stopping at the root or where the file's parents loop."""
-    chain, current = [], wbs_id
-    while current in parents and current not in chain:
-        chain.append(current)
-        current = parents[current]
-    return tuple(chain)
+    return {wbs_id: tuple(chain_to_top(wbs_id, parents)) for wbs_id in parents}
 
 
 def wbs_code_rows(old: Snapshot, new: Snapshot) -> list[Change]:

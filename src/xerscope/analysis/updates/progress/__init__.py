@@ -44,7 +44,7 @@ from .milestones import (
 )
 from .missed import missed_commitments, past_late_dates
 from .ppc import PPC_WEEK_DAYS, RENUMBERED_SHOWN, kept_count, percent_kept, ppc_counts, ppc_of_week, ppc_series
-from .renumbering import renumbered
+from .renumbering import renumbered_by_guid_or_task_id
 from .variances import (
     VARIANCE_COLUMNS,
     activity_finish_shift,
@@ -87,7 +87,7 @@ __all__ = [
     "progress_of_code",
     "progressed_tasks",
     "project_progress",
-    "renumbered",
+    "renumbered_by_guid_or_task_id",
     "rollup_delta",
     "unplanned_work",
 ]

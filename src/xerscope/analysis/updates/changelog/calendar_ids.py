@@ -24,7 +24,7 @@ def with_earlier_calendar_ids(old: Snapshot, new: Snapshot) -> Snapshot:
     numbers = _new_numbers(old, new)
     if not numbers:
         return new
-    return _renumbered(new, numbers)
+    return _with_calendar_ids(new, numbers)
 
 
 def _new_numbers(old: Snapshot, new: Snapshot) -> dict[str, str]:
@@ -75,7 +75,7 @@ def _referenced_ids(snapshot: Snapshot) -> set[str]:
     return ids - {""}
 
 
-def _renumbered(snapshot: Snapshot, numbers: dict[str, str]) -> Snapshot:
+def _with_calendar_ids(snapshot: Snapshot, numbers: dict[str, str]) -> Snapshot:
     """Return a copy of ``snapshot`` with every calendar id replaced, wherever the file writes it."""
     tasks = snapshot.tasks.assign(clndr_id=snapshot.tasks["clndr_id"].replace(numbers))
     assignments = snapshot.assignments

@@ -21,7 +21,7 @@ Read in this order:
    costs), ``calendars``, ``options``, ``wbs``, ``activity_codes``, ``user_fields``.
 5. ``snapshot``: the ``Snapshot`` class, and the columns each of its tables must have.
 
-``codes`` names the P6 codes; ``cells`` and ``inputs`` type the text.
+``codes`` names the P6 codes; ``cells`` and ``inputs`` type the text; ``hierarchy`` climbs a tree of the file.
 
 The rules in brief:
 

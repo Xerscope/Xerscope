@@ -199,7 +199,7 @@ panels = [
     "app.page.state",
 ]
 uses = [
-    "analysis.schedule.baseline.renumbering.renumbered",
+    "analysis.schedule.baseline.renumbering.renumbered_by_guid",
     "analysis.schedule.task_filters.rows_of_tasks",
     "analysis.schedule.task_filters.search_mask",
     "analysis.updates.changelog.comparison.changelog",
@@ -224,7 +224,7 @@ panels = [
     "app.page.state",
 ]
 uses = [
-    "analysis.schedule.baseline.renumbering.renumbered",
+    "analysis.schedule.baseline.renumbering.renumbered_by_guid",
     "analysis.schedule.cpm.errors.ScheduleError",
     "analysis.updates.delay_by_code.delay_by_code",
     "analysis.updates.delay_by_code.half_step_and_delays",
@@ -341,7 +341,7 @@ uses = [
     "analysis.updates.progress.lookahead.lookahead_series",
     "analysis.updates.progress.ppc.ppc_counts",
     "analysis.updates.progress.ppc.ppc_of_week",
-    "analysis.updates.progress.renumbering.renumbered",
+    "analysis.updates.progress.renumbering.renumbered_by_guid_or_task_id",
     "analysis.updates.progress.variances.date_variances",
     "analysis.updates.progress.variances.moved_variances",
 ]
@@ -628,7 +628,7 @@ uses = [
     "analysis.schedule.baseline.pointers.other_project_baselines",
     "analysis.schedule.baseline.pointers.project_codes",
     "analysis.schedule.baseline.pointers.uses_project_baseline",
-    "analysis.schedule.baseline.renumbering.renumbered",
+    "analysis.schedule.baseline.renumbering.renumbered_by_guid",
 ]
 
 [panels."app.baseline.baseline_window"]
@@ -663,7 +663,7 @@ uses = [
 ]
 
 [panels."app.debug.baseline_tables"]
-uses = ["analysis.schedule.baseline.plan.Baseline", "analysis.schedule.baseline.renumbering.renumbered"]
+uses = ["analysis.schedule.baseline.plan.Baseline", "analysis.schedule.baseline.renumbering.renumbered_by_guid"]
 
 [panels."app.debug.diagnostic"]
 uses = [
@@ -679,6 +679,9 @@ uses = [
 
 [panels."app.debug.expected_finish_forms"]
 uses = ["analysis.schedule.cpm.comparison.compare_with_stored"]
+
+[panels."app.debug.file_tables"]
+uses = ["analysis.schedule.populations.activities.values_of"]
 
 [panels."app.debug.p6_export"]
 uses = [

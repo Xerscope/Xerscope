@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
+from xerscope.analysis.schedule.populations import values_of
 from xerscope.app.base.table_filters import as_dates
 from xerscope.xer.model import Snapshot, leveled, to_number
 
@@ -136,8 +137,8 @@ def _planned_date_counts(assignments: pd.DataFrame, activities: pd.DataFrame) ->
     """Return the assignments without Planned dates, or planned inside their activity's."""
     activity_start = _column_or(activities, "target_start_date", as_dates, pd.NaT)
     activity_finish = _column_or(activities, "target_end_date", as_dates, pd.NaT)
-    task_start = _of_own_activity(assignments, activity_start)
-    task_finish = _of_own_activity(assignments, activity_finish)
+    task_start = values_of(activity_start, assignments["task_code"])
+    task_finish = values_of(activity_finish, assignments["task_code"])
     own_start = _column_or(assignments, "target_start_date", as_dates, pd.NaT)
     own_finish = _column_or(assignments, "target_end_date", as_dates, pd.NaT)
     return {
@@ -152,7 +153,7 @@ def _task_type_counts(assignments: pd.DataFrame, activities: pd.DataFrame) -> di
     task_type = pd.Series("", index=assignments.index)
     if "task_type" in activities:
         task_type = assignments["task_code"].map(activities["task_type"])
-    task_calendar = _of_own_activity(assignments, activities["clndr_id"]).fillna("").astype(str)
+    task_calendar = values_of(activities["clndr_id"], assignments["task_code"]).fillna("").astype(str)
     resource_calendar = pd.Series("", index=assignments.index)
     if "rsrc_clndr_id" in assignments:
         resource_calendar = assignments["rsrc_clndr_id"].fillna("").astype(str)
@@ -161,14 +162,6 @@ def _task_type_counts(assignments: pd.DataFrame, activities: pd.DataFrame) -> di
         "task_dependent_on_other_calendar": int((is_other_calendar & (task_type == "TT_Task")).sum()),
         "resource_dependent": int((task_type == "TT_Rsrc").sum()),
     }
-
-
-def _of_own_activity(assignments: pd.DataFrame, values: pd.Series) -> pd.Series:
-    """Return ``values``, one per activity, repeated on its assignments.
-
-    Not ``map``: pandas cannot map onto the columns of an update without a single activity.
-    """
-    return values.reindex(assignments["task_code"]).set_axis(assignments.index)
 
 
 def _column_or(frame: pd.DataFrame, column: str, convert: Callable[[pd.Series], pd.Series], fill: object) -> pd.Series:

@@ -12,7 +12,7 @@ from .plan import Baseline
 RENUMBERED_COLUMNS = ["old_code", "new_code"]
 
 
-def renumbered(old: Snapshot, new: Snapshot) -> pd.DataFrame:
+def renumbered_by_guid(old: Snapshot, new: Snapshot) -> pd.DataFrame:
     """Return the activities of ``new`` that carry the GUID of one of ``old`` under another Activity ID.
 
     The old ID must be gone from ``new`` and the new one absent from ``old``. P6 links an activity to its
@@ -36,7 +36,7 @@ def relinked(baseline: Baseline, snapshot: Snapshot) -> Baseline:
     tasks of its own file, which the checks that count the baseline's activities read (P6-13, the BEI due
     in the baseline). ``baseline`` itself when none is renumbered.
     """
-    pairs = renumbered(baseline.snapshot, snapshot)
+    pairs = renumbered_by_guid(baseline.snapshot, snapshot)
     if pairs.empty:
         return baseline
     new_codes = dict(zip(pairs["old_code"], pairs["new_code"], strict=True))
@@ -57,7 +57,7 @@ def under_earlier_ids(earlier: Snapshot, later: Snapshot) -> Snapshot:
     The week between two updates then reads one activity, not one deleted and one added. Its activities and
     their activity codes are renamed, the other tables stay as read. ``later`` itself when none is renumbered.
     """
-    pairs = renumbered(earlier, later)
+    pairs = renumbered_by_guid(earlier, later)
     if pairs.empty:
         return later
     earlier_codes = dict(zip(pairs["new_code"], pairs["old_code"], strict=True))

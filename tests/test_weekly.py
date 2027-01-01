@@ -37,7 +37,7 @@ from xerscope.analysis.updates.progress import (
     progress_delta,
     progressed_tasks,
     project_progress,
-    renumbered,
+    renumbered_by_guid_or_task_id,
     rollup_delta,
 )
 from xerscope.store import SnapshotStore
@@ -665,7 +665,7 @@ def test_ppc_renumbering_found_by_guid_as_by_task_id():
     w2 = snap(
         [todo("X", task_id="30", guid="{G3}"), todo("A2", task_id="20", guid="{G1}")], data_date="2026-03-09 08:00"
     )
-    assert renumbered(w1, w2).values.tolist() == [["A", "A2"]]
+    assert renumbered_by_guid_or_task_id(w1, w2).values.tolist() == [["A", "A2"]]
     note = ppc_series(SnapshotStore([w1, w2])).iloc[0]["note"]
     assert note == "1 Activity ID(s) changed since W-1, counted as deleted + new: A → A2"
 
@@ -677,11 +677,11 @@ def test_ppc_renumbering_reads_the_task_id_only_where_the_guid_does_not_answer()
     day, week = "2026-03-02 08:00", "2026-03-09 08:00"
     w1 = snap([todo("A", task_id="10", guid="{G1}"), todo("B", task_id="20", guid="{G2}")], data_date=day)
     w2 = snap([todo("A2", task_id="20", guid="{G1}"), todo("B2", task_id="10", guid="{G2}")], data_date=week)
-    assert renumbered(w1, w2).values.tolist() == [["A", "A2"], ["B", "B2"]]
+    assert renumbered_by_guid_or_task_id(w1, w2).values.tolist() == [["A", "A2"], ["B", "B2"]]
     old, new = todo("OLD", task_id="5", guid="{G1}"), todo("NEW", task_id="5", guid="{G2}")
-    assert renumbered(snap([old], data_date=day), snap([new], data_date=week)).empty
+    assert renumbered_by_guid_or_task_id(snap([old], data_date=day), snap([new], data_date=week)).empty
     for before, after in (("", ""), ("{G1}", ""), ("", "{G2}")):
-        pair = renumbered(
+        pair = renumbered_by_guid_or_task_id(
             snap([{**old, "guid": before}], data_date=day), snap([{**new, "guid": after}], data_date=week)
         )
         assert pair.values.tolist() == [["OLD", "NEW"]], (before, after)

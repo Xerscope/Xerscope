@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from xerscope.analysis.schedule.baseline import KIND_FALLBACK, RENUMBERED_COLUMNS, Baseline, renumbered
+from xerscope.analysis.schedule.baseline import KIND_FALLBACK, RENUMBERED_COLUMNS, Baseline, renumbered_by_guid
 from xerscope.xer.model import FILE_PROJECT_COLUMNS, Snapshot
 from xerscope.xer.pmxml import XmlBaseline
 
@@ -142,12 +142,12 @@ def _origin_kind(snapshot: Snapshot, baseline: Baseline, updates: Iterable[str])
 
 
 def renumbered_table(snapshot: Snapshot, baseline: Baseline | None, previous: Snapshot | None) -> pd.DataFrame:
-    """Return the tasks that carry another file's GUID under a new Activity ID (``baseline.renumbered``).
+    """Return the tasks that carry another file's GUID under a new Activity ID (``baseline.renumbered_by_guid``).
 
     The other file is the baseline file or the previous update. ``baseline`` as chosen, not linked.
     """
     frames = [
-        renumbered(other, snapshot).assign(against=against)
+        renumbered_by_guid(other, snapshot).assign(against=against)
         for against, other in _files_compared(snapshot, baseline, previous)
     ]
     columns = ["against", *RENUMBERED_COLUMNS]
@@ -186,7 +186,7 @@ def _match_counts(snapshot: Snapshot, other: Snapshot) -> dict[str, int]:
     mine, theirs = _usable_guids(snapshot), _usable_guids(other)
     codes, other_codes = set(snapshot.activities["task_code"]), set(other.activities["task_code"])
     guid_texts = snapshot.activities.get("guid", pd.Series(dtype=str)).fillna("").astype(str).str.strip()
-    pairs = renumbered(other, snapshot)
+    pairs = renumbered_by_guid(other, snapshot)
     gone = other_codes - codes - set(pairs["old_code"])
     gone_guids = theirs[theirs.index.isin(gone)]
     is_in_update = gone_guids.isin(set(mine))
@@ -206,7 +206,7 @@ def _match_counts(snapshot: Snapshot, other: Snapshot) -> dict[str, int]:
 
 
 def _usable_guids(snapshot: Snapshot) -> pd.Series:
-    """Return task_code -> GUID, blank and repeated GUIDs left out (as ``renumbered`` reads them)."""
+    """Return task_code -> GUID, blank and repeated GUIDs left out (as ``renumbered_by_guid`` reads them)."""
     tasks = snapshot.activities
     if "guid" not in tasks:
         return pd.Series(dtype=str)

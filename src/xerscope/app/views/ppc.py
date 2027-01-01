@@ -28,7 +28,7 @@ from xerscope.analysis.updates.progress import (
     progress_of_code,
     progressed_tasks,
     project_progress,
-    renumbered,
+    renumbered_by_guid_or_task_id,
     rollup_delta,
     unplanned_work,
 )
@@ -441,7 +441,7 @@ commitments, milestones = (
     of_sentence(of_filter(milestones, previous)),
 )
 unplanned = of_filter(unplanned, current)
-renumbered_tasks = memo(("ppc_renumbered", week), renumbered, previous, current, baseline=False)
+renumbered_tasks = memo(("ppc_renumbered", week), renumbered_by_guid_or_task_id, previous, current, baseline=False)
 progress, closing = memo(
     ("ppc_progress", week),
     linked_progress_delta,

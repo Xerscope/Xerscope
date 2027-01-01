@@ -889,7 +889,7 @@ def builds(monkeypatch):
         baseline_warnings,
         baseline_tables,
     ):  # the notice reads it
-        counting(module, "renumbered", "renumbered")
+        counting(module, "renumbered_by_guid", "renumbered")
     counting(baseline_file, "pmxml_files", "folder listings")
     return counts
 

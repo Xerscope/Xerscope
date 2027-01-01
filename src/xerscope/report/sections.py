@@ -20,6 +20,14 @@ from .figures import Figures
 
 SMALLEST_WD = 0.005  # a move under it is a rounding of the calendars, not a day
 
+# what the weekly and the monthly report both cite
+HALF_STEP_SOURCE = "half-stepped update analysis, AACE RP 29R-03 MIP 3.4"
+TASK_CODE_SOURCE = "xerscope's reading of the half-step, docs/formulas.md §5.4"
+TASK_CODE_CAUTION = "A value says who carries the task, not who answers for the delay."
+PPC_SOURCE = "Last Planner System, percent plan complete"
+MILESTONES_SOURCE = "milestone trend; working days of each milestone's own calendar, days lost negative"
+STANDARDS_SOURCE = "P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, xerscope integrity checks"
+
 
 @dataclass(frozen=True)
 class Table:
@@ -223,12 +231,23 @@ def performance_alerts(ppc_by_week: pd.Series, spi: float | None) -> list[tuple[
     return found
 
 
-def _quality_alerts(figures: Figures) -> list[tuple[str, str]]:
-    failing = figures.quality[figures.quality["newly_failing"] != ""]
+def quality_alerts(quality: pd.DataFrame) -> list[tuple[str, str]]:
+    """Return the standards with a check that begins to fail: subject, sentence."""
+    failing = quality[quality["newly_failing"] != ""]
     return [("Schedule quality", f"{row.standard}: now failing {row.newly_failing}.") for row in failing.itertuples()]
 
 
 # --- one function per kind of section -------------------------------------------------------------------
+
+
+def alerts_content(alerts: list[tuple[str, str]], period: str, other_threshold: str = "") -> Content:
+    """Return the table of the alerts of a ``period`` ("period", "month") and the thresholds they crossed."""
+    frame = pd.DataFrame(alerts, columns=["alert_subject", "alert_message"])
+    return Content(
+        tables=(Table("report_attention", frame, f"No figure crossed a threshold in this {period}."),),
+        source=f"xerscope thresholds: PPC under {PPC_TARGET} %, SPI under {INDEX_ALERT}, {other_threshold}"
+        "a check that begins to fail",
+    )
 
 
 def _attention(figures: Figures) -> Content:
@@ -236,13 +255,9 @@ def _attention(figures: Figures) -> Content:
         *_finish_alerts(figures),
         *_record_alerts(figures),
         *performance_alerts(figures.ppc["ppc_week"], figures.spi),
-        *_quality_alerts(figures),
+        *quality_alerts(figures.quality),
     ]
-    frame = pd.DataFrame(alerts, columns=["alert_subject", "alert_message"])
-    return Content(
-        tables=(Table("report_attention", frame, "No figure crossed a threshold in this period."),),
-        source=f"xerscope thresholds: PPC under {PPC_TARGET} %, SPI under {INDEX_ALERT}, a check that begins to fail",
-    )
+    return alerts_content(alerts, "period")
 
 
 def _finish(figures: Figures) -> Content:
@@ -252,7 +267,7 @@ def _finish(figures: Figures) -> Content:
     steps = figures.read.steps.iloc[1:]
     steps = steps[(steps["shift_wd"].abs() > SMALLEST_WD) | (steps["changes"] > 0)]
     table = Table("report_steps", steps[["step", "shift_wd", "changes"]], "Nothing changed the plan in this period.")
-    return Content(chart=chart, tables=(table,), source="half-stepped update analysis, AACE RP 29R-03 MIP 3.4")
+    return Content(chart=chart, tables=(table,), source=HALF_STEP_SOURCE)
 
 
 def _code(figures: Figures) -> Content:
@@ -264,13 +279,12 @@ def _code(figures: Figures) -> Content:
         f"Read by {figures.code_type}. All together: {format_wd(by_code.together_wd)}. Overlap: "
         f"{format_wd(by_code.overlap_wd)}. Not attributed: {format_wd(by_code.unattributed_wd)}."
     )
-    caution = "A value says who carries the task, not who answers for the delay."
     values = Table("report_code_values", by_code.values, "No task left the plan by itself in this period.")
     tasks = Table("report_code_tasks", by_code.tasks, "No task is off plan.", "Tasks off plan")
     return Content(
-        (split, caution),
+        (split, TASK_CODE_CAUTION),
         tables=(values,) if by_code.tasks.empty else (values, tasks),
-        source="xerscope's reading of the half-step, docs/formulas.md §5.4",
+        source=TASK_CODE_SOURCE,
     )
 
 
@@ -294,7 +308,7 @@ def _commitments(figures: Figures) -> Content:
         (_ppc_words(figures),),
         build_ppc(figures.ppc, labels=update_labels(figures.ppc["data_date"])),
         (table,) if figures.ppc.iloc[-1]["committed"] else (),
-        "Last Planner System, percent plan complete",
+        PPC_SOURCE,
     )
 
 
@@ -310,14 +324,14 @@ def _milestones(figures: Figures) -> Content:
     frame = figures.milestones.sort_values("latest_forecast")[columns]
     return Content(
         tables=(Table("report_milestones", frame, "No milestone is still open."),),
-        source="milestone trend; working days of each milestone's own calendar, days lost negative",
+        source=MILESTONES_SOURCE,
     )
 
 
 def _quality(figures: Figures) -> Content:
     return Content(
         tables=(Table("report_quality", figures.quality, "No standard was run."),),
-        source="P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, xerscope integrity checks",
+        source=STANDARDS_SOURCE,
     )
 
 
