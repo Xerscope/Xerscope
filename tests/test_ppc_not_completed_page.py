@@ -226,11 +226,14 @@ def test_each_row_gives_the_progress_the_float_and_the_wbs_of_its_task(page):
 
 @pytest.mark.oracle("property")
 def test_a_reader_sees_the_nine_columns_in_order_and_no_other(page):
-    """Contract: nine columns, so that the table fits without scrolling. The date planned is the fourth, under the
-    heading the app has for it."""
+    """Contract: nine columns, so that the table fits without scrolling; for the same reason the two dates
+    show the day alone. The date planned is the fourth, under the heading the app has for it."""
     shown = headings(missed_grids(page)[0])
     assert list(shown)[3] == "planned_date"
     assert [label for name, label in shown.items() if name != "planned_date"] == LABELS
+    settings = json.loads(missed_grids(page)[0].proto.columns)
+    formats = {name: settings[name]["type_config"].get("format") for name in ("planned_date", "forecast_now")}
+    assert formats == {"planned_date": "YYYY-MM-DD", "forecast_now": "YYYY-MM-DD"}
 
 
 @pytest.mark.oracle("standard")
@@ -350,7 +353,8 @@ def test_a_sentence_asked_keeps_its_tasks(page):
 
 @pytest.mark.oracle("property")
 def test_a_row_opens_its_task_in_the_gantt_which_leads_back(page, monkeypatch):
-    """State transition, page, Gantt, page: the second row is SEVEN; back, the week picked is still the one read.
+    """State transition, page, Gantt, page: the second row is SEVEN, opened on update W; back, the week
+    picked is still the one read.
 
     AppTest cannot select a row: the event is given in its place, the click itself is checked in a browser."""
     drawn = ui.st.dataframe
@@ -369,6 +373,7 @@ def test_a_row_opens_its_task_in_the_gantt_which_leads_back(page, monkeypatch):
     page.switch_page("views/gantt.py").run()
     assert not page.exception, [error.value for error in page.exception]
     assert page.session_state["gantt_task"] == "SEVEN"
+    assert "2026-03-09" in page.selectbox(key="gantt_snap").value  # W: neither W-1 nor the latest update
     page.button(key="gantt_back").click().run()
     assert page.title[0].value == "PPC & weekly progress"
     assert "2026-03-09" in page.selectbox(key="ppc_week").value

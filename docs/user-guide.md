@@ -257,9 +257,9 @@ The earned value figures are in labour hours:
 PPC reads two consecutive updates, W−1 and W. A *commitment* is a start that W−1
 plans before W's data date, or a finish that it plans on or before that date, for an activity not
 yet started (or not yet finished) in W−1. A start planned at the data date itself is a commitment of
-the next week. It is kept when W holds the actual date on or before W's data date. PPC Start and PPC
-Finish are the commitments kept over the commitments made, for each kind; PPC W/W−1 covers
-both. Work already late at W−1 is committed too, by default. Milestones and level of effort
+the next week. A commitment is kept when W holds the actual date on or before W's data date. PPC
+Start and PPC Finish are the commitments kept over the commitments made, for each kind; PPC W/W−1
+covers both. Work already late at W−1 is committed too, by default. Milestones and level of effort
 activities are left out, and an activity deleted in W is a scope change, not a miss. When
 nothing was due, PPC shows a dash, not 0.
 
