@@ -926,7 +926,7 @@
   "caption: The finishes this update forecasts in the next 4, 8 and 13 weeks, beside the actual and the baseline rates over as much working time. Milestones and level of effort left out.",
   "popover: How to read",
   "dataframe: 3 rows | weeks, until, forecast_finishes, highest_actual_rate, highest_baseline_rate, pace_reading, average_actual_rate, actual_last_weeks, forecast_not_in_baseline, weeks_wd, finished, open_tasks, history_wd",
-  "caption: PPC & progress counts only the finishes the baseline dates in these weeks.",
+  "caption: PPC & progress counts only the finishes the baseline dates in the next four weeks.",
   "caption: Left out of the counts: 1 complete task without an actual finish on or before the status date.",
   "button: Prepare anonymized downloads",
   "page_link: See PPC & progress",

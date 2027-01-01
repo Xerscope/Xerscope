@@ -77,7 +77,7 @@ def show_whole_project(rows, snapshot, baseline) -> None:
     ui.section(WHOLE_PROJECT)
     ui.table(rows, key="pace_windows", columns=SHOWN, reading="pace_windows")
     if baseline is not None and not baseline.is_planned:
-        st.caption("PPC & progress counts only the finishes the baseline dates in these weeks.")
+        st.caption("PPC & progress counts only the finishes the baseline dates in the next four weeks.")
     note = left_out_note(snapshot)
     if note:
         st.caption(note)

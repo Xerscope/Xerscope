@@ -656,7 +656,7 @@ def test_the_page_says_it_is_in_no_standard_and_what_differs_from_it(sample_dir,
     assert "the baseline dates in" not in said
 
 
-PPC_COUNTS = "PPC & progress counts only the finishes the baseline dates in these weeks."
+PPC_COUNTS = "PPC & progress counts only the finishes the baseline dates in the next four weeks."
 
 
 @pytest.mark.oracle("standard")
