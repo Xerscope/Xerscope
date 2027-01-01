@@ -703,7 +703,7 @@ progress** page:
    their tasks have a total float of 0 or less. Ask for a recovery date on those first. The table has one row per finish
    not completed and per start not started, the lowest **Total float (wd)** first: the date W−1 forecast, the forecast
    now and the **Slip (wd)** between them, in working days of the task's calendar, negative when later. The float is
-   blank, not 0, when the task is complete, or when the file holds none. Select a row: the button under the table opens
+   blank, not 0, when the task is complete, or when the file holds none. Select a row: the button above the table opens
    the task in the Gantt, and **Back to** there returns to this week. **Download what was not completed (CSV)** saves
    the table.
 7. In the **Commitments** section, just under, unfold **Commitments kept** for the commitments kept and those of the tasks deleted

@@ -372,7 +372,10 @@ def test_a_row_opens_its_task_in_the_gantt_which_leads_back(page, monkeypatch):
     monkeypatch.setattr(ui.st, "dataframe", with_the_second_row_selected)
     page.run()
     buttons = [element for element in section(page, SECTION) if element.type == "button"]
-    next(button for button in buttons if button.label == "Open SEVEN in the Gantt").click().run()
+    open_seven = next(button for button in buttons if button.label == "Open SEVEN in the Gantt")
+    kinds = [element.type for element in section(page, SECTION)]
+    assert kinds.index("button") < kinds.index("dataframe")  # above: a long table hides what is under it
+    open_seven.click().run()
     page.switch_page("views/gantt.py").run()
     assert not page.exception, [error.value for error in page.exception]
     assert page.session_state["gantt_task"] == "SEVEN"

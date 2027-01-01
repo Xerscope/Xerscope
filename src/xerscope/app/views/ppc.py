@@ -194,6 +194,7 @@ def show_not_completed(commitments: pd.DataFrame, previous, current) -> None:
         max_height=ui.TABLE_LONG,
         key="ppc_not_completed",
         open_task=partial(open_in_gantt, snapshot=current),
+        button_above=True,
         reading="ppc_not_completed",
         overrides=COMMITMENT_DAYS,
     )

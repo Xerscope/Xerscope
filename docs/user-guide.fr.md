@@ -815,7 +815,7 @@ page **PPC & progress** (PPC et avancement) :
    faible **Total float (wd)** (Marge totale) en tête : la date prévue par W−1, la prévision actuelle et le **Slip (wd)**
    (Glissement) entre les deux, en jours ouvrés du calendrier de la tâche, négatif quand la date recule. La marge est
    vide, et non 0, quand la tâche est terminée ou quand le fichier n'en contient pas. Sélectionnez une ligne : le bouton
-   sous le tableau ouvre la tâche dans le Gantt, et **Back to** (Retour à) y ramène à cette semaine. **Download what was
+   au-dessus du tableau ouvre la tâche dans le Gantt, et **Back to** (Retour à) y ramène à cette semaine. **Download what was
    not completed (CSV)** (Télécharger ce qui n'a pas été terminé) enregistre le tableau.
 7. Juste en dessous, dans la section **Commitments** (Engagements), dépliez **Commitments kept** (Engagements tenus) pour voir les
    engagements tenus et ceux des tâches supprimées depuis, qui ne comptent pas. Le lien en dessous ouvre
