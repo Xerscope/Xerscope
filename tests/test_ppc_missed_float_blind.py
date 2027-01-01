@@ -180,7 +180,7 @@ def test_the_column_has_its_usual_name_and_its_help_says_when_it_is_blank(page):
 def test_the_sentence_counts_the_missed_and_names_the_one_without_float_left(page):
     """Decision table: missed A05, A10, A20, A30, A40, A60 = 6; A70 is deleted, a scope change and not a miss.
     At 0 or less: A20 alone. The blanks (A30, A60) are not 0, and K1 (-10) was kept."""
-    assert "6 commitments missed; 1 has a total float of 0 or less: A20 (-9 wd)" in missed_sentence(page)
+    assert "6 commitments missed (6 finishes); 1 has a total float of 0 or less: A20 (-9 wd)" in missed_sentence(page)
 
 
 @pytest.mark.oracle("standard")
@@ -190,7 +190,7 @@ def test_a_float_of_zero_counts_and_one_hour_above_does_not(tmp_path, monkeypatc
     at = one_week(
         monkeypatch, tmp_path, [due("M1"), due("Z1"), due("P1")], [missed("M1", -1), missed("Z1", 0), missed("P1", 1)]
     )
-    found = re.search(r"3 commitments missed; 2 ha\w+ a total float of 0 or less: (.*)", missed_sentence(at))
+    found = re.search(r"3 commitments missed \([^)]*\); 2 ha\w+ a total float of 0 or less: (.*)", missed_sentence(at))
     assert found, missed_sentence(at)
     assert re.findall(r"\b(M1|Z1|P1)\b", found[1]) == ["M1", "Z1"]
 
@@ -202,7 +202,9 @@ def test_a_task_that_missed_its_start_and_its_finish_is_two_commitments(tmp_path
     planned = todo("S1", early_start_date="2026-03-03 08:00", **DUE, **hours_of_float(40))
     not_started = todo("S1", early_start_date="2026-03-10 08:00", **MOVED, **hours_of_float(-16))
     sentence = missed_sentence(one_week(monkeypatch, tmp_path, [planned], [not_started]))
-    assert re.search(r"2 commitments missed; 2 ha\w+ a total float of 0 or less: .*S1 \(-2 wd\)", sentence), sentence
+    assert re.search(r"2 commitments missed \([^)]*\); 2 ha\w+ a total float of 0 or less: .*S1 \(-2 wd\)", sentence), (
+        sentence
+    )
 
 
 @pytest.mark.oracle("property")

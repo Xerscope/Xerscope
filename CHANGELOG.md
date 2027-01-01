@@ -18,7 +18,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 - PPC & progress: **Not completed this week**, right after the figures of the week, lists each finish not completed and
   each start not started, lowest total float first: the date planned, the forecast now, the slip, the % complete. A row
-  opens its task in the Gantt; the table downloads as a CSV. The commitments kept are folded under **Commitments**.
+  opens its task in the Gantt; the table downloads as a CSV. The commitments kept are folded just under,
+  in **Commitments**. Both come before the chart of the weeks.
 - Audit and PPC & progress: a step of the population, picked in its table, opens the tasks it left in the Gantt.
 - Gantt: **Add their sequence** draws the tasks linked to those shown and highlights them; **Back to …** returns to the
   page they came from, on the same standard, check or week.

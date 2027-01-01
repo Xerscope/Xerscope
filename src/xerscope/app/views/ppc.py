@@ -455,9 +455,6 @@ asked = asked_funnel(
     memo(("wbs_tree", previous.source), tree, previous, baseline=False),
     baseline_for_checks(previous),
 )
-ui.section("Percent plan complete by week")
-ui.chart(build_ppc(ppc, target))
-show_ppc_weeks(ppc)
 
 
 def of_filter(rows: pd.DataFrame, snapshot) -> pd.DataFrame:
@@ -505,6 +502,10 @@ if asked is not None:
 show_kpis(week_ppc, project_progress(wbs_progress))
 commitments = missed_first(commitments, current)
 show_not_completed(commitments, previous, current)
+show_commitments(commitments, week_ppc)
+ui.section("Percent plan complete by week")
+ui.chart(build_ppc(ppc, target))
+show_ppc_weeks(ppc)
 lookahead = memo(
     ("ppc_lookahead", include_overdue, code_filter),
     lookahead_series,
@@ -517,7 +518,6 @@ lookahead = memo(
 show_lookahead(lookahead_of_week(lookahead, week_index), lookahead)
 show_asked_by_baseline(store, current, code_filter)
 show_renumbered(renumbered_tasks)
-show_commitments(commitments, week_ppc)
 show_progress_by_wbs(wbs_progress)
 show_milestones_and_unplanned(milestones, unplanned)
 show_progress_by_activity(progress, previous, current)

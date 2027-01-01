@@ -699,22 +699,22 @@ progress** page:
    apply the filters. The figures of the week and its lists then count those tasks only, read in W−1, where the
    commitments were made, beside the PPC without them. The chart of the weeks, the lookahead and the unplanned work do
    not follow.
-6. In **Not completed this week**, under the figures, read the sentence: how many commitments were missed, and which of
+6. In **Not completed this week**, under the figures, read the sentence: how many finishes and starts were missed, and which of
    their tasks have a total float of 0 or less. Ask for a recovery date on those first. The table has one row per finish
    not completed and per start not started, the lowest **Total float (wd)** first: the date W−1 forecast, the forecast
    now and the **Slip (wd)** between them, in working days of the task's calendar, negative when later. The float is
    blank, not 0, when the task is complete, or when the file holds none. Select a row: the button under the table opens
    the task in the Gantt, and **Back to** there returns to this week. **Download what was not completed (CSV)** saves
    the table.
-7. In the **Commitments** section, unfold **Commitments kept** for the commitments kept and those of the tasks deleted
+7. In the **Commitments** section, just under, unfold **Commitments kept** for the commitments kept and those of the tasks deleted
    since, which do not count. The link under it opens **Delay analysis**, which lists the commitments made on the
    previous update's longest path.
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.
 8. In **What the baseline asks for in the next four weeks**, read the starts and finishes the plan
-   counts on and the schedule already gives late. Begin with the task named: it is the late finish
-   with the least float. A baseline is needed.
+   counts on and the schedule already gives late. The task named is the finish late against the
+   baseline with the lowest total float. A baseline is needed.
 
 ### Read the completion rate
 
@@ -1241,7 +1241,7 @@ that have one; it starts on the latest update.
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; the remaining durations shortened before the start and the finish with the first ones, with the list of these tasks; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**, with the **Critical path drag** of its tasks computed on request; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
-| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Not completed this week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Not completed this week**; **Commitments**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Completion rate** | Shared | A sentence on the weeks picked (**Weeks ahead**: 4, 8 or 13); **The whole project**: the forecast finishes of the next 4, 8 and 13 weeks, the highest and the average actual rate over as much working time, the highest rate planned in the baseline, the actual finishes of the last weeks, and **Compared with the past**; **By part of the work**: the same for the weeks picked, by WBS level 1 or by a task code (**Group by**), with **Total float ≤ 0** and **Lowest total float (wd)**, the parts with the most tasks without float first; **Forecast against actual finishes**: for the project or one part (**Part of the work**), what each earlier update forecast for its next weeks and what the site then finished, in a table, and in a chart for one part; **How late past forecast finishes were**: how many of these finishes were made by their date and 1, 2 and 4 weeks later, by lead time; **Tasks forecast to finish**: the tasks of the same part, with their % complete and total float, step by step; **What this page does not say**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |

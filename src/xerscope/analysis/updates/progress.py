@@ -238,7 +238,7 @@ def not_completed(commitments: pd.DataFrame, current: Snapshot) -> pd.DataFrame:
 
 
 def missed_float_reading(commitments: pd.DataFrame) -> str:
-    """Say how many commitments were missed, and name the tasks of those with a total float of 0 or less.
+    """Say how many finishes and starts were missed, and name the tasks of those with a total float of 0 or less.
 
     ``commitments``: rows of `missed_first`, whose order the names keep.
     """
@@ -246,7 +246,17 @@ def missed_float_reading(commitments: pd.DataFrame) -> str:
     if missed.empty:
         return "No commitment missed."
     counted = "1 commitment missed" if len(missed) == 1 else f"{len(missed)} commitments missed"
-    return f"{counted}; {_without_float_left(missed)}."
+    return f"{counted} ({_finishes_and_starts(missed)}); {_without_float_left(missed)}."
+
+
+def _finishes_and_starts(missed: pd.DataFrame) -> str:
+    """Say how many of the ``missed`` are finishes and how many are starts; a kind without any is left out."""
+    finishes, starts = (int((missed["commitment"] == kind).sum()) for kind in ("Finish", "Start"))
+    counts = [
+        f"{finishes} finish{'' if finishes == 1 else 'es'}" if finishes else "",
+        f"{starts} start{'' if starts == 1 else 's'}" if starts else "",
+    ]
+    return ", ".join(count for count in counts if count)
 
 
 def _without_float_left(missed: pd.DataFrame) -> str:

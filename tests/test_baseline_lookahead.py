@@ -133,7 +133,7 @@ def test_each_step_says_what_it_left_out():
     assert [sorted(set(step.removed["task_code"])) for step in funnel.steps] == [["M"], ["L"], ["J"], ["D"]]
 
 
-def test_the_reading_counts_the_finishes_and_names_the_first_to_act_on():
+def test_the_reading_counts_the_finishes_and_names_the_late_one_with_the_lowest_float():
     """Four due: A done and B on time are given; D and E come 10 and 15 working days late, past 10 April: 2 of 4.
     E has 2 days of float left and D has 10: E first."""
     update = [
@@ -145,11 +145,11 @@ def test_the_reading_counts_the_finishes_and_names_the_first_to_act_on():
     asked = _asked([row for row in PLAN if row["task_code"] != "C"], update)
     assert lookahead_reading(asked, pd.Timestamp("2026-04-10")) == (
         "By 10 Apr 2026 the baseline asks for 4 finishes: the current schedule gives 2 of them. "
-        "Act first on E: 15 working days late, 2 days of float left."
+        "Of the finishes late against the baseline, E has the lowest total float: 2 days, 15 working days late."
     )
 
 
-def test_the_first_to_act_on_is_the_lowest_float_not_the_longest_delay():
+def test_the_finish_named_has_the_lowest_float_not_the_longest_delay():
     """D is 10 days late with -1 day of float, E 15 days late with 40: D threatens the finish, E does not."""
     update = [
         task("D", "04-13", "04-17", total_float_hr_cnt="-8"),
@@ -157,7 +157,8 @@ def test_the_first_to_act_on_is_the_lowest_float_not_the_longest_delay():
     ]
     asked = _asked(PLAN[3:], update)
     assert lookahead_reading(asked, pd.Timestamp("2026-04-10")).endswith(
-        "gives 0 of them. Act first on D: 10 working days late, -1 day of float."
+        "gives 0 of them. Of the finishes late against the baseline, D has the lowest total float: -1 day, "
+        "10 working days late."
     )
 
 
@@ -168,7 +169,7 @@ def test_a_finish_late_within_the_four_weeks_is_named_when_all_are_given(held, s
     asked = _asked([row for row in PLAN if row["task_code"] in ("C", *held)], [late, task("D", "03-30", "04-03")])
     assert lookahead_reading(asked, pd.Timestamp("2026-04-10")) == (
         f"By 10 Apr 2026 the baseline asks for {said.format('the current schedule gives')} "
-        "Act first on C: 5 working days late, -10 days of float."
+        "Of the finishes late against the baseline, C has the lowest total float: -10 days, 5 working days late."
     )
 
 

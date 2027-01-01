@@ -100,9 +100,9 @@ def given_count(asked: pd.DataFrame, due: str) -> tuple[int, int]:
 
 
 def lookahead_reading(asked: pd.DataFrame, until: pd.Timestamp) -> str:
-    """Say how many finishes the plan counts on by ``until``, how many the schedule gives, and the first to act on.
+    """Say how many finishes the plan counts on by ``until``, how many the schedule gives, and name one late finish.
 
-    The first is the late finish with the lowest total float, then the furthest from its date: a longer delay on a
+    It is the late finish with the lowest total float, then the furthest from its date: a longer delay on a
     task with float does not move the project yet.
     """
     given, wanted = given_count(asked, "Finish")
@@ -118,16 +118,14 @@ def lookahead_reading(asked: pd.DataFrame, until: pd.Timestamp) -> str:
         return counted
     first = late.iloc[0]
     days_late = _days(-first["baseline_wd"], "working day")
-    return f"{counted} Act first on {first['task_code']}: {days_late} late{_float_text(first['total_float_d'])}."
+    total_float_d = first["total_float_d"]
+    if pd.isna(total_float_d):
+        return f"{counted} The latest against the baseline is {first['task_code']}: {days_late} late."
+    return (
+        f"{counted} Of the finishes late against the baseline, {first['task_code']} has the lowest total float: "
+        f"{_days(round(total_float_d, 1), 'day')}, {days_late} late."
+    )
 
 
 def _days(count: float, unit: str) -> str:
     return f"{count:g} {unit}{'' if abs(count) == 1 else 's'}"
-
-
-def _float_text(total_float_d: float) -> str:
-    """Say the total float, nothing when the file holds none."""
-    if pd.isna(total_float_d):
-        return ""
-    left = " left" if total_float_d > 0 else ""
-    return f", {_days(round(total_float_d, 1), 'day')} of float{left}"

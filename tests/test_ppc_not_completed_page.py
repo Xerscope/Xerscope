@@ -238,8 +238,11 @@ def test_a_reader_sees_the_nine_columns_in_order_and_no_other(page):
 
 @pytest.mark.oracle("standard")
 def test_the_sentence_of_the_missed_stands_in_the_section_and_nowhere_else(page):
-    """6 missed, two at 0 or less: FRI -1 and SEVEN 0. KEPT_S, at -10, was kept."""
-    sentence = "6 commitments missed; 2 have a total float of 0 or less: FRI (-1 wd), SEVEN (0 wd)."
+    """6 missed: the finishes FRI, SEVEN and DONE10, the starts INVALID, OVERDUE and START. Two at 0 or less: FRI -1
+    and SEVEN 0. KEPT_S, at -10, was kept."""
+    sentence = (
+        "6 commitments missed (3 finishes, 3 starts); 2 have a total float of 0 or less: FRI (-1 wd), SEVEN (0 wd)."
+    )
     assert sentence in texts(section(page, SECTION))
     assert sum(sentence in text for text in texts(page.main)) == 1
 
@@ -249,12 +252,12 @@ def test_the_sentence_of_the_missed_stands_in_the_section_and_nowhere_else(page)
 
 @pytest.mark.oracle("property")
 def test_the_section_stands_right_after_the_cards_of_the_week(page):
-    """Contract: cards of the week, "Not completed this week", "Lookahead reliability"."""
+    """Contract: cards of the week, "Not completed this week", "Commitments", then the weeks before."""
     elements = list(page.main)
     marks = [e.value if e.type == "subheader" else e.label for e in elements if e.type in ("subheader", "metric")]
     place = marks.index(SECTION)
     assert marks[place - 1] == "Project progress"  # the last card of the week
-    assert marks[place + 1] == "Lookahead reliability"
+    assert marks[place + 1 : place + 3] == ["Commitments", "Percent plan complete by week"]
 
 
 @pytest.mark.oracle("property")

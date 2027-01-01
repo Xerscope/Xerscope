@@ -377,7 +377,7 @@ SECTION_CAPTIONS: dict[str, str] = {
     # ppc
     "Not completed this week": (
         "What W−1 planned for the week and did not take place by this status date: finishes not completed, starts "
-        "not started. Milestones are in their own section."
+        "not started. A negative slip is a later date. Milestones are in their own section."
     ),
     "Lookahead reliability": (
         "How well the plans of the earlier updates saw this week coming (Hamzeh, Ballard & Tommelein "
