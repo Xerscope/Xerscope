@@ -92,9 +92,9 @@ class Standard:
     path: str = ""
 
     def __getitem__(self, metric_id: str) -> Metric:
-        for m in self.metrics:
-            if m.id == metric_id:
-                return m
+        for metric in self.metrics:
+            if metric.id == metric_id:
+                return metric
         raise KeyError(f"{self.id} has no metric {metric_id!r}")
 
 
@@ -107,14 +107,15 @@ def parse_target(text: str | None, unit: str) -> tuple[str | None, float | None]
         if unit != "pass/fail":
             raise ValueError(f"target 'pass' needs unit 'pass/fail', the metric unit is {unit!r}")
         return "==", 1.0
-    m = _TARGET.fullmatch(str(text).strip())
-    if not m:
+    match = _TARGET.fullmatch(str(text).strip())
+    if not match:
         raise ValueError(f"target {text!r}: write e.g. '<= 5%', '>= 0.95', '== 0' or 'pass'")
     if unit == "pass/fail":
         raise ValueError(f"target {text!r}: a pass/fail metric takes 'pass' or 'info'")
-    if m.group(3) and unit != "%":
+    comparator, threshold, percent_sign = match.groups()
+    if percent_sign and unit != "%":
         raise ValueError(f"target {text!r} is a percentage but the metric unit is {unit!r}")
-    return m.group(1), float(m.group(2))
+    return comparator, float(threshold)
 
 
 # What a standard may hold: each check is computed on every page that lists it, each text is shown.
@@ -294,17 +295,14 @@ def discover_standards(*dirs: str | Path) -> tuple[dict[str, Standard], list[str
     found = builtin_standards()
     errors = []
     for directory in dirs:
-        root = Path(directory).expanduser()
-        if not root.is_dir():
-            continue
-        for file in sorted(root.glob("*.toml")):
+        for file in sorted(Path(directory).expanduser().glob("*.toml")):  # none when the folder is missing
             try:
                 standard = load_standard(file)
-                if standard.id in found:
-                    errors.append(
-                        f"{file.name}: id {standard.id!r} replaces the standard of that id ({found[standard.id].name})"
-                    )
-                found[standard.id] = standard
-            except (ValueError, OSError) as exc:
-                errors.append(str(exc))
+            except (ValueError, OSError) as error:
+                errors.append(str(error))
+                continue
+            replaced = found.get(standard.id)
+            if replaced:
+                errors.append(f"{file.name}: id {standard.id!r} replaces the standard of that id ({replaced.name})")
+            found[standard.id] = standard
     return found, errors

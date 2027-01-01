@@ -22,13 +22,13 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 from ...xer import Snapshot
 from ..schedule.task_filters import fold
-from .lexicon import Lexicon, json_quote, lexicon_from_groups, tables, words_of
+from .lexicon import Lexicon, json_quote, lexicon_from_groups, tables, toml_files, words_of
 
 MIN_ABBREVIATION = 3  # letters of an abbreviation ("Mec.")
 MIN_EDITED = 6  # letters of two words one edit apart
@@ -81,8 +81,9 @@ def add_terms(found: Terms, snapshot: Snapshot) -> None:
         words, abbreviated = found.setdefault(column, (set(), set()))
         for value in values:
             text = fold(value)
-            words.update(w for w in re.findall(r"[a-z]+", text) if len(w) >= 3)
-            abbreviated.update(w for w in re.findall(r"(?<![a-z])([a-z]+)\.", text) if len(w) >= MIN_ABBREVIATION)
+            words.update(word for word in re.findall(r"[a-z]+", text) if len(word) >= 3)
+            before_a_dot = re.findall(r"(?<![a-z])([a-z]+)\.", text)
+            abbreviated.update(word for word in before_a_dot if len(word) >= MIN_ABBREVIATION)
 
 
 def variants(snapshots: Iterable[Snapshot]) -> dict[str, list[list[str]]]:
@@ -94,7 +95,7 @@ def variants(snapshots: Iterable[Snapshot]) -> dict[str, list[list[str]]]:
 def variants_from(found: Terms) -> dict[str, list[list[str]]]:
     """``variants`` of the files whose terms are ``found``."""
     groups = {column: group_words(*found[column]) for column in GROUPED if column in found}
-    return {column: g for column, g in groups.items() if g}
+    return {column: column_groups for column, column_groups in groups.items() if column_groups}
 
 
 def near_spellings_from(found: Terms) -> dict[str, list[tuple[str, str]]]:
@@ -103,36 +104,40 @@ def near_spellings_from(found: Terms) -> dict[str, list[tuple[str, str]]]:
     pair is left out."""
     pairs: dict[str, list[tuple[str, str]]] = {}
     for column in GROUPED:
-        if column in found:
-            groups = [set(g) for g in group_words(*found[column])]
-            near = [(a, b) for a, b in _near_spellings(found[column][0]) if not any({a, b} <= g for g in groups)]
-            if near:
-                pairs[column] = sorted(near)
+        if column not in found:
+            continue
+        joined = [set(group) for group in group_words(*found[column])]
+        near = [
+            pair for pair in _near_spellings(found[column][0]) if not any(group.issuperset(pair) for group in joined)
+        ]
+        if near:
+            pairs[column] = sorted(near)
     return pairs
 
 
 def group_words(words: set[str], abbreviated: AbstractSet[str] = frozenset()) -> list[list[str]]:
     """The words of one column joined by the rules B of the module docstring."""
-    parent = {w: w for w in words}
+    parent = {word: word for word in words}
 
-    def root(w: str) -> str:
-        while parent[w] != w:
-            parent[w] = parent[parent[w]]
-            w = parent[w]
-        return w
+    def root(word: str) -> str:
+        while parent[word] != word:
+            parent[word] = parent[parent[word]]
+            word = parent[word]
+        return word
 
-    for a, b in _pairs(words, abbreviated):
-        parent[root(a)] = root(b)
+    for word, variant in _pairs(words, abbreviated):
+        parent[root(word)] = root(variant)
     groups: dict[str, list[str]] = {}
-    for w in sorted(words):
-        groups.setdefault(root(w), []).append(w)
-    return sorted(g for g in groups.values() if len(g) > 1)
+    for word in sorted(words):
+        groups.setdefault(root(word), []).append(word)
+    return sorted(group for group in groups.values() if len(group) > 1)
 
 
 def _pairs(words: set[str], abbreviated: AbstractSet[str]) -> list[tuple[str, str]]:
-    pairs = [(w, p) for w in words for p in _plurals(w) if p in words]
+    """Return the words said as one: a singular and its plural, an abbreviation and the one word it begins."""
+    pairs = [(word, plural) for word in words for plural in _plurals(word) if plural in words]
     for short in abbreviated & words:
-        longer = [w for w in words if w != short and w.startswith(short)]
+        longer = [word for word in words if word != short and word.startswith(short)]
         if len(longer) == 1:  # the one word of the column it can stand for
             pairs.append((short, longer[0]))
     return pairs
@@ -141,13 +146,13 @@ def _pairs(words: set[str], abbreviated: AbstractSet[str]) -> list[tuple[str, st
 def _near_spellings(words: set[str]) -> list[tuple[str, str]]:
     """Words of 6+ letters, same first letter, one edit apart; compared within length buckets."""
     buckets: dict[tuple[str, int], list[str]] = {}
-    for w in sorted(words):
-        if len(w) >= MIN_EDITED:
-            buckets.setdefault((w[0], len(w)), []).append(w)
+    for word in sorted(words):
+        if len(word) >= MIN_EDITED:
+            buckets.setdefault((word[0], len(word)), []).append(word)
     pairs = []
     for (first, size), bucket in buckets.items():
         for other in (*bucket, *buckets.get((first, size + 1), [])):
-            pairs += [(w, other) for w in bucket if w < other and _one_edit(w, other)]
+            pairs += [(word, other) for word in bucket if word < other and _is_one_edit(word, other)]
     return pairs
 
 
@@ -156,16 +161,15 @@ def _plurals(word: str) -> list[str]:
     return forms + ([word[:-2] + "aux"] if word.endswith("al") else [])
 
 
-def _one_edit(a: str, b: str) -> bool:
-    """One letter added, removed or changed (Levenshtein distance 1)."""
-    if len(a) > len(b):
-        a, b = b, a
-    if len(b) - len(a) > 1:
+def _is_one_edit(word: str, other: str) -> bool:
+    """Return whether one letter added, removed or changed makes one of the other (Levenshtein distance 1)."""
+    short, long = sorted((word, other), key=len)
+    if len(long) - len(short) > 1:
         return False
-    if len(a) == len(b):
-        return sum(x != y for x, y in zip(a, b, strict=True)) == 1
-    i = next((k for k in range(len(a)) if a[k] != b[k]), len(a))
-    return a[i:] == b[i + 1 :]
+    if len(short) == len(long):
+        return sum(letter != instead for letter, instead in zip(short, long, strict=True)) == 1
+    first_gap = next((at for at, letter in enumerate(short) if letter != long[at]), len(short))
+    return short[first_gap:] == long[first_gap + 1 :]
 
 
 def lexicons(*sources: dict[str, list[list[str]]]) -> dict[str, Lexicon]:
@@ -173,7 +177,8 @@ def lexicons(*sources: dict[str, list[list[str]]]) -> dict[str, Lexicon]:
     lexicon (word -> the other words of its groups)."""
     columns = sorted({column for groups in sources for column in groups})
     return {
-        column: lexicon_from_groups([g for groups in sources for g in groups.get(column, [])]) for column in columns
+        column: lexicon_from_groups([group for groups in sources for group in groups.get(column, [])])
+        for column in columns
     }
 
 
@@ -182,15 +187,22 @@ def load_variants(*dirs: str | Path) -> dict[str, list[list[str]]]:
     lexicon build`` wrote and the company reviewed), per column; a bad file is skipped
     (``load_lexicon`` names it)."""
     found: dict[str, list[list[str]]] = {}
-    for file in [f for d in dirs if Path(d).expanduser().is_dir() for f in sorted(Path(d).expanduser().glob("*.toml"))]:
+    for _, data in _files_read(dirs):
+        for table in tables(data, "group"):
+            words = words_of(table)
+            if words is not None and table.get("column") in GROUPED:
+                found.setdefault(table["column"], []).append([word for word in words if isinstance(word, str)])
+    return found
+
+
+def _files_read(dirs: Iterable[str | Path]) -> Iterator[tuple[str, dict]]:
+    """Yield the name and the tables of each ``*.toml`` of ``dirs``, a bad one skipped (``load_lexicon`` names it)."""
+    for file in toml_files(dirs):
         try:
             data = tomllib.loads(file.read_text(encoding="utf-8"))
-        except (OSError, ValueError, RecursionError):  # TOMLDecodeError, UnicodeDecodeError
+        except (OSError, ValueError, RecursionError):  # TOMLDecodeError and UnicodeDecodeError are ValueErrors
             continue
-        for table in tables(data, "group"):
-            if (words := words_of(table)) is not None and table.get("column") in GROUPED:
-                found.setdefault(table["column"], []).append([w for w in words if isinstance(w, str)])
-    return found
+        yield file.name, data
 
 
 def load_refusals(*dirs: str | Path) -> tuple[list[tuple[str, frozenset[str]]], list[str]]:
@@ -200,16 +212,12 @@ def load_refusals(*dirs: str | Path) -> tuple[list[tuple[str, frozenset[str]]], 
     (not one of ``GROUPED``), a refusal of no such column or of fewer than two words."""
     refusals: list[tuple[str, frozenset[str]]] = []
     errors: list[str] = []
-    for file in [f for d in dirs if Path(d).expanduser().is_dir() for f in sorted(Path(d).expanduser().glob("*.toml"))]:
-        try:
-            data = tomllib.loads(file.read_text(encoding="utf-8"))
-        except (OSError, ValueError, RecursionError):  # load_lexicon names it
-            continue
-        errors += _groups_of_no_column(file.name, data)
+    for file_name, data in _files_read(dirs):
+        errors += _groups_of_no_column(file_name, data)
         for number, table in enumerate(tables(data, "refuse"), start=1):
-            words = frozenset(fold(w) for w in words_of(table) or [] if isinstance(w, str) and fold(w))
+            words = frozenset(fold(word) for word in words_of(table) or [] if isinstance(word, str) and fold(word))
             if len(words) < 2 or table.get("column") not in GROUPED:
-                errors.append(f"{file.name}: refuse #{number} needs a column and two words or more")
+                errors.append(f"{file_name}: refuse #{number} needs a column and two words or more")
                 continue
             refusals.append((table["column"], words))
     return refusals, errors
@@ -229,18 +237,24 @@ def refuse(
 ) -> dict[str, list[list[str]]]:
     """The generated groups less those holding every word of a refusal of their column (dropped
     whole); a column left with no group is left out."""
-    kept = {
-        column: [
-            g for g in column_groups if not any(c == column and words <= {fold(w) for w in g} for c, words in refusals)
-        ]
-        for column, column_groups in groups.items()
-    }
-    return {column: g for column, g in kept.items() if g}
+    kept: dict[str, list[list[str]]] = {}
+    for column, column_groups in groups.items():
+        refused = [words for refused_column, words in refusals if refused_column == column]
+        left = [group for group in column_groups if not _holds_one_of(group, refused)]
+        if left:
+            kept[column] = left
+    return kept
+
+
+def _holds_one_of(group: list[str], refused: list[frozenset[str]]) -> bool:
+    """Return whether ``group`` holds every word of one of the sets ``refused``."""
+    words = {fold(word) for word in group}
+    return any(together <= words for together in refused)
 
 
 def counts(groups: dict[str, list[list[str]]]) -> dict[str, int]:
     """Groups per column: what the Debug page shows (counts, never the words)."""
-    return {column: len(g) for column, g in sorted(groups.items())}
+    return {column: len(column_groups) for column, column_groups in sorted(groups.items())}
 
 
 def to_toml(groups: dict[str, list[list[str]]]) -> str:

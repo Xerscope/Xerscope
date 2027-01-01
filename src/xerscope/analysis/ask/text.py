@@ -200,7 +200,7 @@ COMMON = frozenset(_COMMON_WORDS.split())
 def typo_word(word: str) -> bool:
     """A word a typo pass may read: 5+ letters, no digit (never an Activity ID: "A1000" is not
     "A1001"), not a stop word nor a common word."""
-    return len(word) >= 5 and not any(c.isdigit() for c in word) and word not in STOP and word not in COMMON
+    return len(word) >= 5 and not any(letter.isdigit() for letter in word) and word not in STOP and word not in COMMON
 
 
 def closest(word: str, phrases: Iterable[str]) -> str | None:

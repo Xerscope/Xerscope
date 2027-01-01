@@ -11,12 +11,13 @@ does not settle (calendars, % complete, level of effort, milestones, P6's float)
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import pandas as pd
 
 from ...xer import Snapshot
-from ...xer.calendar import TimeAxis, hours_to_days
+from ...xer.calendar import TimeAxis, WorkCalendar, hours_to_days
 from ..schedule.baseline import Baseline
 from .evm import BEFORE_THE_PLAN, NO_STATUS_DATE, PLANNED_DATES_BASELINE, date_after
 
@@ -150,51 +151,74 @@ def earned_schedule_min_max(
     plan_finish = pd.concat([rows["bl_start"], rows["bl_finish"]]).max()
     if snapshot.data_date < plan_start:
         return EarnedScheduleMinMax(note=BEFORE_THE_PLAN)
-    project_calendar = snapshot.calendar()
-    hours_per_day = project_calendar.hours_per_day
-    axis = project_calendar.axis()
-    from_plan_start = axis.work(plan_start)
-
-    def working_days(dates: pd.Series) -> pd.Series:
-        minutes = pd.Series(axis.work_many(dates) - from_plan_start, index=dates.index, dtype=float)
-        return hours_to_days(minutes / 60, hours_per_day).where(dates.notna())
-
+    clock = _PlanClock(snapshot.calendar(), plan_start)
     activities = _placed(snapshot, baseline, rows)
-    activities["es_wd"] = working_days(activities["earned_date"])
-    activities["late_es_wd"] = working_days(activities["late_earned_date"])
+    activities["es_wd"] = clock.working_days_to(activities["earned_date"])
+    activities["late_es_wd"] = clock.working_days_to(activities["late_earned_date"])
     activities = activities[COLUMNS].sort_index().sort_values("late_es_wd", kind="stable", na_position="last")
-    planned_duration_wd = float(hours_to_days((axis.work(plan_finish) - from_plan_start) / 60, hours_per_day))
-    result = EarnedScheduleMinMax(
+    planned_duration_wd = clock.working_days(plan_finish)
+
+    def finish_at(es_wd: float) -> pd.Timestamp | None:
+        return clock.moved(snapshot.data_date, planned_duration_wd - es_wd)
+
+    return EarnedScheduleMinMax(
         activities=activities,
         plan_start=plan_start,
         plan_finish=plan_finish,
         planned_duration_wd=planned_duration_wd,
-        actual_time_wd=float(hours_to_days((axis.work(snapshot.data_date) - from_plan_start) / 60, hours_per_day)),
+        actual_time_wd=clock.working_days(snapshot.data_date),
         started_in_baseline=int(baseline.snapshot.by_code["act_start_date"].reindex(rows.index).notna().sum()),
+        **_most_delayed(activities, finish_at),
+        **_most_advanced(activities, finish_at),
     )
 
-    def finish_at(es_wd: float) -> pd.Timestamp | None:
-        days_left = planned_duration_wd - es_wd
+
+@dataclass(frozen=True)
+class _PlanClock:
+    """Count working days of the project calendar from the start of the plan."""
+
+    calendar: WorkCalendar
+    plan_start: pd.Timestamp
+
+    def working_days_to(self, dates: pd.Series) -> pd.Series:
+        """Return the working days from the plan start to each date, blank without one."""
+        axis = self.calendar.axis()
+        minutes = pd.Series(axis.work_many(dates) - axis.work(self.plan_start), index=dates.index, dtype=float)
+        return hours_to_days(minutes / 60, self.calendar.hours_per_day).where(dates.notna())
+
+    def working_days(self, date: pd.Timestamp) -> float:
+        """Return the working days from the plan start to ``date``."""
+        axis = self.calendar.axis()
+        return float(hours_to_days((axis.work(date) - axis.work(self.plan_start)) / 60, self.calendar.hours_per_day))
+
+    def moved(self, date: pd.Timestamp, days_left: float) -> pd.Timestamp | None:
+        """Return ``date`` moved by ``days_left`` working days; None when nothing is left."""
         if days_left <= 0:
             return None
-        return date_after(project_calendar, snapshot.data_date, days_left * hours_per_day * 60)
+        return date_after(self.calendar, date, days_left * self.calendar.hours_per_day * 60)
 
+
+def _most_delayed(activities: pd.DataFrame, finish_at: Callable[[float], pd.Timestamp | None]) -> dict:
+    """Return ESmin, its activity and its finish: the lowest late position below 100 %; nothing without one."""
     unfinished = activities[(activities["pct_complete"] < 100) & activities["late_es_wd"].notna()]
+    if unfinished.empty:
+        return {}
+    es_min_wd = float(unfinished["late_es_wd"].iloc[0])
+    return {
+        "es_min_wd": es_min_wd,
+        "es_min_task_code": unfinished.index[0],
+        "finish_at_es_min": finish_at(es_min_wd),
+    }
+
+
+def _most_advanced(activities: pd.DataFrame, finish_at: Callable[[float], pd.Timestamp | None]) -> dict:
+    """Return ESmax, its activity and its finish: the highest position above 0 %; nothing without one."""
     started = activities[(activities["pct_complete"] > 0) & activities["es_wd"].notna()].sort_index()
-    if not unfinished.empty:
-        es_min_wd = float(unfinished["late_es_wd"].iloc[0])
-        result = replace(
-            result,
-            es_min_wd=es_min_wd,
-            es_min_task_code=unfinished.index[0],
-            finish_at_es_min=finish_at(es_min_wd),
-        )
-    if not started.empty:
-        es_max_wd = float(started["es_wd"].max())
-        result = replace(
-            result,
-            es_max_wd=es_max_wd,
-            es_max_task_code=started["es_wd"].idxmax(),
-            finish_at_es_max=finish_at(es_max_wd),
-        )
-    return result
+    if started.empty:
+        return {}
+    es_max_wd = float(started["es_wd"].max())
+    return {
+        "es_max_wd": es_max_wd,
+        "es_max_task_code": started["es_wd"].idxmax(),
+        "finish_at_es_max": finish_at(es_max_wd),
+    }

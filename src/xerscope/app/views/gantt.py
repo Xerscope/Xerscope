@@ -303,7 +303,7 @@ def pick_wbs_node(filters_popover, nodes: pd.DataFrame, labels: dict) -> str:
     """Draw the WBS picker, each node named with the nodes above it, and return the wbs_id picked."""
     # "CIV · Civil works › ZA · Zone A": built once (the list formats every node on each rerun)
     path_labels = {
-        wbs_id: " › ".join(labels[a] for a in reversed(ancestors) if a != ROOT) or labels[ROOT]
+        wbs_id: " › ".join(labels[above] for above in reversed(ancestors) if above != ROOT) or labels[ROOT]
         for wbs_id, ancestors in zip(nodes["wbs_id"], nodes["ancestors"], strict=True)
     }
     # every option is a key of path_labels (both come from nodes["wbs_id"]), so .get never gives None

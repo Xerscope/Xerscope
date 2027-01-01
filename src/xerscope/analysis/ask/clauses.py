@@ -95,19 +95,18 @@ class Composer:
     # --- reading -----------------------------------------------------------------------------
 
     def _peek(self, offset: int = 0) -> tuple[int, int, str, object] | None:
-        i = self.at + offset
-        return self.parts[i] if i < len(self.parts) else None
+        index = self.at + offset
+        return self.parts[index] if index < len(self.parts) else None
 
     def _next(self, *kinds: str) -> object:
         """The next part's value when it is one of ``kinds`` and follows the current one; else None."""
-        nxt = self._peek()
-        if nxt is None or nxt[2] not in kinds or (self.end is not None and nxt[0] != self.end):
+        part = self._peek()
+        if part is None or part[2] not in kinds or (self.end is not None and part[0] != self.end):
             return None
-        self.at += 1
-        self.end = nxt[0] + nxt[1]
-        if nxt[2] in ("num", "day"):
-            self.used.add(nxt[0])
-        return nxt[3] if nxt[3] is not None else True
+        index, _, kind, value = self._take()
+        if kind in ("num", "day"):
+            self.used.add(index)
+        return True if value is None else value
 
     def _take(self) -> tuple[int, int, str, object]:
         part = self.parts[self.at]
@@ -396,7 +395,7 @@ class Composer:
         if year is not None:
             years = [year]
         elif self.data_date is not None:
-            years = [self.data_date.year + k for k in (-1, 0, 1)]
+            years = [self.data_date.year + offset for offset in (-1, 0, 1)]
         else:
             return None
         dates = []

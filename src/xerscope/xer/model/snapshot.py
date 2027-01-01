@@ -224,7 +224,8 @@ class Snapshot:
         values = self.code_values[self.code_values["code_type"] == code_type]
         parent = dict(zip(values["code_id"], values["parent_id"], strict=True))
         short = dict(zip(values["code_id"], values["value"], strict=True))
-        paths = {code_id: " / ".join(short[c] for c in reversed(chain_to_top(code_id, parent))) for code_id in short}
+        from_top = {code_id: reversed(chain_to_top(code_id, parent)) for code_id in short}
+        paths = {code_id: " / ".join(short[each] for each in chain) for code_id, chain in from_top.items()}
         return dict(sorted(paths.items(), key=lambda item: item[1]))
 
     def tasks_with_codes(self, code_type: str, code_ids: Iterable[str]) -> set[str]:

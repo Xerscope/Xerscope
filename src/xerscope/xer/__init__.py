@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import BinaryIO
 
@@ -17,10 +17,6 @@ from .parser import RawXer, XerError, parse_bytes, parse_text, read_xer
 from .pmxml import DiskFile, PmxmlIndex, is_pmxml, open_read_only, read_pmxml_baseline
 
 XER_SUFFIXES = (".xer",)  # compared case-insensitively: P6 writes .XER on some setups
-
-
-def _is_xer(path: str | Path) -> bool:
-    return Path(path).suffix.lower() in XER_SUFFIXES
 
 
 def load_snapshot(
@@ -60,14 +56,19 @@ def load_header(path: str | Path, opener: Callable[[Path], BinaryIO] = open_read
 def xer_files(folder: str | Path) -> list[Path]:
     """The .xer files of a folder, sorted by name: the same order on every system (Windows compares two
     paths without their case)."""
-    return sorted((p for p in Path(folder).iterdir() if p.is_file() and _is_xer(p)), key=lambda path: path.name)
+    return _files_by_name(folder, XER_SUFFIXES)
 
 
 def pmxml_files(folder: str | Path) -> list[Path]:
     """The .xml files of a folder, sorted by name: P6 XML exports, which hold a project's baselines
     (an XER holds none). Never read as updates."""
-    xml_files = (p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() == ".xml")
-    return sorted(xml_files, key=lambda path: path.name)
+    return _files_by_name(folder, {".xml"})
+
+
+def _files_by_name(folder: str | Path, suffixes: Collection[str]) -> list[Path]:
+    """Return the files of ``folder`` whose suffix, in lower case, is one of ``suffixes``, sorted by name."""
+    files = (path for path in Path(folder).iterdir() if path.is_file() and path.suffix.lower() in suffixes)
+    return sorted(files, key=lambda path: path.name)
 
 
 __all__ = [

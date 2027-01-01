@@ -186,19 +186,19 @@ def prepare_sets(results, standard, snapshot, sources: list[str]) -> None:
 @sign_in.checked
 def show_check_sets(results, standard, snapshot, sources: list[str]) -> None:
     """Nothing is listed until a check is picked: its Counted / Checked, not counted / Excluded sets."""
-    ids = [result.metric.id for result in results]
+    by_check = {result.metric.id: result for result in results}
     chosen = st.selectbox(
         "Show the sets of",
-        ids,
+        list(by_check),
         index=None,
         placeholder="Pick a check to list the items it counted, checked and excluded",
-        format_func=lambda key: f"{key} · {next(r.metric.name for r in results if r.metric.id == key)}",
+        format_func=lambda key: f"{key} · {by_check[key].metric.name}",
         **ui.kept(f"health_sets_check:{standard.id}"),
         help="Lists, for one check, the items it counted, the items checked but not counted and the items "
         "excluded from the file. Use it to see the tasks or links behind a count without leaving the page.",
     )
     if chosen is not None:
-        show_sets(next(result for result in results if result.metric.id == chosen), snapshot, sources, f"{chosen}:")
+        show_sets(by_check[chosen], snapshot, sources, f"{chosen}:")
 
 
 def show_links(result, flagged: pd.DataFrame, snapshot, standard) -> None:

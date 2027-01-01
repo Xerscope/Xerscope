@@ -1376,7 +1376,7 @@ def _against_p6(p6_finish: pd.Timestamp, at_pace: pd.Timestamp, days_covered: in
     days = (at_pace.normalize() - p6_finish.normalize()).days
     if days == 0:
         return ", the date P6 forecasts"
-    return f", {abs(days)} calendar days {'later' if days > 0 else 'earlier'} than P6's forecast"
+    return f", {_calendar_days(days)} {'later' if days > 0 else 'earlier'} than P6's forecast"
 
 
 def baseline_change_text(change: pd.Series) -> str:
@@ -1401,7 +1401,13 @@ def _gap_text(gap_d: float) -> str:
     """Put a time gap in words: calendar days behind when negative, ahead when positive."""
     if round(gap_d) == 0:
         return "on time"
-    return f"{abs(gap_d):.0f} calendar days {'behind' if gap_d < 0 else 'ahead'}"
+    return f"{_calendar_days(gap_d)} {'behind' if gap_d < 0 else 'ahead'}"
+
+
+def _calendar_days(days: float) -> str:
+    """Return a number of days in words, rounded and without its sign: "1 calendar day", "12 calendar days"."""
+    count = round(abs(days))
+    return "1 calendar day" if count == 1 else f"{count} calendar days"
 
 
 def _standing(gap_d: float | None, plan_reached: str) -> str:
@@ -1411,7 +1417,7 @@ def _standing(gap_d: float | None, plan_reached: str) -> str:
     if round(gap_d) == 0:
         return f"On plan: the plan reached is the status date ({plan_reached})."
     side = "behind" if gap_d < 0 else "ahead of"
-    return f"{abs(gap_d):.0f} calendar days {side} the plan: the work done was planned for {plan_reached}."
+    return f"{_calendar_days(gap_d)} {side} the plan: the work done was planned for {plan_reached}."
 
 
 def _pace(pace_4w: float | None, pace_all: float | None) -> str:
@@ -1505,5 +1511,4 @@ def _p6_past_plan(days: int | None) -> str:
     """Say by how many calendar days P6's finish falls after the planned one; empty when it does not."""
     if days is None or days <= 0:
         return ""
-    unit = "calendar day" if days == 1 else "calendar days"
-    return f"P6 ends the tasks with baseline hours {days} {unit} after it."
+    return f"P6 ends the tasks with baseline hours {_calendar_days(days)} after it."

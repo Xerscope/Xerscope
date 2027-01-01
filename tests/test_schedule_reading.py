@@ -44,6 +44,12 @@ def test_ahead_on_plan_and_done():
     assert schedule_reading(None, "", None, None, "", "", "", None) == "Every planned hour is earned."
 
 
+def test_one_day_is_written_in_the_singular():
+    assert schedule_reading(-1, "18 Nov 2026", None, None, "", "", "", None).startswith(
+        "1 calendar day behind the plan"
+    )
+
+
 def test_a_missing_figure_leaves_its_sentence_out():
     """No window yet (fewer than 28 days of updates): no pace sentence, the overall forecast alone; no TSPI
     once the planned finish is passed."""

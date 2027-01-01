@@ -29,7 +29,8 @@ SPELT_OUT = str.maketrans({"œ": "oe", "æ": "ae", "ø": "o", "ß": "ss"})
 def fold(text) -> str:
     """Lower-case without accents nor ligatures, for matching: "Béton" gives "beton", "Œuvre" "oeuvre"."""
     text = "" if text is None or (not isinstance(text, str) and pd.isna(text)) else str(text)
-    bare = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    bare = "".join(character for character in decomposed if not unicodedata.combining(character))
     return bare.translate(SPELT_OUT)
 
 

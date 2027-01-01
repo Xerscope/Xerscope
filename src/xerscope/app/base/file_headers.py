@@ -102,8 +102,8 @@ def refusal_reasons(names: list[str], headers: list[FileHeader | str], ticked: l
         if own:
             reasons.append(own)
             continue
-        twins = [j for j in groups.get(_date_of(header), []) if j != index and ticked[j]]
-        holders = [j for j in twins if j < index or not ticked[index]]
+        twins = [other for other in groups.get(_date_of(header), []) if other != index and ticked[other]]
+        holders = [other for other in twins if other < index or not ticked[index]]
         reasons.append(f"{DOUBLE_OF}{ui.label_text(names[holders[0]])}" if holders else None)
     return reasons
 

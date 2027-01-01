@@ -221,7 +221,7 @@ def _file_baseline_warnings(store: SnapshotStore) -> list[ui.Notice]:
     found = _resolution_warnings(list(store), kinds)
     undecided = _undecided(list(store), kinds)
     for kind in (KIND_FALLBACK, KIND_NONE):
-        snapshots = [s for s in store if kinds[s.source] == kind and s not in undecided]
+        snapshots = [update for update in store if kinds[update.source] == kind and update not in undecided]
         if snapshots:
             found.append(_unusable_baseline_warning(snapshots, kind))
     groups: dict[str, list[Snapshot]] = {}

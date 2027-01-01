@@ -129,7 +129,7 @@ def file_variants() -> dict[str, list[list[str]]]:
     """
     generated = query.refuse(query.load_variants(*_lexicon_dirs(query.GENERATED)), refusals())
     curated = query.load_variants(*_lexicon_dirs(query.CURATED))
-    return {c: generated.get(c, []) + curated.get(c, []) for c in sorted({*generated, *curated})}
+    return {column: generated.get(column, []) + curated.get(column, []) for column in sorted({*generated, *curated})}
 
 
 # One series read at a time in the whole process: an export takes about a gigabyte while it is parsed, and two

@@ -85,7 +85,7 @@ def label_words(
 def activity_ids(activities: pd.DataFrame, written: frozenset[str]) -> dict[tuple[str, ...], str]:
     """The Activity IDs that hold a digit, keyed by their tokens ("EL-100" -> ("el", "100"))."""
     codes = activities["task_code"].dropna().astype(str)
-    keys = ((tuple(tokens(code, written)), code) for code in codes if any(c.isdigit() for c in code))
+    keys = ((tuple(tokens(code, written)), code) for code in codes if any(letter.isdigit() for letter in code))
     return {key: code for key, code in keys if key}
 
 
@@ -96,7 +96,7 @@ def wbs_labels(frame: pd.DataFrame) -> dict[str, str]:
     labels = {}
     for wbs_id, code, name, flag in zip(frame["wbs_id"], frame[codes_column], frame["wbs_name"], flags, strict=True):
         if isinstance(wbs_id, str) and wbs_id and wbs_id != ROOT and flag != "Y":
-            labels[wbs_id] = " · ".join(s for s in (code, name) if isinstance(s, str) and s)
+            labels[wbs_id] = " · ".join(part for part in (code, name) if isinstance(part, str) and part)
     return labels
 
 

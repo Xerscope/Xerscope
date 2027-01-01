@@ -252,8 +252,8 @@ def _page_title() -> str:
     try:
         from streamlit.runtime.scriptrunner import get_script_run_ctx
 
-        ctx = get_script_run_ctx()
-        return ctx.pages_manager.get_pages()[ctx.page_script_hash]["page_name"]
+        run = get_script_run_ctx()
+        return run.pages_manager.get_pages()[run.page_script_hash]["page_name"]
     except (ImportError, AttributeError, KeyError):
         return ""
 

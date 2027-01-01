@@ -23,15 +23,15 @@ COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 CEILINGS = {
     # Reading 2 (CONTRIBUTING.md line 80): "One level of nesting, two at most."
-    "functions nested deeper than two levels": 23,
+    "functions nested deeper than two levels": 22,
     # Names 1 (line 96): "Whole words, not letters"; `i` and `_` are let through.
-    "bindings of a one-letter name": 90,
+    "bindings of a one-letter name": 10,
     # Names 6 (line 103): "A table is named after its rows, never `df`."
-    "bindings of the name df": 5,
+    "bindings of the name df": 0,
     # pyproject.toml, ruff rule A (line 109): "a name never hides a Python built-in".
     "names hiding a Python builtin": 3,
     # Reading 5 (line 87): "No nested comprehension".
-    "comprehensions holding a comprehension": 13,
+    "comprehensions holding a comprehension": 10,
     # Reading 5 (line 87): "no chained conditional expression".
     "chained conditional expressions": 5,
     # Names 5 (line 102): "A yes/no function starts with `is_`, `has_` or `can_`."

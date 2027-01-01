@@ -40,42 +40,61 @@ ROOT = "__project__"
 
 def rollup(snapshot: Snapshot, baseline: Baseline | None = None) -> pd.DataFrame:
     """One row per WBS node plus a project row (``wbs_id == ROOT``, depth 0), in P6 order."""
-    nodes = tree(snapshot)
-    root = pd.DataFrame(
-        [
-            {
-                "wbs_id": ROOT,
-                "wbs_code": snapshot.project_code,
-                "wbs_name": snapshot.project_name,
-                "wbs_sort": "",
-                "depth": 0,
-                "parent": None,
-                "ancestors": [ROOT],
-            }
-        ]
-    )
-    nodes = pd.concat([root, nodes], ignore_index=True)
-    nodes["ancestors"] = [
-        ancestors if wbs_id == ROOT else ancestors + [ROOT]
-        for wbs_id, ancestors in zip(nodes["wbs_id"], nodes["ancestors"], strict=True)
+    nodes = _with_project_row(snapshot, tree(snapshot))
+    totals = _node_totals(_activities_under_nodes(snapshot, nodes, baseline))
+    # on the project calendar: a WBS node has no calendar of its own
+    no_calendar = pd.Series("", index=totals.index)
+    late_wd = snapshot.working_days(no_calendar, totals["bl_finish"], totals.pop("finish_in_bl")).round(1)
+    totals["finish_variance_wd"] = 0.0 - late_wd  # later reads negative; 0.0 - x: a node that did not move never -0.0
+    table = nodes.join(totals, on="wbs_id", how="left")
+    counts = ["activities", "complete", "critical", "outside_bl"]
+    table[counts] = table[counts].fillna(0).astype(int)
+    table["label"] = [
+        name if depth == 0 else f"{code.split('.')[-1]} · {name}"
+        for depth, code, name in zip(table["depth"], table["wbs_code"], table["wbs_name"], strict=True)
     ]
+    return table
+
+
+def _with_project_row(snapshot: Snapshot, nodes: pd.DataFrame) -> pd.DataFrame:
+    """Return ``nodes`` under a row of the project, which is the last ancestor of each."""
+    project = {
+        "wbs_id": ROOT,
+        "wbs_code": snapshot.project_code,
+        "wbs_name": snapshot.project_name,
+        "wbs_sort": "",
+        "depth": 0,
+        "parent": None,
+        "ancestors": [ROOT],
+    }
+    under_project = nodes.assign(ancestors=[[*ancestors, ROOT] for ancestors in nodes["ancestors"]])
+    return pd.concat([pd.DataFrame([project]), under_project], ignore_index=True)
+
+
+def _activities_under_nodes(snapshot: Snapshot, nodes: pd.DataFrame, baseline: Baseline | None) -> pd.DataFrame:
+    """Return one row per activity and ``node`` above it, with what ``_node_totals`` sums."""
     activities = snapshot.activities.copy()
     ancestors_of = nodes.set_index("wbs_id")["ancestors"]
     activities["node"] = [ancestors_of.get(wbs_id, [ROOT]) for wbs_id in activities["wbs_id"]]
-    activities = activities.explode("node")  # an activity counts in every node above it
+    activities = activities.explode("node")
     if baseline is not None:
         activities = activities.join(baseline.frame[["bl_finish"]], on="task_code")
     else:
         activities["bl_finish"] = pd.NaT
-    activities["w_hr"] = activities["labor_budget_hr"].fillna(0)
-    activities["w_d"] = activities["original_d"].fillna(0)
+    activities["weight_hr"] = activities["labor_budget_hr"].fillna(0)
+    activities["weight_d"] = activities["original_d"].fillna(0)
     # the finish compared with the baseline: over the activities the baseline holds, so an
     # activity added since does not show as a slip of the node
     activities["finish_in_bl"] = activities["finish"].where(activities["bl_finish"].notna())
     activities["outside_bl"] = activities["bl_finish"].isna()
     activities["open_critical"] = activities["is_critical"] & ~activities["is_complete"]
-    activities["weighted_pct_hr"] = activities["w_hr"] * activities["pct_complete"]
-    activities["weighted_pct_d"] = activities["w_d"] * activities["pct_complete"]
+    activities["weighted_pct_hr"] = activities["weight_hr"] * activities["pct_complete"]
+    activities["weighted_pct_d"] = activities["weight_d"] * activities["pct_complete"]
+    return activities
+
+
+def _node_totals(activities: pd.DataFrame) -> pd.DataFrame:
+    """Return the sums of each node; its % complete weighs the budgeted hours, the durations without any."""
     by_node = activities.groupby("node")
     totals = pd.DataFrame(
         {
@@ -86,39 +105,20 @@ def rollup(snapshot: Snapshot, baseline: Baseline | None = None) -> pd.DataFrame
             "start": by_node["start"].min(),
             "finish": by_node["finish"].max(),
             "bl_finish": by_node["bl_finish"].max(),
-            "_finish_in_bl": by_node["finish_in_bl"].max(),
+            "finish_in_bl": by_node["finish_in_bl"].max(),
             "outside_bl": by_node["outside_bl"].sum(),
-            "budget_hr": by_node["w_hr"].sum(),
+            "budget_hr": by_node["weight_hr"].sum(),
             "actual_hr": by_node["labor_actual_hr"].sum(),
             "remaining_hr": by_node["labor_remaining_hr"].sum(),
-            "_pct_hr": by_node["weighted_pct_hr"].sum(),
-            "_pct_d": by_node["weighted_pct_d"].sum(),
-            "_w_d": by_node["w_d"].sum(),
         }
     )
-    use_hours = totals["budget_hr"] > 0
-    totals["pct_complete"] = np.where(
-        use_hours,
-        totals["_pct_hr"] / totals["budget_hr"].where(use_hours),
-        totals["_pct_d"] / totals["_w_d"].where(totals["_w_d"] > 0),
-    )
+    weights = by_node[["weight_hr", "weight_d", "weighted_pct_hr", "weighted_pct_d"]].sum()
+    use_hours = weights["weight_hr"] > 0
+    by_hours = weights["weighted_pct_hr"] / weights["weight_hr"].where(use_hours)
+    by_duration = weights["weighted_pct_d"] / weights["weight_d"].where(weights["weight_d"] > 0)
+    totals["pct_complete"] = np.where(use_hours, by_hours, by_duration)
     totals["weight"] = np.where(use_hours, "hours", "duration")
-    # project calendar: a WBS node has no calendar of its own
-    no_calendar = pd.Series("", index=totals.index)
-    # baseline finish minus finish: a node finishing later reads negative, as the late activities do.
-    # 0.0 - x, not -x: a node that did not move stays 0.0 and never prints as -0.0.
-    totals["finish_variance_wd"] = 0.0 - snapshot.working_days(
-        no_calendar, totals["bl_finish"], totals["_finish_in_bl"]
-    ).round(1)
-    totals = totals.drop(columns=["_pct_hr", "_pct_d", "_w_d", "_finish_in_bl"])
-    out = nodes.join(totals, on="wbs_id", how="left")
-    counts = ["activities", "complete", "critical", "outside_bl"]
-    out[counts] = out[counts].fillna(0).astype(int)
-    out["label"] = [
-        name if depth == 0 else f"{code.split('.')[-1]} · {name}"
-        for depth, code, name in zip(out["depth"], out["wbs_code"], out["wbs_name"], strict=True)
-    ]
-    return out
+    return totals
 
 
 def path_to(nodes: pd.DataFrame, wbs_id: str) -> list[str]:

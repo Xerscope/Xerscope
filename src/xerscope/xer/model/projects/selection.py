@@ -75,8 +75,9 @@ def select_project(
     pointers = ensure_columns(projects.copy(), ["sum_base_proj_id", "orig_proj_id"])
     copies = set(baseline_copies(pointers))
     owners = _projects_with_tasks(source, pointers, all_tasks)
-    task_counts = {str(pid): int(n) for pid, n in zip(owners["proj_id"], owners["_n"], strict=True)}
-    codes = {str(pid): str(code) for pid, code in zip(owners["proj_id"], owners["proj_short_name"], strict=True)}
+    task_counts = {str(proj_id): int(tasks) for proj_id, tasks in zip(owners["proj_id"], owners["_n"], strict=True)}
+    named = zip(owners["proj_id"], owners["proj_short_name"], strict=True)
+    codes = {str(proj_id): str(code) for proj_id, code in named}
     if project_id:
         row = _project_of_id(source, owners, project_id, task_counts)
         return ProjectChoice(row, task_counts, codes, "chosen")

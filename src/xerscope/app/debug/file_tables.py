@@ -81,7 +81,7 @@ def _numbers_of(frame: pd.DataFrame, column: str) -> pd.Series:
 def xer_tables_table(snapshot: Snapshot) -> pd.DataFrame:
     """Return block 09: one row per %T table of the XER read (name, rows, columns), no cell value."""
     return pd.DataFrame(
-        [{"table": name, "rows": rows, "columns": cols} for name, (rows, cols) in snapshot.xer_tables.items()],
+        [{"table": name, "rows": rows, "columns": columns} for name, (rows, columns) in snapshot.xer_tables.items()],
         columns=["table", "rows", "columns"],
     )
 

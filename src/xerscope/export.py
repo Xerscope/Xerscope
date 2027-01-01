@@ -82,22 +82,23 @@ def write_output(path: str | Path, data: bytes) -> None:
         output.write(data)
 
 
-def _bytes(df: pd.DataFrame, fmt: Fmt) -> bytes:
+def _file_bytes(table: pd.DataFrame, fmt: Fmt) -> bytes:
+    """Return the file that holds ``table``."""
     if fmt == "csv":
-        return csv_bytes(df)
-    buf = io.BytesIO()
-    df.to_parquet(buf, index=False)
-    return buf.getvalue()
+        return csv_bytes(table)
+    file = io.BytesIO()
+    table.to_parquet(file, index=False)
+    return file.getvalue()
 
 
 def write_tables(store: SnapshotStore, out_dir: str | Path, fmt: Fmt = "parquet") -> list[Path]:
     out = Path(out_dir)
     make_owner_only_folder(out)
     paths = []
-    for name, df in export_tables(store).items():
-        p = out / f"{name}.{fmt}"
-        write_output(p, _bytes(df, fmt))
-        paths.append(p)
+    for name, table in export_tables(store).items():
+        path = out / f"{name}.{fmt}"
+        write_output(path, _file_bytes(table, fmt))
+        paths.append(path)
     return paths
 
 
@@ -108,14 +109,14 @@ def zip_tables(
     ``activity_key`` is made: it holds the Activity IDs as the table then writes them."""
     tables = _store_tables(store)
     return zip_frames(
-        {name: _with_activity_key(transform(df) if transform else df) for name, df in tables.items()}, fmt
+        {name: _with_activity_key(transform(table) if transform else table) for name, table in tables.items()}, fmt
     )
 
 
 def zip_frames(frames: dict[str, pd.DataFrame], fmt: Fmt = "csv") -> bytes:
     """One ``<name>.<fmt>`` file per frame, in one zip."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, df in frames.items():
-            z.writestr(f"{name}.{fmt}", _bytes(df, fmt))
-    return buf.getvalue()
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, frame in frames.items():
+            archive.writestr(f"{name}.{fmt}", _file_bytes(frame, fmt))
+    return file.getvalue()

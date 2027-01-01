@@ -50,11 +50,11 @@ class _Parser:
         parts = [first] if first else []
         while self.peek() == "or":
             self.at += 1
-            nxt = self.unary()
-            parts += [nxt] if nxt else []
+            following = self.unary()
+            parts += [following] if following else []
         if not parts:
             return None
-        return parts[0][0], parts[0][1] if len(parts) == 1 else Or(tuple(e for _, e in parts))
+        return parts[0][0], parts[0][1] if len(parts) == 1 else Or(tuple(expr for _, expr in parts))
 
     def unary(self) -> tuple[int, Expr] | None:
         if self.peek() != "not":
@@ -82,4 +82,4 @@ class _Parser:
         inside = self.conj()
         self.depth -= 1
         self.at += self.peek() == "rp"
-        return (inside[0][0], And(tuple(e for _, e in inside))) if inside else None
+        return (inside[0][0], And(tuple(expr for _, expr in inside))) if inside else None

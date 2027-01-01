@@ -60,7 +60,7 @@ def project_counts_text(counts: Mapping[str, int], codes: Mapping[str, str]) -> 
 
     ``counts`` and ``codes`` are keyed by ``proj_id``, so two projects with one code both appear.
     """
-    return " · ".join(f"{codes.get(proj_id, proj_id)} ({n})" for proj_id, n in counts.items())
+    return " · ".join(f"{codes.get(proj_id, proj_id)} ({tasks})" for proj_id, tasks in counts.items())
 
 
 def _with_pct_type_counts(table: pd.DataFrame, all_tasks: pd.DataFrame) -> pd.DataFrame:

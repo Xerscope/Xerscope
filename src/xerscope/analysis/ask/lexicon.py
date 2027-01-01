@@ -11,6 +11,7 @@ import json
 import os
 import tempfile
 import tomllib
+from collections.abc import Iterable
 from pathlib import Path
 
 from ..schedule.task_filters import fold
@@ -23,11 +24,11 @@ def lexicon_from_groups(groups: list[list[str]]) -> Lexicon:
     """Groups of words read as one (each word folded; a group of fewer than two is dropped)."""
     lexicon: dict[str, list[str]] = {}
     for group in groups:
-        words = [fold(w) for w in group if isinstance(w, str) and fold(w)]
+        words = [fold(word) for word in group if isinstance(word, str) and fold(word)]
         if len(words) < 2:
             continue
         for word in words:
-            lexicon.setdefault(word, []).extend(w for w in words if w != word)
+            lexicon.setdefault(word, []).extend(other for other in words if other != word)
     return {word: tuple(dict.fromkeys(others)) for word, others in lexicon.items()}
 
 
@@ -58,6 +59,12 @@ def _read_tables(file: Path) -> tuple[dict, str]:
     return data, "a key other than [[group]] and [[refuse]]" if unknown else ""
 
 
+def toml_files(dirs: Iterable[str | Path]) -> list[Path]:
+    """Return the ``*.toml`` of each folder of ``dirs`` that exists, sorted within it."""
+    folders = [Path(folder).expanduser() for folder in dirs]
+    return [file for folder in folders if folder.is_dir() for file in sorted(folder.glob("*.toml"))]
+
+
 def load_lexicon(*dirs: str | Path) -> tuple[Lexicon, list[str]]:
     """Every ``*.toml`` of ``dirs`` (the folder XERSCOPE_LEXICON names). Returns the lexicon and
     the load errors (never fatal). A file is skipped whole and named with where it fails when it is
@@ -66,8 +73,7 @@ def load_lexicon(*dirs: str | Path) -> tuple[Lexicon, list[str]]:
     ``[[refuse]]`` is reported (never named: a key can be a word) and the rest is read."""
     groups: list[list[str]] = []
     errors: list[str] = []
-    files = [f for d in dirs if Path(d).expanduser().is_dir() for f in sorted(Path(d).expanduser().glob("*.toml"))]
-    for file in files:
+    for file in toml_files(dirs):
         data, error = _read_tables(file)
         if error:
             errors.append(f"{file.name}: {error}")

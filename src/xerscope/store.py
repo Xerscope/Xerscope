@@ -11,6 +11,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import pairwise
 from pathlib import Path
 
 import pandas as pd
@@ -71,8 +72,9 @@ REL_COLS = REL_COLS_MODEL
 ASSIGNMENT_COLS = [column for column in ASSIGNMENT_COLS_MODEL if column not in {"task_id", "role_id"}]
 
 
-def _sort_key(s: Snapshot):
-    return (s.data_date if s.data_date is not None else pd.Timestamp.max, s.source)
+def _by_data_date(snapshot: Snapshot) -> tuple[pd.Timestamp, str]:
+    """Return what orders the updates: the data date, one without it last, then the file name."""
+    return (snapshot.data_date if snapshot.data_date is not None else pd.Timestamp.max, snapshot.source)
 
 
 @dataclass(frozen=True)
@@ -135,44 +137,89 @@ class DuplicateDataDate(ValueError):
 
 def project_code_warnings(snapshots: Iterable[Snapshot]) -> list[LoadWarning]:
     """Return the line that says ``snapshots`` bear more than one project code; none when they bear one."""
-    codes = {s.project_code for s in snapshots}
+    codes = {snapshot.project_code for snapshot in snapshots}
     if len(codes) < 2:
         return []
     message = f"project code differs across snapshots (renamed or other project): {sorted(codes)}"
     return [LoadWarning(STRUCTURE, message)]
 
 
+def _sources_by_date(snapshots: Iterable[Snapshot]) -> dict[pd.Timestamp, list[str]]:
+    """Return the files of each data date, hours included; those without one are left out."""
+    by_date: dict[pd.Timestamp, list[str]] = {}
+    for snapshot in snapshots:
+        if snapshot.data_date is not None:
+            by_date.setdefault(snapshot.data_date, []).append(snapshot.source)
+    return by_date
+
+
+def _refuse_a_shared_date(by_date: dict[pd.Timestamp, list[str]]) -> None:
+    """Raise ``DuplicateDataDate`` when several files share a data date.
+
+    The weekly series, the earned value and health histories are keyed on it. Such files are usually versions of
+    one draft, or an update and its baseline copy: which one is the update is the user's call, not the file name's.
+    """
+    duplicates = {date: sources for date, sources in by_date.items() if len(sources) > 1}
+    if duplicates:
+        listed = "; ".join(f"{date:{DATE_FMT}}: {', '.join(sources)}" for date, sources in duplicates.items())
+        raise DuplicateDataDate(f"several files per status date, keep one per date: {listed}")
+
+
+def _same_day_warnings(by_date: dict[pd.Timestamp, list[str]]) -> list[LoadWarning]:
+    """Return one line per day that holds several updates: kept in time order, two statuses of a day are two updates."""
+    by_day: dict[pd.Timestamp, list[str]] = {}
+    for date, sources in by_date.items():
+        by_day.setdefault(date.normalize(), []).extend(sources)
+    return [
+        LoadWarning(DATES, f"several updates on {day:{DATE_FMT}} at other hours: {', '.join(sources)}")
+        for day, sources in by_day.items()
+        if len(sources) > 1
+    ]
+
+
+def _summary_row(index: int, snapshot: Snapshot) -> dict:
+    """Return the row of one update in ``SnapshotStore.summary``, its finish shift left out."""
+    activities = snapshot.activities
+    is_started, is_complete = activities["is_started"], activities["is_complete"]
+    return {
+        "snapshot_idx": index,
+        "data_date": snapshot.data_date,
+        "source": snapshot.source,
+        "project": snapshot.project_code,
+        "forecast_finish": snapshot.finish_date,
+        "activities": len(activities),
+        "complete": int(is_complete.sum()),
+        "in_progress": int((is_started & ~is_complete).sum()),
+        "not_started": int((~is_started).sum()),
+        "critical": int(activities["is_critical"].sum()),
+        "relationships": len(snapshot.relationships),
+        "pct_complete_count": round(100 * is_complete.mean(), 1) if len(activities) else 0.0,
+    }
+
+
+def _finish_shift_wd(previous: Snapshot, current: Snapshot) -> float | None:
+    """Return the working days the finish moved on ``current``'s project calendar, negative when it goes later.
+
+    None when either update has no finish.
+    """
+    if previous.finish_date is None or current.finish_date is None:
+        return None
+    # 0.0 - x, not -x: an unmoved finish reads 0.0, not -0.0
+    return 0.0 - current.project_working_days(previous.finish_date, current.finish_date)
+
+
 class SnapshotStore:
     def __init__(self, snapshots: Iterable[Snapshot]):
-        snaps = sorted(snapshots, key=_sort_key)
-        if not snaps:
+        self._snapshots: list[Snapshot] = sorted(snapshots, key=_by_data_date)
+        if not self._snapshots:
             raise ValueError("no snapshot")
-        # One update per data date: the weekly series, the earned-value and health histories
-        # are keyed on it. Files sharing a data date are usually versions of one draft or an
-        # update and its baseline copy; which one is the update is the user's call, not the
-        # file name's.
-        by_date: dict[pd.Timestamp, list[str]] = {}
-        for s in snaps:
-            if s.data_date is not None:
-                by_date.setdefault(s.data_date, []).append(s.source)
-        duplicates = {date: sources for date, sources in by_date.items() if len(sources) > 1}
-        if duplicates:
-            raise DuplicateDataDate(
-                "several files per status date, keep one per date: "
-                + "; ".join(f"{date:{DATE_FMT}}: {', '.join(sources)}" for date, sources in duplicates.items())
-            )
-        self._snaps: list[Snapshot] = snaps
+        by_date = _sources_by_date(self._snapshots)
+        _refuse_a_shared_date(by_date)
         # each file's lines, then those on the series itself (no file)
-        self.load_warnings: list[LoadWarning] = [warning for s in snaps for warning in s.load_warnings]
-        by_day: dict[pd.Timestamp, list[str]] = {}
-        for date, sources in by_date.items():
-            by_day.setdefault(date.normalize(), []).extend(sources)
-        for day, sources in by_day.items():
-            if len(sources) > 1:  # kept, in time order: two statuses of one day are two updates
-                self.load_warnings.append(
-                    LoadWarning(DATES, f"several updates on {day:{DATE_FMT}} at other hours: {', '.join(sources)}")
-                )
-        self.load_warnings += project_code_warnings(self._snaps)
+        self.load_warnings: list[LoadWarning] = [
+            warning for snapshot in self._snapshots for warning in snapshot.load_warnings
+        ]
+        self.load_warnings += _same_day_warnings(by_date) + project_code_warnings(self._snapshots)
         # what the files said, one entry per distinct message with the files it comes from
         self.messages: list[Message] = grouped_messages(self.load_warnings)
 
@@ -184,7 +231,7 @@ class SnapshotStore:
     # --- construction ----------------------------------------------------------
     @classmethod
     def from_paths(cls, paths: Iterable[str | Path], project_code: str | None = None) -> SnapshotStore:
-        return cls(load_snapshot(p, project_code) for p in paths)
+        return cls(load_snapshot(path, project_code) for path in paths)
 
     @classmethod
     def from_folder(
@@ -197,68 +244,58 @@ class SnapshotStore:
 
     # --- access ----------------------------------------------------------------
     def __len__(self) -> int:
-        return len(self._snaps)
+        return len(self._snapshots)
 
     def __iter__(self) -> Iterator[Snapshot]:
-        return iter(self._snaps)
+        return iter(self._snapshots)
 
-    def __getitem__(self, i: int) -> Snapshot:
-        return self._snaps[i]
+    def __getitem__(self, index: int) -> Snapshot:
+        return self._snapshots[index]
 
     @property
     def first(self) -> Snapshot:
-        return self._snaps[0]
+        return self._snapshots[0]
 
     @property
     def latest(self) -> Snapshot:
-        return self._snaps[-1]
+        return self._snapshots[-1]
 
     @property
     def labels(self) -> list[str]:
-        return [s.label for s in self._snaps]
+        return [snapshot.label for snapshot in self._snapshots]
 
-    def index_of(self, snap: Snapshot) -> int:
-        return next(i for i, s in enumerate(self._snaps) if s is snap)
+    def index_of(self, snapshot: Snapshot) -> int:
+        return next(index for index, held in enumerate(self._snapshots) if held is snapshot)
 
     def by_label(self, label: str) -> Snapshot:
-        return self._snaps[self.labels.index(label)]
+        return self._snapshots[self.labels.index(label)]
 
-    def previous(self, snap: Snapshot) -> Snapshot | None:
-        i = self.index_of(snap)
-        return self._snaps[i - 1] if i > 0 else None
+    def previous(self, snapshot: Snapshot) -> Snapshot | None:
+        index = self.index_of(snapshot)
+        return self._snapshots[index - 1] if index > 0 else None
 
     def selection(self) -> pd.DataFrame:
         """One row per file in the series: the project taken from it and why."""
         return pd.DataFrame(
             [
                 {
-                    "file": s.source,
-                    "project": s.project_code,
-                    "selected_by": s.selected_by,
-                    "projects_in_file": projects_text(s),
-                    "data_date": s.data_date,
-                    "data_date_from": s.data_date_source,
-                    "baseline": s.file_baseline.text,
-                    "activities": len(s.activities),
+                    "file": snapshot.source,
+                    "project": snapshot.project_code,
+                    "selected_by": snapshot.selected_by,
+                    "projects_in_file": projects_text(snapshot),
+                    "data_date": snapshot.data_date,
+                    "data_date_from": snapshot.data_date_source,
+                    "baseline": snapshot.file_baseline.text,
+                    "activities": len(snapshot.activities),
                 }
-                for s in sorted(self._snaps, key=lambda snap: snap.source)
-            ],
-            columns=[
-                "file",
-                "project",
-                "selected_by",
-                "projects_in_file",
-                "data_date",
-                "data_date_from",
-                "baseline",
-                "activities",
-            ],
+                for snapshot in sorted(self._snapshots, key=lambda snapshot: snapshot.source)
+            ]
         )
 
     # --- tidy frames -------------------------------------------------------------
     def _stack(self, attribute: str, columns: list[str]) -> pd.DataFrame:
         frames = []
-        for index, snapshot in enumerate(self._snaps):
+        for index, snapshot in enumerate(self._snapshots):
             frame = getattr(snapshot, attribute)[columns].copy()
             frame.insert(0, "snapshot_idx", index)
             frame.insert(1, "data_date", snapshot.data_date)
@@ -281,32 +318,8 @@ class SnapshotStore:
 
     @cached_property
     def summary(self) -> pd.DataFrame:
-        rows = []
-        for i, s in enumerate(self._snaps):
-            a = s.activities
-            n = len(a)
-            rows.append(
-                {
-                    "snapshot_idx": i,
-                    "data_date": s.data_date,
-                    "source": s.source,
-                    "project": s.project_code,
-                    "forecast_finish": s.finish_date,
-                    "activities": n,
-                    "complete": int(a["is_complete"].sum()),
-                    "in_progress": int((a["is_started"] & ~a["is_complete"]).sum()),
-                    "not_started": int((~a["is_started"]).sum()),
-                    "critical": int(a["is_critical"].sum()),
-                    "relationships": len(s.relationships),
-                    "pct_complete_count": round(100 * a["is_complete"].mean(), 1) if n else 0.0,
-                }
-            )
-        df = pd.DataFrame(rows)
-        # working days on the newer update's project calendar, like every other "wd" figure; a finish
-        # that goes later reads negative (days lost), and 0.0 - x keeps an unmoved finish at 0.0
-        shifts: list[float | None] = [None]
-        for prev, cur in zip(self._snaps, self._snaps[1:], strict=False):
-            a, b = prev.finish_date, cur.finish_date
-            shifts.append(None if a is None or b is None else 0.0 - cur.project_working_days(a, b))
-        df["finish_shift_wd"] = pd.Series(shifts, dtype=float)
-        return df
+        """One row per update: its counts, its forecast finish and the working days it moved since the one before."""
+        table = pd.DataFrame([_summary_row(index, snapshot) for index, snapshot in enumerate(self._snapshots)])
+        moves = [_finish_shift_wd(previous, current) for previous, current in pairwise(self._snapshots)]
+        table["finish_shift_wd"] = pd.Series([None, *moves], dtype=float)
+        return table
