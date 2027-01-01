@@ -8,6 +8,8 @@ parts come are definitions of the project. Every expected value is counted by ha
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import pytest
 from conftest import read_folder
@@ -374,6 +376,14 @@ def _parts(at: AppTest) -> pd.DataFrame:
     return shown[0]
 
 
+def _finishes_of_civ_in_the_line(at: AppTest) -> int:
+    """The number the one line on the parts without enough history gives, CIV being the only one, "4 weeks" apart."""
+    texts = [element.value.replace("\\", "").replace("**", "") for element in [*at.caption, *at.markdown]]
+    (line,) = [text for text in texts if "history" in text.lower() and "CIV" in text]
+    (count,) = re.findall(r"\b\d+\b", re.sub(r"\d+[ -]weeks?\b", "", line))
+    return int(count)
+
+
 def _pick_eight_weeks(at: AppTest) -> None:
     """Pick "8 weeks", whether the options are texts or numbers written as texts."""
     window = at.segmented_control(key="pace_weeks")
@@ -397,37 +407,38 @@ def test_the_page_reads_the_demo_by_wbs_level_1(sample_dir, monkeypatch):
     2026-10-19 08:00, 7-day week, first start 31 August: 49 days of history for the 56 needed), milestones and LOE
     apart. Due by 16 November: 3 tasks of CIV, 2 of ENG. Finished: none of CIV; ENG on 15 and 28 September and 14
     October, 2 at best in 28 days; PRC on 25 September and 6 October. Total float, 8 hours a day: -72 h for the 2 of
-    ENG, so 2 at 0 or less and -9 days; -24, 544 and 544 h for CIV, so 1 and -3 days; the others have no task asked."""
+    ENG, so 2 at 0 or less and -9 days; the others have no task asked. CIV, 3 due and none finished in 49 days, is not
+    in the table: the line under it has it."""
     at = _page(sample_dir, monkeypatch)
     assert "By part of the work" in [heading.value for heading in at.subheader]
     assert at.selectbox(key="pace_grouping").label == "Group by"
     assert at.selectbox(key="pace_grouping").options == ["WBS level 1"]
     assert at.segmented_control(key="pace_weeks").options == ["4 weeks", "8 weeks", "13 weeks"]
     rows = _parts(at)
-    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["ENG", "CIV", "COM", "MEC", "PRC"]
-    assert rows["forecast_finishes"].tolist() == [2, 3, 0, 0, 0]
-    assert rows["no_float_left"].tolist() == [2, 1, 0, 0, 0]
-    assert rows["lowest_total_float_d"].tolist()[:2] == [-9, -3] and rows["lowest_total_float_d"][2:].isna().all()
-    assert rows["highest_actual_rate"].tolist() == [2, 0, 0, 0, 2]
-    assert (
-        rows["pace_reading"].tolist()
-        == ["Within the highest actual rate", "Not enough history"] + ["No finish forecast"] * 3
-    )
+    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["ENG", "COM", "MEC", "PRC"]
+    assert rows["forecast_finishes"].tolist() == [2, 0, 0, 0]
+    assert rows["no_float_left"].tolist() == [2, 0, 0, 0]
+    assert rows["lowest_total_float_d"].tolist()[:1] == [-9] and rows["lowest_total_float_d"][1:].isna().all()
+    assert rows["highest_actual_rate"].tolist() == [2, 0, 0, 2]
+    assert rows["pace_reading"].tolist() == ["Within the highest actual rate"] + ["No finish forecast"] * 3
+    assert _finishes_of_civ_in_the_line(at) == 3
 
 
 @pytest.mark.oracle("standard")
 def test_the_page_follows_the_window_picked(sample_dir, monkeypatch):
     """State transition: 4 weeks, 8 weeks, then none picked, which is 4 again. Counted in the same file, by 14
     December: 5 tasks of CIV, 2 of ENG, 1 of PRC. In 56 days, ENG finished 3 and PRC 2. At a total float of 0 or less: 2
-    of ENG, at -72 h; 2 of CIV, at -24 h; the one of PRC, at -72 h."""
+    of ENG, at -72 h; the one of PRC, at -72 h. CIV, 49 days of history for the 112 needed, is in the line."""
     at = _page(sample_dir, monkeypatch)
     _pick_eight_weeks(at)
     rows = _parts(at)
-    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["ENG", "CIV", "PRC", "COM", "MEC"]
-    assert rows["forecast_finishes"].tolist() == [2, 5, 1, 0, 0]
-    assert rows["highest_actual_rate"].tolist() == [3, 0, 2, 0, 0]
+    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["ENG", "PRC", "COM", "MEC"]
+    assert rows["forecast_finishes"].tolist() == [2, 1, 0, 0]
+    assert rows["highest_actual_rate"].tolist() == [3, 2, 0, 0]
+    assert _finishes_of_civ_in_the_line(at) == 5
     at.segmented_control(key="pace_weeks").set_value(None).run()
-    assert _parts(at)["forecast_finishes"].tolist() == [2, 3, 0, 0, 0]
+    assert _parts(at)["forecast_finishes"].tolist() == [2, 0, 0, 0]
+    assert _finishes_of_civ_in_the_line(at) == 3
 
 
 @pytest.mark.oracle("standard")
@@ -461,11 +472,13 @@ def test_the_page_follows_the_update_picked(site_by_trade, monkeypatch):
 
 @pytest.mark.oracle("standard")
 def test_an_update_without_the_code_picked_is_read_by_wbs_level_1(tmp_path, monkeypatch):
-    """State transition: the trade picked on the last update, then the first one, whose file has no task code."""
+    """State transition: the trade picked on the last update, then the first one, whose file has no task code.
+    60 finishes in 60 days on the last one: history enough for its trade to be in the table."""
     tasks = asked_tasks(3)
-    codes = [(task["task_code"], "Trade", "ELE") for task in tasks]
-    for name, given, date in (("w0", [], PLAN_DATE), ("w1", codes, STATUS_DATE)):
-        (tmp_path / f"{name}.xer").write_text(xer_text(tasks, codes=given, data_date=date), encoding="utf-8")
+    latest = finished_on(STEADY_DAYS) + tasks
+    codes = [(task["task_code"], "Trade", "ELE") for task in latest]
+    for name, held, given, date in (("w0", tasks, [], PLAN_DATE), ("w1", latest, codes, STATUS_DATE)):
+        (tmp_path / f"{name}.xer").write_text(xer_text(held, codes=given, data_date=date), encoding="utf-8")
     at = _page(tmp_path, monkeypatch)
     at.selectbox(key="pace_grouping").set_value("Trade").run()
     assert _parts(at)["work_part"].tolist() == ["ELE"]

@@ -330,10 +330,13 @@ def test_the_page_lists_the_tasks_asked_of_the_whole_project(sample_dir, monkeyp
 
 @pytest.mark.oracle("standard")
 def test_the_page_offers_the_parts_of_the_table_above(sample_dir, monkeypatch):
-    """Contract: the whole project, then the parts in the order of the table by part."""
+    """Contract: the whole project, then the parts in the order of the table by part. CIV, whose history is too short
+    for a row, keeps its place, second by its float: its tasks can still be listed."""
     at = _page(sample_dir, monkeypatch)
     by_part = next(frame.value for frame in at.dataframe if "work_part" in frame.value)
-    assert at.selectbox(key="pace_part").options == [WHOLE_PROJECT, *by_part["work_part"]]
+    whole, first, without_a_row, *others = at.selectbox(key="pace_part").options
+    assert (whole, without_a_row.split(" · ")[0]) == (WHOLE_PROJECT, "CIV")
+    assert [first, *others] == by_part["work_part"].tolist()
 
 
 @pytest.mark.oracle("standard")

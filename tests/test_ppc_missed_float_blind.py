@@ -171,6 +171,16 @@ def test_the_column_has_its_usual_name_and_its_help_says_when_it_is_blank(page):
     assert "blank" in (column.get("help") or "").lower()
 
 
+@pytest.mark.oracle("property")
+def test_the_float_stands_right_after_the_task_id(page):
+    """Contract: the second column a reader sees, so that no scrolling is needed to reach it."""
+    grid = commitments_grid(page)
+    settings = json.loads(grid.proto.columns)
+    names = list(grid.proto.column_order) or list(grid.value.columns)
+    labels = [settings.get(name, {}).get("label") for name in names if not settings.get(name, {}).get("hidden")]
+    assert labels[:2] == ["Task ID", "Total float (wd)"]
+
+
 # The sentence -------------------------------------------------------------------------------------
 
 

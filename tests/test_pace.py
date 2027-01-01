@@ -447,11 +447,12 @@ def test_the_first_line_that_applies_wins(asked, best, finished, history, length
 
 
 @pytest.mark.oracle("standard")
-def test_the_sentence_gives_the_forecast_and_the_three_rates():
-    """Equivalence class, by hand: 21 forecast; 20 in 20 days at most; average 60 x 20 / 60 = 20; 22 in the baseline."""
+def test_the_sentence_gives_the_forecast_and_the_two_actual_rates():
+    """Equivalence class, by hand: 21 forecast; 20 in 20 days at most; average 60 x 20 / 60 = 20. The 22 of the
+    baseline are in the table, not here."""
     assert sentence_of(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(22))) == (
         "By 27 Jul 2026 (4 weeks), this update forecasts 21 finishes. In as much working time, the highest actual rate "
-        "is 20, the average actual rate is 20, the highest baseline rate is 22."
+        "is 20, the average actual rate is 20."
     )
 
 

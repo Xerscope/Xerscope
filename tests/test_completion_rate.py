@@ -248,12 +248,13 @@ def three_trades(tmp_path):
 
 @pytest.mark.oracle("standard")
 def test_the_table_of_the_parts_gives_the_tasks_without_float_and_the_lowest_float(tmp_path, monkeypatch):
-    """Known answer, by hand. CIV: -8 h, 0 h and 40 h on 8 hours a day, 2 at 0 or less, lowest -1 day. ELE: 16 h on 8
-    hours a day, 2 days, and 18 h on 10 hours a day, 1.8 days: none, lowest 1.8. MEC: blank in the file: none, blank."""
+    """Known answer, by hand; each trade finished a task a day for 60 days, so that its history is long enough. CIV: -8
+    h, 0 h and 40 h on 8 hours a day, 2 at 0 or less, lowest -1 day. ELE: 16 h on 8 hours a day, 2 days, and 18 h on 10
+    hours a day, 1.8 days: none, lowest 1.8. MEC: blank in the file: none, blank."""
     tasks = {
-        "MEC": with_floats("M", ""),
-        "ELE": with_floats("E8-", "16") + with_floats("E10-", "18", clndr_id="C10"),
-        "CIV": with_floats("C", "-8", "0", "40"),
+        "MEC": finished_on(STEADY_DAYS, "MF") + with_floats("M", ""),
+        "ELE": finished_on(STEADY_DAYS, "EF") + with_floats("E8-", "16") + with_floats("E10-", "18", clndr_id="C10"),
+        "CIV": finished_on(STEADY_DAYS, "CF") + with_floats("C", "-8", "0", "40"),
     }
     folder = write_updates(tmp_path, {STATUS_DATE: every_task(tasks)}, codes=trade_codes(tasks))
     at = open_page(folder, monkeypatch)
@@ -278,7 +279,7 @@ def test_the_tables_use_the_planning_terms(three_trades, monkeypatch):
     """Contract, the terms of the module docstring; the column of the last weeks names how many they are."""
     at = open_page(three_trades, monkeypatch)
     pick_weeks(at, 8)
-    rates = ("Forecast finishes", "Highest actual rate", "Average actual rate", "Highest baseline rate")
+    rates = ("Forecast finishes", "Highest actual rate", "Average actual rate", "Highest rate planned in the baseline")
     whole = table_with(at, "Weeks", *rates)
     assert any(label.startswith("Actual finishes, last") for label in whole.columns)
     assert "Actual finishes, last 8 weeks" in table_with(at, "Part of the work", *rates).columns
@@ -410,16 +411,16 @@ def half_a_year_of_updates(tmp_path):
 @pytest.mark.parametrize(
     ("weeks", "dates", "figures"),
     [
-        (4, ["27 Jul 2026", "01 Jun 2026", "29 Jun 2026"], [120, 84, 56, 100, 105, 84, 80]),
-        (8, ["24 Aug 2026", "04 May 2026", "29 Jun 2026"], [220, 168, 112, 150, 200, 168, 84]),
-        (13, ["28 Sep 2026", "30 Mar 2026", "29 Jun 2026"], [310, 273, 182, 175, 364, 273, 75]),
+        (4, ["27 Jul 2026", "01 Jun 2026", "29 Jun 2026"], [120, 84, 56, 105, 84, 80]),
+        (8, ["24 Aug 2026", "04 May 2026", "29 Jun 2026"], [220, 168, 112, 200, 168, 84]),
+        (13, ["28 Sep 2026", "30 Mar 2026", "29 Jun 2026"], [310, 273, 182, 364, 273, 75]),
     ],
 )
 def test_the_sentence_follows_the_weeks_picked(half_a_year_of_updates, monkeypatch, weeks, dates, figures):
     """State transition and known answers, by hand in ``half_a_year_of_updates``, for 28, 56 and 91 days.
 
     Forecast: 120; 120 + 100; 120 + 100 + 90. Highest actual rate: 3 a day, 84, 168, 273. Average: 364 finishes in 182
-    days, 2 a day, 56, 112, 182. Highest baseline rate, days 40 apart: 100; 100 + 50; 100 + 50 + 25. The last forecast
+    days, 2 a day, 56, 112, 182. The rate of the baseline, 100, 150 or 175, is left to the table. The last forecast
     that is over is the one that ends on the status date: that of 1 June, 84 / 105 = 80 %; of 4 May, 168 / 200 = 84 %;
     of 30 March, 273 / 364 = 75 %."""
     at = open_page(half_a_year_of_updates, monkeypatch)
@@ -433,28 +434,29 @@ def test_the_sentence_follows_the_weeks_picked(half_a_year_of_updates, monkeypat
 def test_the_sentence_uses_the_terms_of_the_tables(half_a_year_of_updates, monkeypatch):
     """Contract: one name for one figure, in the sentence as in the columns."""
     sentence = sentence_of(open_page(half_a_year_of_updates, monkeypatch)).lower()
-    assert "highest actual rate" in sentence and "average" in sentence and "highest baseline rate" in sentence
+    assert "highest actual rate" in sentence and "average" in sentence
+    assert "baseline" not in sentence
     assert old_terms_in([sentence]) == []
 
 
 @pytest.mark.oracle("standard")
 def test_the_sentence_of_a_site_not_started_leaves_out_the_actual_rates(tmp_path, monkeypatch):
-    """Equivalence class, no history, by hand: 12 forecast by 27 July, 15 in the baseline on one day. The only earlier
-    update is a week old: its 4 weeks are not over."""
+    """Equivalence class, no history, by hand: 12 forecast by 27 July; the 15 of the baseline are not said. The only
+    earlier update is a week old: its 4 weeks are not over."""
     folder = write_updates(tmp_path, {WEEK_BEFORE: asked_tasks(15), STATUS_DATE: asked_tasks(12)})
     sentence = sentence_of(open_page(folder, monkeypatch))
-    assert figures_of(sentence) == (["27 Jul 2026"], [12, 15])
+    assert figures_of(sentence) == (["27 Jul 2026"], [12])
     assert "actual" not in sentence.lower() and "average" not in sentence.lower()
 
 
 @pytest.mark.oracle("standard")
 def test_the_sentence_leaves_out_the_average_of_a_history_too_short(tmp_path, monkeypatch):
     """Boundary, by hand: 10 finishes on day -39, 39 working days of history for the 40 needed; 11 forecast, 10 made at
-    most, 15 in the baseline."""
+    most; the 15 of the baseline are not said."""
     latest = finished_on([-39] * 10) + asked_tasks(11)
     folder = write_updates(tmp_path, {WEEK_BEFORE: asked_tasks(15), STATUS_DATE: latest})
     sentence = sentence_of(open_page(folder, monkeypatch))
-    assert figures_of(sentence) == (["27 Jul 2026"], [11, 10, 15])
+    assert figures_of(sentence) == (["27 Jul 2026"], [11, 10])
     assert "average" not in sentence.lower()
 
 
@@ -466,6 +468,85 @@ def test_the_sentence_without_a_baseline_leaves_out_its_rate(tmp_path, monkeypat
     sentence = sentence_of(open_page(folder, monkeypatch, has_baseline=False))
     assert figures_of(sentence) == (["27 Jul 2026"], [21, 14, 8])
     assert "baseline" not in sentence.lower()
+
+
+# --- The parts whose history is too short ----------------------------------------------------------------------------
+
+
+def write_trades(folder: Path, tasks: Trades) -> Path:
+    """One update, its tasks coded by trade, without a baseline."""
+    return write_updates(folder, {STATUS_DATE: every_task(tasks)}, codes=trade_codes(tasks))
+
+
+def rows_by_part(at: AppTest) -> dict[str, int]:
+    """The forecast finishes of each part of the table, none when the page shows no such table."""
+    tables = [as_shown(frame) for frame in at.dataframe if "work_part" in frame.value]
+    return {
+        part: int(count)
+        for table in tables
+        for part, count in zip(table["Part of the work"], table["Forecast finishes"], strict=True)
+    }
+
+
+def lines_on_short_history(at: AppTest) -> list[str]:
+    """The texts in view of the section By part of the work that speak of the history."""
+    elements = [element for folds, element in elements_of(at.main) if not folds]
+    start = next(
+        i for i, element in enumerate(elements) if element.type == "subheader" and element.value.startswith("By part")
+    )
+    end = next(i for i, element in enumerate(elements) if i > start and element.type == "subheader")
+    texts = [plain(element.value) for element in elements[start:end] if element.type in ("caption", "markdown", "info")]
+    return [text for text in texts if "history" in text.lower()]
+
+
+def numbers_in(text: str) -> list[int]:
+    """The numbers of ``text``, "4 weeks" apart."""
+    return [int(number) for number in re.findall(r"\d+", WEEKS.sub("", text))]
+
+
+def short_trade(prefix: str, forecast: int, first_day: int = -39) -> list[dict]:
+    """10 tasks finished on working day ``first_day`` and ``forecast`` finishes to come."""
+    return finished_on([first_day] * 10, f"{prefix}F") + due_together(forecast, prefix)
+
+
+@pytest.mark.oracle("standard")
+def test_the_parts_without_enough_history_go_to_one_line_and_the_counts_add_up(tmp_path, monkeypatch):
+    """Sum of the parts, by hand, for 4 weeks. ELE finished a task a day for 60 days: 20 at most, 20 forecast. CIV and
+    MEC finished 10 on day -39, 39 days of history for the 40 needed, 11 and 12 forecast. 20 + (11 + 12) = 43."""
+    tasks = {"ELE": finished_on(STEADY_DAYS, "EF") + due_together(20, "E"), "CIV": short_trade("C", 11)}
+    tasks["MEC"] = short_trade("M", 12)
+    at = open_page(write_trades(tmp_path, tasks), monkeypatch)
+    pick_trade(at)
+    assert rows_by_part(at) == {"ELE": 20}
+    (line,) = lines_on_short_history(at)
+    assert "CIV" in line and "MEC" in line and "ELE" not in line
+    assert 23 in numbers_in(line)
+    whole = table_with(at, "Weeks", "Forecast finishes").set_index("Weeks")
+    assert whole.loc[4, "Forecast finishes"] == 20 + 23
+    assert set(at.selectbox(key="pace_part").options) >= {"ELE", "CIV", "MEC"}  # their tasks can still be listed
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("first_day", "is_in_table"), [(-39, False), (-40, True)])
+def test_a_part_stays_in_the_table_from_twice_the_weeks_of_history(tmp_path, monkeypatch, first_day, is_in_table):
+    """Boundary, by hand: twice 20 working days are needed. CIV has 39, then 40; 11 forecast either way."""
+    tasks = {"ELE": finished_on(STEADY_DAYS, "EF") + due_together(20, "E"), "CIV": short_trade("C", 11, first_day)}
+    at = open_page(write_trades(tmp_path, tasks), monkeypatch)
+    pick_trade(at)
+    lines = lines_on_short_history(at)
+    assert rows_by_part(at) == ({"ELE": 20, "CIV": 11} if is_in_table else {"ELE": 20})
+    assert len(lines) == (0 if is_in_table else 1)
+    assert is_in_table or (11 in numbers_in(lines[0]) and "CIV" in lines[0])
+
+
+@pytest.mark.oracle("standard")
+def test_a_site_where_no_part_has_enough_history_keeps_every_count(tmp_path, monkeypatch):
+    """Equivalence class, no row left, by hand: 11 + 12 = 23 forecast finishes, all in the line."""
+    at = open_page(write_trades(tmp_path, {"CIV": short_trade("C", 11), "MEC": short_trade("M", 12)}), monkeypatch)
+    pick_trade(at)
+    assert rows_by_part(at) == {}
+    (line,) = lines_on_short_history(at)
+    assert "CIV" in line and "MEC" in line and 23 in numbers_in(line)
 
 
 # --- The sections below ----------------------------------------------------------------------------------------------
@@ -531,8 +612,8 @@ def test_three_limits_are_in_view_and_the_others_folded(sample_dir, monkeypatch)
 @pytest.mark.oracle("standard")
 def test_the_page_says_it_is_in_no_standard_and_what_differs_from_it(sample_dir, monkeypatch):
     """Contract, the maintainer's decision of 2026-12-31: the sources of the project are P6, DCMA and DECM. The page
-    says that its counts are in none of them, names no other guide, and says why BEI and PPC & progress count
-    otherwise."""
+    says that its counts are in none of them, names no other guide, and says why BEI counts otherwise. What PPC &
+    progress counts is said once, in view (``test_what_ppc_counts_is_said_once_under_the_whole_project``)."""
     elements = elements_of(open_page(sample_dir, monkeypatch).main)
     readings = [plain(element.value) for folds, element in elements if folds == ("How to read",)]
     said = " ".join(readings)
@@ -540,7 +621,40 @@ def test_the_page_says_it_is_in_no_standard_and_what_differs_from_it(sample_dir,
     assert "An xerscope indicator, in none of P6, DCMA 14-Point and DECM." in everything
     assert OTHER_GUIDES.findall(everything) == []
     assert "BEI" in said and "against the baseline" in said
-    assert "PPC & progress" in said
+    assert "the baseline dates in" not in said
+
+
+PPC_COUNTS = "PPC & progress counts only the finishes the baseline dates in these weeks."
+
+
+@pytest.mark.oracle("standard")
+def test_what_ppc_counts_is_said_once_under_the_whole_project(sample_dir, monkeypatch):
+    """Contract: in view, after the table of the whole project and before the next section, and nowhere else."""
+    elements = elements_of(open_page(sample_dir, monkeypatch).main)
+    saying = [i for i, (_, element) in enumerate(elements) if PPC_COUNTS in plain(str(getattr(element, "value", "")))]
+    assert len(saying) == 1
+    table = next(i for i, (_, element) in enumerate(elements) if element.type == "dataframe")
+    next_section = next(i for i, (_, element) in enumerate(elements) if i > table and element.type == "subheader")
+    assert table < saying[0] < next_section
+    assert elements[saying[0]][0] == ()
+
+
+@pytest.mark.oracle("standard")
+def test_what_ppc_counts_is_not_said_without_a_baseline(tmp_path, monkeypatch):
+    """Equivalence class: without a baseline there is no finish it dates."""
+    folder = write_updates(tmp_path, {STATUS_DATE: finished_on(STEADY_DAYS) + asked_tasks(21)})
+    elements = elements_of(open_page(folder, monkeypatch, has_baseline=False).main)
+    texts = [plain(str(getattr(element, "value", ""))) for _, element in elements]
+    assert [text for text in texts if "the baseline dates in" in text] == []
+
+
+@pytest.mark.oracle("standard")
+def test_the_page_spells_out_level_of_effort_and_the_planned_rate(three_trades, monkeypatch):
+    """Contract: no acronym for level of effort, and one name for the rate of the baseline, in texts and tooltips."""
+    texts = texts_of(open_page(three_trades, monkeypatch))
+    assert [text for text in texts if re.search(r"\bLOEs?\b", text)] == []
+    assert any("level of effort" in text.lower() or "levels of effort" in text.lower() for text in texts)
+    assert [text for text in texts if "highest baseline rate" in text.lower()] == []
 
 
 @pytest.mark.oracle("standard")
@@ -586,14 +700,15 @@ def test_the_csv_files_hold_no_old_term(three_trades, monkeypatch):
 
 
 ENGLISH_TERMS = [
-    "Completion rate", "Forecast finishes", "Highest actual rate", "Average actual rate", "Highest baseline rate",
+    "Completion rate", "Forecast finishes", "Highest actual rate", "Average actual rate",
+    "Highest rate planned in the baseline",
     "Within the highest actual rate", "Above the highest actual rate", "Above the highest actual and baseline rates",
     "Forecast against actual finishes", "Actual / forecast", "Tasks forecast to finish", "Total float ≤ 0",
     "Lowest total float (wd)",
 ]  # fmt: skip
 FRENCH_TERMS = [
     "Rythme d'achèvement", "Fins prévues (Forecast)", "Rythme réel le plus haut", "Rythme réel moyen",
-    "Rythme Baseline le plus haut", "Dans le rythme déjà atteint", "Au-dessus du rythme déjà atteint",
+    "Highest rate planned in the baseline", "Dans le rythme déjà atteint", "Au-dessus du rythme déjà atteint",
     "Au-dessus des rythmes réel et Baseline", "Fins prévues et fins réelles", "Réel / prévu",
     "Tâches dont la fin est prévue", "Marge totale ≤ 0", "Marge totale la plus basse (jo)",
 ]  # fmt: skip

@@ -373,21 +373,22 @@ def test_the_page_says_when_the_first_duration_would_not_move_the_finish(tmp_pat
     sentence = only_sentence(delay_analysis(tmp_path, [first, second], monkeypatch))
 
     assert sentence.endswith(
-        "Remaining duration shortened on 1 task not started since the first update loaded (11 May 2026). "
-        "With its first duration the finish stays 21 May 2026."
+        "The remaining duration of 1 task not started is shorter than in the first update loaded (11 May 2026). "
+        "With its first duration the finish would still be 21 May 2026."
     )
 
 
 @pytest.mark.parametrize(
-    ("first_hr", "z_hr", "finish", "finish_said"),
+    ("first_hr", "z_hr", "finish", "first_finish", "brought"),
     [
         # 60 minutes = 0.125 day: A ends on Wed 20 at 09:00, Z has 7 h on Wed and 5 h on Thu, lunch from 12:00 to 13:00
-        pytest.param(17, 12, "2026-05-21 12:00", "at 14:00 on 21 May 2026, not at 12:00 (-0.1 wd)", id="same day"),
+        pytest.param(17, 12, "2026-05-21 12:00", "at 14:00 on 21 May 2026", "0.1 wd earlier, to 12:00", id="same day"),
         pytest.param(
             16 + 2 / 60,
             12,
             "2026-05-21 12:00",
-            "at 13:02 on 21 May 2026, not at 12:00 (less than 0.1 wd)",
+            "at 13:02 on 21 May 2026",
+            "less than 0.1 wd earlier, to 12:00",
             id="same day, 2 minutes",
         ),
         # Z ends on Thu 21 at 17:00: any minute more is on Fri 22, and 2 minutes = 0.004 day are 0.00 once rounded
@@ -395,22 +396,31 @@ def test_the_page_says_when_the_first_duration_would_not_move_the_finish(tmp_pat
             16 + 2 / 60,
             16,
             "2026-05-21 17:00",
-            "22 May 2026, not 21 May 2026 (less than 0.1 wd)",
+            "22 May 2026",
+            "less than 0.1 wd earlier, to 21 May 2026",
             id="next day, 2 minutes",
         ),
         pytest.param(  # 0.044 day
             16 + 21 / 60,
             16,
             "2026-05-21 17:00",
-            "22 May 2026, not 21 May 2026 (less than 0.1 wd)",
+            "22 May 2026",
+            "less than 0.1 wd earlier, to 21 May 2026",
             id="next day, 21 minutes",
         ),
         pytest.param(  # 0.05 day
-            16 + 24 / 60, 16, "2026-05-21 17:00", "22 May 2026, not 21 May 2026 (-0.1 wd)", id="next day, 24 minutes"
+            16 + 24 / 60,
+            16,
+            "2026-05-21 17:00",
+            "22 May 2026",
+            "0.1 wd earlier, to 21 May 2026",
+            id="next day, 24 minutes",
         ),
     ],
 )
-def test_the_page_never_sets_a_finish_against_itself(tmp_path, monkeypatch, first_hr, z_hr, finish, finish_said):
+def test_the_page_never_sets_a_finish_against_itself(
+    tmp_path, monkeypatch, first_hr, z_hr, finish, first_finish, brought
+):
     """Boundary values under one day, read on Monday 18 May 2026: A has 16 h left (Mon 18, Tue 19), Z follows it."""
     first, second = (
         [todo("A", **hours(a_hr)), todo("Z", **hours(z_hr), early_end_date=finish)] for a_hr in (first_hr, 16)
@@ -418,7 +428,9 @@ def test_the_page_never_sets_a_finish_against_itself(tmp_path, monkeypatch, firs
 
     sentence = only_sentence(delay_analysis(tmp_path, [first, second], monkeypatch))
 
-    assert sentence.endswith(f"With its first duration the finish is {finish_said}.")
+    assert sentence.endswith(
+        f"With its first duration the finish would be {first_finish}: the shorter duration brings it {brought}."
+    )
 
 
 def test_the_page_gives_a_finish_moved_over_days_the_project_does_not_work(tmp_path, monkeypatch):
@@ -437,4 +449,6 @@ def test_the_page_gives_a_finish_moved_over_days_the_project_does_not_work(tmp_p
 
     sentence = only_sentence(delay_analysis(tmp_path, [first, second], monkeypatch))
 
-    assert sentence.endswith("the finish is 24 May 2026, not 23 May 2026 (less than 0.1 wd).")
+    assert sentence.endswith(
+        "the finish would be 24 May 2026: the shorter duration brings it less than 0.1 wd earlier, to 23 May 2026."
+    )
