@@ -743,13 +743,14 @@ ENGLISH_TERMS = [
     "Highest rate planned in the baseline",
     "Within the highest actual rate", "Above the highest actual rate", "Above the highest actual and baseline rates",
     "Forecast against actual finishes", "Actual / forecast", "Tasks forecast to finish", "Total float ≤ 0",
-    "Lowest total float (wd)",
+    "Lowest total float (wd)", "Finished by the date", "4 to 8 weeks",
 ]  # fmt: skip
 FRENCH_TERMS = [
     "Rythme d'achèvement", "Fins prévues (Forecast)", "Rythme réel le plus haut", "Rythme réel moyen",
     "Highest rate planned in the baseline", "Dans le rythme déjà atteint", "Au-dessus du rythme déjà atteint",
     "Au-dessus des rythmes réel et Baseline", "Fins prévues et fins réelles", "Réel / prévu",
     "Tâches dont la fin est prévue", "Marge totale ≤ 0", "Marge totale la plus basse (jo)",
+    "4 à 8 semaines",
 ]  # fmt: skip
 
 
