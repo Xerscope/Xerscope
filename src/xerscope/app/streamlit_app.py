@@ -26,7 +26,7 @@ def main() -> None:
     from xerscope.app.base import ui
     from xerscope.app.base.session import debug_page, set_page_shown
     from xerscope.app.base.theme import apply_style
-    from xerscope.app.loading import sidebar_loader
+    from xerscope.app.files.loading import sidebar_loader
 
     # an emoji favicon is a data: URL the browser builds; a :material/ icon is fetched from fonts.gstatic.com,
     # the one request the page would send outside the site (deploy/Caddyfile forbids it)

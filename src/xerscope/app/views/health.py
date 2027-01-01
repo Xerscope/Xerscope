@@ -29,22 +29,22 @@ from xerscope.analysis.quality.rules import ACTIVITY_COLS, LINK_COLS
 from xerscope.analysis.quality.task_selection import selection_of
 from xerscope.analysis.schedule.task_filters import rows_of_tasks
 from xerscope.app.access import sign_in
-from xerscope.app.ask_field import asked_of_update
 from xerscope.app.base import ui
 from xerscope.app.base.session import (
     SNAP_CHOICE,
     counted,
 )
-from xerscope.app.baselines import (
+from xerscope.app.baseline.baselines import (
     baseline_for_checks,
     data_identity,
 )
-from xerscope.app.cache import (
+from xerscope.app.page.ask_field import asked_of_update
+from xerscope.app.page.cache import (
     memo,
     metric_result,
     standard_results,
 )
-from xerscope.app.downloads import (
+from xerscope.app.page.downloads import (
     anonymous_exports,
     build_and_hold,
     csv_download,
@@ -53,9 +53,9 @@ from xerscope.app.downloads import (
     show_held,
     sources_of,
 )
-from xerscope.app.explanation_panel import metric_panel
-from xerscope.app.sets import show_sets
-from xerscope.app.state import (
+from xerscope.app.page.explanation_panel import metric_panel
+from xerscope.app.page.sets import show_sets
+from xerscope.app.page.state import (
     baseline_warnings,
     checks_rule,
     go_to,

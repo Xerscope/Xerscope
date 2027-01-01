@@ -21,7 +21,7 @@ OFF_LEXICON = {
 
 # P6's names (Oracle P6 Professional help, XER data map, Activities export columns), kept as P6 writes them
 P6_NAMES = {
-    "diagnostic.py": [
+    "debug/diagnostic.py": [
         "Ignore in-progress activities",
         "Ignore activities with soft constraints",
         "Ignore activities with hard constraints",
@@ -38,8 +38,8 @@ P6_NAMES = {
     "views/site_items.py": ["activity codes", "Activity codes"],  # the P6 object, as in code_picker.py
     "base/glossary.py": ["P6 Activity ID", "Level of Effort activity type"],
     # the P6 names moved with their functions: the window's GUID option and the sidebar's missing-baseline line
-    "baseline_window.py": ["Renumber Activity IDs", "Renumber Selected Activities in Baselines"],
-    "baseline_warnings.py": ["Late Activities"],  # the P6 check name
+    "baseline/baseline_window.py": ["Renumber Activity IDs", "Renumber Selected Activities in Baselines"],
+    "baseline/baseline_warnings.py": ["Late Activities"],  # the P6 check name
     "views/debug.py": [
         "P6 links a task to its baseline by Activity ID",
         "Activities view of P6",
@@ -52,7 +52,7 @@ P6_NAMES = {
         "repeated Activity IDs",
         "its activity list",  # Debug zip caption, changed on export/obfuscate-proj-id
     ],
-    "activity_details.py": ["Activity codes"],  # P6 Activity Codes (ACTVCODE), not task_code
+    "page/activity_details.py": ["Activity codes"],  # P6 Activity Codes (ACTVCODE), not task_code
     "views/tasks.py": ["P6's Activities view"],  # the P6 view the page reproduces
     "base/code_picker.py": ["P6 activity code"],  # the Gantt and PPC pages' picker of a P6 activity code
 }

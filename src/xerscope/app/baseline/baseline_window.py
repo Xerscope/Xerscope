@@ -42,8 +42,8 @@ from xerscope.app.base.session import (
     parsed_snapshot,
     undecided_baseline_key,
 )
-from xerscope.app.baseline_comparison import comparison_fields
-from xerscope.app.baseline_export import (
+from xerscope.app.baseline.baseline_comparison import comparison_fields
+from xerscope.app.baseline.baseline_export import (
     baseline_export,
     candidates,
     export_baseline_or_none,
@@ -53,7 +53,7 @@ from xerscope.app.baseline_export import (
     resolution_of,
     suggestion,
 )
-from xerscope.app.baseline_file import (
+from xerscope.app.baseline.baseline_file import (
     BASELINES_FOLDER,
     drafted_baseline_file,
     folder_baseline_names,
@@ -63,9 +63,9 @@ from xerscope.app.baseline_file import (
     separate_baseline_file,
     separate_file_tag,
 )
-from xerscope.app.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
-from xerscope.app.window_draft import LAST_CHOICE, LastChoice, WindowDraft, collect_widgets, draw_foot
-from xerscope.app.xml_baselines import baseline_per_file, candidates_table
+from xerscope.app.baseline.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
+from xerscope.app.baseline.window_draft import LAST_CHOICE, LastChoice, WindowDraft, collect_widgets, draw_foot
+from xerscope.app.baseline.xml_baselines import baseline_per_file, candidates_table
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 

@@ -31,7 +31,7 @@ from xerscope.analysis.schedule.cpm import (
     critical_path_test,
     schedule,
 )
-from xerscope.app.diagnostic import assignments_table
+from xerscope.app.debug.diagnostic import assignments_table
 from xerscope.xer import Snapshot, XerError, build_snapshot, parse_text
 
 T = pd.Timestamp

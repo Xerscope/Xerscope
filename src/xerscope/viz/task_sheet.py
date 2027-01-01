@@ -12,7 +12,7 @@ PREDECESSOR, SUCCESSOR = "Predecessor", "Successor"
 def task_sheet(task: pd.Series, links: pd.DataFrame, updates: int) -> dict:
     """Return the sheet of ``task`` (a row of the update's tasks), all plain JSON values.
 
-    ``links``: ``app.activity_details.logic``, one row per relationship, none left out. ``updates``: how many
+    ``links``: ``app.page.activity_details.logic``, one row per relationship, none left out. ``updates``: how many
     updates its history can cover.
     """
     total_float_d = task["total_float_d"]

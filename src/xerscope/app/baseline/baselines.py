@@ -40,7 +40,7 @@ from xerscope.app.base.session import (
     parsed_snapshot,
     session_cache,
 )
-from xerscope.app.baseline_export import (
+from xerscope.app.baseline.baseline_export import (
     baseline_export,
     candidates,
     export_baseline_or_none,
@@ -48,8 +48,8 @@ from xerscope.app.baseline_export import (
     is_undecided,
     resolution_of,
 )
-from xerscope.app.baseline_file import BASELINE_FILES, separate_baseline_file
-from xerscope.app.kept_baselines import kept_baseline, kept_in_use
+from xerscope.app.baseline.baseline_file import BASELINE_FILES, separate_baseline_file
+from xerscope.app.baseline.kept_baselines import kept_baseline, kept_in_use
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile

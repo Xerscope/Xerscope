@@ -346,7 +346,7 @@ Table 9. Related documents
 | Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
 | Formulas 5.2 | [Formulas, longest path of each update](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
-| Formulas 5.3 | [Formulas, where the recalculation departs from the file](formulas.md#53-where-the-recalculation-departs-from-the-file-apprecalculation_departurespy-debug-block-3) |
+| Formulas 5.3 | [Formulas, where the recalculation departs from the file](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
 | Formulas 6 | [Formulas, CPM output compared with P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
 | Formulas 7 | [Formulas, known limits](formulas.md#7-known-limits) |
 | Standards | [Standards in xerscope](standards.md): one section per standard, the comparison of the standards and the sources |
@@ -1264,7 +1264,7 @@ flowchart TD
 - **Target and status**: none.
 - **Needs**: one update that P6 has scheduled.
 - **Source**: xerscope.
-- **Code**: `app/recalculation_departures.py`, `departure_funnel`, `departures`.
+- **Code**: `app/debug/recalculation_departures.py`, `departure_funnel`, `departures`.
 - **Deeper reading**: Formulas 5.3.
 
 ## Changelog

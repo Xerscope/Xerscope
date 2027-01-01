@@ -21,11 +21,18 @@ from xerscope.analysis.against_baseline.completion_rate.past_promises import (
 from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.analysis.readings import PACE_LIMITS, PACE_LIMITS_IN_VIEW
 from xerscope.app.base import ui
-from xerscope.app.baselines import baseline_for, what_gives_a_baseline
-from xerscope.app.cache import memo
-from xerscope.app.downloads import csv_download, sources_of
-from xerscope.app.sets import show_steps
-from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt, snapshot_picker
+from xerscope.app.baseline.baselines import baseline_for, what_gives_a_baseline
+from xerscope.app.page.cache import memo
+from xerscope.app.page.downloads import csv_download, sources_of
+from xerscope.app.page.sets import show_steps
+from xerscope.app.page.state import (
+    keep_picks,
+    open_in_gantt,
+    page_header,
+    require_store,
+    show_in_gantt,
+    snapshot_picker,
+)
 from xerscope.viz.charts import build_finishes_promised
 
 # The counts compared stand before the word that compares them (docs/adr/0052). The CSV keeps the frame's order, with

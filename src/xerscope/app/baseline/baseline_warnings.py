@@ -33,18 +33,24 @@ from xerscope.app.base.session import (
     counted,
     session_cache,
 )
-from xerscope.app.baseline_export import baseline_export_or_error, is_undecided
-from xerscope.app.baseline_file import (
+from xerscope.app.baseline.baseline_export import baseline_export_or_error, is_undecided
+from xerscope.app.baseline.baseline_file import (
     BASELINE_FILES,
     baseline_files_tag,
     folder_baseline_names,
     is_xml_name,
     separate_items,
 )
-from xerscope.app.baseline_window import baseline_options, baseline_short_name, fallback_choices
-from xerscope.app.baselines import apply_fallback_choice, baseline_for, baseline_from_choice, data_identity, kind_of
-from xerscope.app.kept_baselines import keep_baselines
-from xerscope.app.window_draft import open_window
+from xerscope.app.baseline.baseline_window import baseline_options, baseline_short_name, fallback_choices
+from xerscope.app.baseline.baselines import (
+    apply_fallback_choice,
+    baseline_for,
+    baseline_from_choice,
+    data_identity,
+    kind_of,
+)
+from xerscope.app.baseline.kept_baselines import keep_baselines
+from xerscope.app.baseline.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 

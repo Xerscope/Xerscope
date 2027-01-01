@@ -17,14 +17,14 @@ import streamlit as st
 
 from xerscope.analysis.schedule.wbs import ROOT, rollup
 from xerscope.app.access import sign_in
-from xerscope.app.activity_details import show_activity_details
-from xerscope.app.ask_field import ask_sentence, asked_funnel
 from xerscope.app.base import ui
-from xerscope.app.baselines import baseline_for_checks
-from xerscope.app.cache import memo
-from xerscope.app.gantt_drawing import drawing_to_send, send_again
-from xerscope.app.state import page_header, require_store, snapshot_picker
-from xerscope.app.task_panel import task_from_row_id
+from xerscope.app.baseline.baselines import baseline_for_checks
+from xerscope.app.page.activity_details import show_activity_details
+from xerscope.app.page.ask_field import ask_sentence, asked_funnel
+from xerscope.app.page.cache import memo
+from xerscope.app.page.gantt_drawing import drawing_to_send, send_again
+from xerscope.app.page.state import page_header, require_store, snapshot_picker
+from xerscope.app.page.task_panel import task_from_row_id
 from xerscope.viz import categorise, gantt_rows
 from xerscope.viz.gantt import ACTIVITIES_COLUMNS, gantt_data, open_row_ids
 

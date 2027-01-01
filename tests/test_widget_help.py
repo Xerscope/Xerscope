@@ -62,11 +62,11 @@ def widgets_without_help(app: AppTest) -> list[str]:
 # files_window.py the details line of a file, loading.py an f-string of the projects read, state.py the
 # joined lines of the Files button, site_items.py the text each of its two uploads is given.
 REVIEWED_COMPUTED_HELP = {
-    ("downloads.py", "Name"),
-    ("files_window.py", "Name"),
+    ("page/downloads.py", "Name"),
+    ("files/files_window.py", "Name"),
     ("base/ui.py", "Name"),
-    ("loading.py", "IfExp"),
-    ("state.py", "Call"),
+    ("files/loading.py", "IfExp"),
+    ("page/state.py", "Call"),
     ("views/site_items.py", "Name"),
 }
 

@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.app.activity_details import logic
+from xerscope.app.page.activity_details import logic
 from xerscope.viz.dates import span_text
 from xerscope.viz.task_sheet import task_sheet
 

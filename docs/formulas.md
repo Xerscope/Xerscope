@@ -150,7 +150,7 @@ dialog (101248, Invalid Progress Dates) that P6 Professional 26.8 prints on two 
 score counts 17 criteria for 18 metrics; the other built-in standards have one metric per item of
 their source. The function reads the
 `status` of results already computed (§1.5) and recomputes no check: the app takes them from
-`app/cache.py` `metric_result`, the per-session entry Schedule health, Audit and Earned value share, so a
+`app/page/cache.py` `metric_result`, the per-session entry Schedule health, Audit and Earned value share, so a
 score shown on Overview or Schedule health costs no calculation once Schedule health has run.
 
 This is a xerscope convention. No DCMA, Oracle P6 or Acumen source defines a global score for a
@@ -898,7 +898,7 @@ when nothing is flagged; one change per activity, in reading order, with its flo
 three updates and its stability (0.5, then 1.0); two sources named; an update against itself; six
 commitments of which four on the path, two kept (PPC 66.7 %, on the path 50 %).
 
-### 5.3 Where the recalculation departs from the file (app/recalculation_departures.py, Debug block 3)
+### 5.3 Where the recalculation departs from the file (app/debug/recalculation_departures.py, Debug block 3)
 
 For the reading of 5.1, whose shifts are the recalculation's when `engine_gap_wd` is not 0.
 The population is a funnel of `analysis/schedule/populations.py` (`departure_funnel`: not complete, not level

@@ -36,7 +36,7 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "verify",
         "crosscheck",
         "dalux",
-        "app.diagnostic",
+        "app.debug.diagnostic",
         "config",
     },
 }
@@ -84,7 +84,6 @@ ENTRY_POINTS = {"query": "ask"}  # there too: what the rest of xerscope imports 
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
     "analysis/ask": 13,
-    "app": 25,
     "app/views": 16,
 }  # folder over the limit -> its modules today: it only shrinks
 
@@ -212,108 +211,118 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
     "base.columns": set(),
     "base.code_picker": set(),
-    "expected_finish_forms": set(),
-    "gantt_drawing": set(),
+    "debug.expected_finish_forms": set(),
+    "page.gantt_drawing": set(),
     "base.glossary": set(),
     "base.reading": set(),
-    "recalculation_departures": set(),
+    "debug.recalculation_departures": set(),
     "base.table_filters": set(),
     "base.theme": set(),
     "base.ui": {"base.columns", "base.glossary", "base.table_filters", "base.theme"},
-    "explanation_panel": {"base.ui"},
-    "task_panel": {"base.ui"},
-    "activity_details": {"base.ui"},
-    "xml_baselines": {"base.ui"},
+    "page.explanation_panel": {"base.ui"},
+    "page.task_panel": {"base.ui"},
+    "page.activity_details": {"base.ui"},
+    "baseline.xml_baselines": {"base.ui"},
     "base.session": {"base.ui"},
     "base.file_headers": {"base.ui"},
-    "kept_baselines": {"base.session"},
-    "baseline_file": {"base.file_headers", "kept_baselines", "base.session"},
-    "baseline_export": {"baseline_file", "base.session", "xml_baselines"},
-    "baselines": {"baseline_export", "baseline_file", "kept_baselines", "base.session", "base.ui"},
-    "cache": {"baselines"},
-    "ask_field": {"cache", "loading", "base.ui"},
-    "window_draft": {"baseline_file", "kept_baselines", "base.session", "base.ui"},
-    "baseline_comparison": {"baseline_file", "baselines", "kept_baselines", "base.session", "base.ui", "window_draft"},
-    "baseline_window": {
-        "baseline_comparison",
-        "baseline_export",
-        "baseline_file",
-        "baselines",
+    "baseline.kept_baselines": {"base.session"},
+    "baseline.baseline_file": {"base.file_headers", "baseline.kept_baselines", "base.session"},
+    "baseline.baseline_export": {"baseline.baseline_file", "base.session", "baseline.xml_baselines"},
+    "baseline.baselines": {
+        "baseline.baseline_export",
+        "baseline.baseline_file",
+        "baseline.kept_baselines",
+        "base.session",
+        "base.ui",
+    },
+    "page.cache": {"baseline.baselines"},
+    "page.ask_field": {"page.cache", "files.loading", "base.ui"},
+    "baseline.window_draft": {"baseline.baseline_file", "baseline.kept_baselines", "base.session", "base.ui"},
+    "baseline.baseline_comparison": {
+        "baseline.baseline_file",
+        "baseline.baselines",
+        "baseline.kept_baselines",
+        "base.session",
+        "base.ui",
+        "baseline.window_draft",
+    },
+    "baseline.baseline_window": {
+        "baseline.baseline_comparison",
+        "baseline.baseline_export",
+        "baseline.baseline_file",
+        "baseline.baselines",
         "base.session",
         "access.sign_in",
         "base.ui",
-        "window_draft",
-        "xml_baselines",
+        "baseline.window_draft",
+        "baseline.xml_baselines",
     },
-    "baseline_warnings": {
-        "baseline_export",
-        "baseline_file",
-        "baseline_window",
-        "baselines",
-        "kept_baselines",
+    "baseline.baseline_warnings": {
+        "baseline.baseline_export",
+        "baseline.baseline_file",
+        "baseline.baseline_window",
+        "baseline.baselines",
+        "baseline.kept_baselines",
         "base.session",
         "base.ui",
-        "window_draft",
+        "baseline.window_draft",
     },
-    "files_window": {
-        "baseline_window",
+    "files.files_window": {
+        "baseline.baseline_window",
         "base.file_headers",
         "base.session",
         "access.sign_in",
         "base.ui",
-        "window_draft",
+        "baseline.window_draft",
     },
-    "loading": {
-        "baseline_warnings",
-        "files_window",
-        "kept_baselines",
+    "files.loading": {
+        "baseline.baseline_warnings",
+        "files.files_window",
+        "baseline.kept_baselines",
         "base.reading",
         "base.session",
         "access.sign_in",
         "base.ui",
-        "window_draft",
+        "baseline.window_draft",
     },
-    "downloads": {"baseline_file", "base.session"},
-    "sets": {"downloads", "base.session", "base.ui"},
+    "page.downloads": {"baseline.baseline_file", "base.session"},
+    "page.sets": {"page.downloads", "base.session", "base.ui"},
     "base.xer_columns": {"base.table_filters"},
-    "diagnostic": {"expected_finish_forms", "recalculation_departures", "base.table_filters", "base.xer_columns"},
-    "state": {
-        "baseline_export",
-        "baseline_warnings",
-        "baseline_window",
-        "baselines",
-        "downloads",
-        "loading",
+    "debug.diagnostic": {
+        "debug.expected_finish_forms",
+        "debug.recalculation_departures",
+        "base.table_filters",
+        "base.xer_columns",
+    },
+    "page.state": {
+        "baseline.baseline_export",
+        "baseline.baseline_warnings",
+        "baseline.baseline_window",
+        "baseline.baselines",
+        "page.downloads",
+        "files.loading",
         "base.session",
         "base.ui",
-        "window_draft",
+        "baseline.window_draft",
     },
     "access.id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
     "remote_server": {"access.sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
     "access.sign_in": {"access.id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
-    "streamlit_app": {"loading", "base.session", "access.sign_in", "base.theme", "base.ui"},
+    "streamlit_app": {"files.loading", "base.session", "access.sign_in", "base.theme", "base.ui"},
 }
 BASELINE_DOMAIN = {
-    "kept_baselines",
-    "baseline_file",
-    "baseline_export",
-    "baselines",
-    "baseline_comparison",
-    "baseline_window",
-    "baseline_warnings",
+    "baseline.kept_baselines",
+    "baseline.baseline_file",
+    "baseline.baseline_export",
+    "baseline.baselines",
+    "baseline.baseline_comparison",
+    "baseline.baseline_window",
+    "baseline.baseline_warnings",
 }
 
 
 # The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
 APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
-APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
-    "baseline": "baseline_comparison baseline_export baseline_file baseline_warnings baseline_window baselines "
-    "kept_baselines window_draft xml_baselines",
-    "files": "files_window loading",
-    "page": "activity_details ask_field cache downloads explanation_panel gantt_drawing sets state task_panel",
-    "debug": "diagnostic expected_finish_forms recalculation_departures",
-}
-APP_FOLDER_OF = {module: folder for folder, modules in APP_STILL_FLAT.items() for module in modules.split()}
 APP_SCRIPTS = {"streamlit_app", "remote_server"}  # what Streamlit runs: they stay at the root
 
 
@@ -323,20 +332,15 @@ def subpackages():
 
 
 def app_rank(module):
-    """The place of a module of app/, named as in APP_EDGES, in the order of imports: its folder's (where it is,
-    else where it is to go), and after them all for a script."""
-    if module in APP_SCRIPTS:
-        return len(APP_FOLDERS)
-    folder = module.split(".")[0] if "." in module else APP_FOLDER_OF[module]
-    return APP_FOLDERS.index(folder)
+    """The place of a module of app/, named as in APP_EDGES, in the order of imports: its folder's, and after them
+    all for a script."""
+    return len(APP_FOLDERS) if module in APP_SCRIPTS else APP_FOLDERS.index(module.split(".")[0])
 
 
 @pytest.mark.oracle("property")
 def test_a_module_of_app_goes_in_a_folder():
-    flat = {path.stem for path in APP.glob("*.py")} - {"__init__"}
-    assert flat == set(APP_FOLDER_OF) | APP_SCRIPTS
-    assert len(APP_FOLDER_OF) == sum(len(modules.split()) for modules in APP_STILL_FLAT.values())  # one folder each
-    assert subpackages() <= set(APP_FOLDERS)
+    assert {path.stem for path in APP.glob("*.py")} == {"__init__"} | APP_SCRIPTS
+    assert subpackages() == set(APP_FOLDERS)
 
 
 @pytest.mark.oracle("property")
@@ -435,11 +439,11 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     pages = {path.stem: app_imports(path) for path in (APP / "views").rglob("*.py")}
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
-    machinery = {"state", "loading", "downloads", "cache"}
+    machinery = {"page.state", "files.loading", "page.downloads", "page.cache"}
     assert machinery <= set(graph)  # a name a move left behind would empty the two rules below
     for module in BASELINE_DOMAIN:
         assert not graph[module] & machinery, module
-    importers_of_state = {module for module, targets in graph.items() if "state" in targets}
+    importers_of_state = {module for module, targets in graph.items() if "page.state" in targets}
     assert importers_of_state <= {"streamlit_app"}, sorted(
         importers_of_state
     )  # the pages read state.py, nothing else does

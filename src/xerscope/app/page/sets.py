@@ -23,7 +23,7 @@ from xerscope.analysis.quality.task_selection import TaskSelection, left_after, 
 from xerscope.analysis.schedule.populations import STEP_SOURCES, Funnel
 from xerscope.app.base import ui
 from xerscope.app.base.session import counted
-from xerscope.app.downloads import csv_download
+from xerscope.app.page.downloads import csv_download
 
 
 def source_text(key: str, own_source: str = "") -> str:

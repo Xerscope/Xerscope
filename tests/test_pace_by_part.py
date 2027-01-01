@@ -479,7 +479,7 @@ def test_the_csv_says_over_how_many_weeks(site_by_trade, monkeypatch):
     """Contract: the window is not in the table of the parts, so the file alone would not say it."""
     handed_over = []
     monkeypatch.setattr(
-        "xerscope.app.downloads.csv_download", lambda frame, *args, **options: handed_over.append(frame)
+        "xerscope.app.page.downloads.csv_download", lambda frame, *args, **options: handed_over.append(frame)
     )
     at = _page(site_by_trade, monkeypatch)
     handed_over.clear()
@@ -492,7 +492,7 @@ def test_the_csv_says_what_the_parts_are(site_by_trade, monkeypatch):
     """Contract: a file of trades alone would not say which task code they come from."""
     handed_over = []
     monkeypatch.setattr(
-        "xerscope.app.downloads.csv_download", lambda frame, *args, **options: handed_over.append(frame)
+        "xerscope.app.page.downloads.csv_download", lambda frame, *args, **options: handed_over.append(frame)
     )
     at = _page(site_by_trade, monkeypatch)
     handed_over.clear()

@@ -362,7 +362,7 @@ Tableau 9. Documents associés
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
 | Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
-| Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-apprecalculation_departurespy-debug-block-3) |
+| Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
 | Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
 | Formules 7 | [Formules, limites connues](formulas.md#7-known-limits) |
 | Standards | [Les standards dans xerscope](standards.md) (en anglais) : une section par standard, la comparaison des standards et les sources |
@@ -1360,7 +1360,7 @@ prédécesseur dans le même cas).
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour que P6 a calculée.
 - **Source** : xerscope.
-- **Code** : `app/recalculation_departures.py`, `departure_funnel`, `departures`.
+- **Code** : `app/debug/recalculation_departures.py`, `departure_funnel`, `departures`.
 - **Pour approfondir** : Formules 5.3.
 
 ## Journal des modifications

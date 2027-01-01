@@ -226,9 +226,9 @@ def test_a_refused_run_is_logged_with_its_reason(monkeypatch, tmp_path, caplog):
 # the app: without its own check, an open panel would outlive the limits of ADR-0031 ("Session
 # limits"). A poll is checked but is not an action, or an open page would never go idle (ASVS 7.3.1).
 FRAGMENTS = {
-    "baseline_window.baseline_dialog": "sign_in.checked",
-    "files_window._files_dialog": "sign_in.checked",
-    "loading._poll_load": "sign_in.polled",
+    "baseline.baseline_window.baseline_dialog": "sign_in.checked",
+    "files.files_window._files_dialog": "sign_in.checked",
+    "files.loading._poll_load": "sign_in.polled",
     "views.gantt.chart_and_task": "sign_in.checked",
     "views.health.show_check_sets": "sign_in.checked",
     "views.overview.poll_scores": "sign_in.polled",

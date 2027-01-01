@@ -21,24 +21,24 @@ from xerscope.analysis.updates.relationship_changes import (
     relationships_awaited,
 )
 from xerscope.app.access import sign_in
-from xerscope.app.activity_details import logic, recalculated_links, show_card
-from xerscope.app.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_activity_code
 from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
-from xerscope.app.baselines import baseline_for_checks
-from xerscope.app.cache import (
+from xerscope.app.baseline.baselines import baseline_for_checks
+from xerscope.app.page.activity_details import logic, recalculated_links, show_card
+from xerscope.app.page.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort
+from xerscope.app.page.cache import (
     memo,
     metric_result,
     project_point,
 )
-from xerscope.app.downloads import (
+from xerscope.app.page.downloads import (
     csv_download,
     sources_of,
 )
-from xerscope.app.gantt_drawing import drawing_to_send, send_again
-from xerscope.app.sets import show_steps
-from xerscope.app.state import (
+from xerscope.app.page.gantt_drawing import drawing_to_send, send_again
+from xerscope.app.page.sets import show_steps
+from xerscope.app.page.state import (
     checks_rule,
     compare_picker,
     go_to,
@@ -46,7 +46,7 @@ from xerscope.app.state import (
     require_store,
     snapshot_picker,
 )
-from xerscope.app.task_panel import chain_request, show_history, show_trail, task_from_row_id
+from xerscope.app.page.task_panel import chain_request, show_history, show_trail, task_from_row_id
 from xerscope.viz import categorise, gantt_data, gantt_rows, logic_graph_data
 from xerscope.viz.gantt import CATEGORY_ORDER, open_row_ids
 from xerscope.viz.task_sheet import task_sheet
@@ -429,7 +429,7 @@ def picked_task() -> str | None:
 
 
 def _is_held(key: tuple) -> bool:
-    """Whether the session already holds this analysis (app/cache.py: memo, of the analyses that read no baseline)."""
+    """Whether the session already holds this analysis (page/cache.py: memo, of the analyses that read no baseline)."""
     return memo(key, lambda: None, keep=False, baseline=False) is not None
 
 

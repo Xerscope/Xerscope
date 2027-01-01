@@ -82,7 +82,7 @@ def test_the_debug_table_names_the_baseline_of_each_update_by_its_name_and_proje
     """Debug block 5, ``baseline_used_table``: one row per update, the baseline as Maintain Baselines names
     it, "name (Project ID)", the Project ID alone when the file holds no other name, "none" without one.
     The anonymous download keeps the kind and dates, not the file, the name or the sentence."""
-    from xerscope.app.xml_baselines import baseline_used_table
+    from xerscope.app.baseline.xml_baselines import baseline_used_table
 
     named = _baseline(_with_project_nodes(two_projects()))
     bare = _baseline(two_projects())

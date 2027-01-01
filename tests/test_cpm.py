@@ -884,7 +884,7 @@ def test_comparison_reads_whole_columns_never_one_cell_at_a_time(monkeypatch):
 def test_comparison_is_built_once_per_snapshot_for_int01_and_debug(comparisons):
     from xerscope.analysis.quality.integrity import int_01_recalculated
     from xerscope.analysis.quality.rules import AnalysisContext
-    from xerscope.app.diagnostic import recalculation_table
+    from xerscope.app.debug.diagnostic import recalculation_table
 
     s = _stored_snapshot()
     first = compare_with_stored(s)

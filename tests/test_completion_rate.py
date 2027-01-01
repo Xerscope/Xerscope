@@ -557,7 +557,7 @@ def csv_given(monkeypatch) -> list[tuple[pd.DataFrame, str]]:
     """The tables handed over as CSV with their file names, filled as the page is drawn."""
     given = []
     monkeypatch.setattr(
-        "xerscope.app.downloads.csv_download", lambda frame, name, *args, **options: given.append((frame, name))
+        "xerscope.app.page.downloads.csv_download", lambda frame, name, *args, **options: given.append((frame, name))
     )
     return given
 

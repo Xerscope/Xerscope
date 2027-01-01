@@ -52,8 +52,8 @@ def test_an_anonymizer_is_not_served_for_a_baseline_file_replaced_under_the_same
     under the same name is other text, so the anonymizer of the old one does not serve it."""
     from xerkit import todo, xer_text
 
-    from xerscope.app import downloads
     from xerscope.app.base import session
+    from xerscope.app.page import downloads
 
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
     update = xer_text([todo("A1")]).encode()
@@ -160,7 +160,7 @@ def test_every_file_gone_from_the_folder_is_named(tmp_path, sample_dir, monkeypa
 def test_a_file_gone_between_the_listing_and_its_reading_does_not_crash_the_page(tmp_path, sample_dir, monkeypatch):
     """The folder is listed, then each file is read: a file removed in between (os.stat fails) is
     named, as one gone before the listing."""
-    from xerscope.app import files_window, loading
+    from xerscope.app.files import files_window, loading
 
     files = _folder_of(tmp_path, sample_dir, 2)
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
@@ -232,7 +232,7 @@ def test_a_check_that_errors_is_counted_as_an_error_not_as_not_applicable(app, m
 def bad_lexicon(tmp_path, monkeypatch):
     """XERSCOPE_LEXICON names a folder with a malformed file beside a valid one (no lexicon ships with
     the package); the lexicon is read once per process, so it is read again for this test and after it."""
-    from xerscope.app import loading
+    from xerscope.app.files import loading
 
     folder = tmp_path / "lexicon"
     (folder / "curated").mkdir(parents=True)
@@ -248,7 +248,7 @@ def bad_lexicon(tmp_path, monkeypatch):
 def test_lexicon_load_errors_show_on_the_debug_page_of_every_session(sample_dir, monkeypatch):
     """A malformed lexicon file is skipped, and said so on the Debug page, in each session (the
     lexicon is loaded once for the process, not once per session)."""
-    from xerscope.app.loading import lexicon
+    from xerscope.app.files.loading import lexicon
 
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
@@ -284,7 +284,7 @@ def test_a_check_note_holding_an_activity_id_is_shown_literally_in_the_calculati
     assert result.status == status and LINK_ID in result.note
 
     def page(result, explanation):
-        from xerscope.app.explanation_panel import show_calculation
+        from xerscope.app.page.explanation_panel import show_calculation
 
         show_calculation(result, explanation)
 

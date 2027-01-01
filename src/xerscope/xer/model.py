@@ -533,7 +533,7 @@ FILE_PROJECT_COLUMNS = [
 ]  # fmt: skip
 # Project settings carried along with the rows above, as stored, None when the file has no such
 # column, except the two FILE_PROJECT_COLUMNS among them, blank as the baseline resolution reads
-# them (Debug block 11; no KPI reads the others). What each one is: app/diagnostic.py, SETTINGS_MEANING.
+# them (Debug block 11; no KPI reads the others). What each one is: app/debug/diagnostic.py, SETTINGS_MEANING.
 PROJECT_SETTING_COLUMNS = [
     "use_project_baseline_flag", "sum_base_proj_id", "baselines_to_export", "baseline_names_to_export",
     "def_complete_pct_type", "add_act_remain_flag", "act_this_per_link_flag", "act_pct_link_flag",

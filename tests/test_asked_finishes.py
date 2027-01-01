@@ -408,7 +408,7 @@ def test_the_csv_holds_the_tasks_of_the_part_picked(two_updates, monkeypatch):
     """Contract: the file handed over is the table shown, here the 2 tasks of ELE."""
     handed_over = []
     monkeypatch.setattr(
-        "xerscope.app.downloads.csv_download", lambda frame, *args, **options: handed_over.append(frame)
+        "xerscope.app.page.downloads.csv_download", lambda frame, *args, **options: handed_over.append(frame)
     )
     at = _page(two_updates, monkeypatch)
     at.selectbox(key="pace_grouping").set_value("Trade").run()

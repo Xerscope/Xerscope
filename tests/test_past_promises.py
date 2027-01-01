@@ -776,7 +776,7 @@ def test_the_csv_names_every_update_it_was_read_from(sample_dir, monkeypatch):
     done."""
     handed_over = []
     monkeypatch.setattr(
-        "xerscope.app.downloads.csv_download",
+        "xerscope.app.page.downloads.csv_download",
         lambda frame, *args, **options: handed_over.append((frame, options.get("sources"))),
     )
     _page(sample_dir, monkeypatch)

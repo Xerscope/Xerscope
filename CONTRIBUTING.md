@@ -53,11 +53,11 @@ before touching `analysis/schedule/cpm.py` or `xer/calendar.py`, and
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
    and formatted once in `app/base/columns.py` (`COLUMNS`), never renamed in a page; a funnel is shown
-   with `app/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
+   with `app/page/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
    with `state.snapshot_picker` (one choice for the session), figures go through `ui.kpis`
    with their formulas and their fixed help in `analysis/readings.py` (`KPI_FORMULAS`, `KPI_HELP`), a section
    heading through `ui.section` with its caption there (`SECTION_CAPTIONS`), tables through `ui.table`,
-   downloads through `downloads.csv_download` (`app/downloads.py`); a chart is built from the helpers of
+   downloads through `downloads.csv_download` (`app/page/downloads.py`); a chart is built from the helpers of
    `viz/charts.py` (`_line`, `_with_house_style`, `_widen_dates`, `SERIES`, `STATUS`). A
    filter written by hand where a named step exists, or a second copy of a helper, is a
    defect of the change even when its numbers are right; so is a chart or a table that
@@ -227,18 +227,6 @@ runs the script against the base of the pull request and fails on a definition t
 job runs on no other pull request (an ordinary change differs by design) and never with
 `--ignore-docstrings`. The label is read when a run starts: set it when opening the pull
 request, or push again (or re-run the workflow) after adding it.
-
-**Moving a module.** `uv run python scripts/move_modules.py old=new …` moves a module or a
-package of `src/xerscope` and rewrites what names it: the `from` imports, a relative one staying
-relative, then its dotted name and its path in every tracked text file (a patched name in a test,
-a key of a baseline, a line of the documentation). `old` and `new` are dotted names below
-`xerscope` (`analysis.rain_days=analysis.weather.rain_days`); `--doc package=docstring` gives
-the docstring of a package the move creates. The changelog, the decision records, the generated
-files and the golden files are left as they are. What the script cannot decide is printed for a
-reader: a file named without its folder, an old path followed by a dot and a name, an import kept
-in a string, a moved module that reads `__file__`. It stages what it changed and commits nothing;
-the same command on a later `main` makes the same move again, so a branch that waited is made anew
-instead of merged.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,

@@ -1,1 +1,1 @@
-"""What the pages share and the sections they are made of (ADR-0049)."""
+"""What the pages share: the store they read, the panels, the downloads."""

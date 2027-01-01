@@ -148,7 +148,7 @@ def test_no_guid_warning_when_nothing_is_renumbered(tmp_path, monkeypatch):
 
 
 def test_the_debug_table_names_the_pairs_against_the_baseline_and_the_previous_update():
-    from xerscope.app.diagnostic import renumbered_table
+    from xerscope.app.debug.diagnostic import renumbered_table
 
     week1 = snap([todo("A", guid="g1"), todo("B", guid="g2")], data_date="2026-03-02 08:00")
     week2 = snap([todo("A", guid="g1"), todo("B2", guid="g2")], data_date="2026-03-09 08:00")
