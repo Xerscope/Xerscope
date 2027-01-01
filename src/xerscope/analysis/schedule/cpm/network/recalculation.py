@@ -131,11 +131,7 @@ class Recalculation:
             activity.delay_minutes = delay_hr * 60
             activity.file_minutes = activity.remaining_hr * 60 + activity.delay_minutes
             if self.base is not None and activity.code in extra_hours:
-                activity.is_delayed_from_base = True
-                # the duration an expected finish set in ``base``: the delay adds to the work as it was placed
-                held_hr = self.base.frame.at[activity.code, "rem_override_hr"]
-                if pd.notna(held_hr):
-                    activity.file_minutes = float(held_hr) * 60 + activity.delay_minutes
+                _delay_from(self.base, activity)
 
     def _check_remaining_durations(self) -> None:
         """Refuse a remaining duration the engine cannot place; warn of the negative ones, read as 0.
@@ -238,6 +234,14 @@ class Recalculation:
                 f"{len(lacking)} resource-dependent tasks without a driving assignment that has a "
                 f"duration, scheduled on their task calendar: {lacking[:5]}"
             )
+
+
+def _delay_from(base: Schedule, activity: Activity) -> None:
+    """Delay an activity from the duration an expected finish set in ``base``: the delay adds to the work as placed."""
+    activity.is_delayed_from_base = True
+    held_hr = base.frame.at[activity.code, "rem_override_hr"]
+    if pd.notna(held_hr):
+        activity.file_minutes = float(held_hr) * 60 + activity.delay_minutes
 
 
 def _first_date_to_schedule(snapshot: Snapshot, warnings: list[str]) -> pd.Timestamp:

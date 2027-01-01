@@ -96,10 +96,10 @@ def _plans_kept(known: set[tuple]) -> PlansRead:
         if not is_known:
             plan = held.baseline.snapshot
             name = f"{plan.project_code} ({project_id}) · used for {ui.fmt_date(update.data_date)}"
-            yield name, ("kept", file, content, project_id), partial(_same, plan)
+            yield name, ("kept", file, content, project_id), partial(_already_read, plan)
 
 
-def _same(plan: Snapshot) -> Snapshot:
+def _already_read(plan: Snapshot) -> Snapshot:
     return plan
 
 

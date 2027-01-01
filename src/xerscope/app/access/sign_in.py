@@ -133,8 +133,8 @@ class Registry:
     def is_ended(self, sub: str, signed_in: int) -> bool:
         """Return whether this sign-in was ended. The caller holds the lock."""
         limit = self.not_before.get(sub)
-        too_old = limit is not None and signed_in < limit.time and signed_in != limit.kept
-        return too_old or (sub, signed_in) in self.ended
+        is_too_old = limit is not None and signed_in < limit.time and signed_in != limit.kept
+        return is_too_old or (sub, signed_in) in self.ended
 
 
 REGISTRY = Registry()  # one per process: every Streamlit session of the app shares it

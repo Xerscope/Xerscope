@@ -103,16 +103,11 @@ def near_spellings_from(found: Terms) -> dict[str, list[tuple[str, str]]]:
     that its groups do not already join (a plural is one letter apart too), sorted; a column with no
     pair is left out."""
     pairs: dict[str, list[tuple[str, str]]] = {}
-    for column in GROUPED:
-        if column not in found:
-            continue
+    for column in found.keys() & GROUPED:
         joined = [set(group) for group in group_words(*found[column])]
-        near = [
-            pair for pair in _near_spellings(found[column][0]) if not any(group.issuperset(pair) for group in joined)
-        ]
-        if near:
-            pairs[column] = sorted(near)
-    return pairs
+        near = _near_spellings(found[column][0])
+        pairs[column] = sorted(pair for pair in near if not any(group.issuperset(pair) for group in joined))
+    return {column: pairs[column] for column in GROUPED if pairs.get(column)}
 
 
 def group_words(words: set[str], abbreviated: AbstractSet[str] = frozenset()) -> list[list[str]]:
@@ -187,11 +182,11 @@ def load_variants(*dirs: str | Path) -> dict[str, list[list[str]]]:
     lexicon build`` wrote and the company reviewed), per column; a bad file is skipped
     (``load_lexicon`` names it)."""
     found: dict[str, list[list[str]]] = {}
-    for _, data in _files_read(dirs):
-        for table in tables(data, "group"):
-            words = words_of(table)
-            if words is not None and table.get("column") in GROUPED:
-                found.setdefault(table["column"], []).append([word for word in words if isinstance(word, str)])
+    groups = [group for _, data in _files_read(dirs) for group in tables(data, "group")]
+    for group in groups:
+        words = words_of(group)
+        if words is not None and group.get("column") in GROUPED:
+            found.setdefault(group["column"], []).append([word for word in words if isinstance(word, str)])
     return found
 
 
@@ -213,12 +208,20 @@ def load_refusals(*dirs: str | Path) -> tuple[list[tuple[str, frozenset[str]]], 
     refusals: list[tuple[str, frozenset[str]]] = []
     errors: list[str] = []
     for file_name, data in _files_read(dirs):
-        errors += _groups_of_no_column(file_name, data)
-        for number, table in enumerate(tables(data, "refuse"), start=1):
-            words = frozenset(fold(word) for word in words_of(table) or [] if isinstance(word, str) and fold(word))
-            if len(words) < 2 or table.get("column") not in GROUPED:
-                errors.append(f"{file_name}: refuse #{number} needs a column and two words or more")
-                continue
+        read, unusable = _refusals_of(file_name, data)
+        refusals += read
+        errors += _groups_of_no_column(file_name, data) + unusable
+    return refusals, errors
+
+
+def _refusals_of(file_name: str, data: dict) -> tuple[list[tuple[str, frozenset[str]]], list[str]]:
+    """Return the refusals of one file, and the tables that cannot apply, named."""
+    refusals, errors = [], []
+    for number, table in enumerate(tables(data, "refuse"), start=1):
+        words = frozenset(fold(word) for word in words_of(table) or [] if isinstance(word, str) and fold(word))
+        if len(words) < 2 or table.get("column") not in GROUPED:
+            errors.append(f"{file_name}: refuse #{number} needs a column and two words or more")
+        else:
             refusals.append((table["column"], words))
     return refusals, errors
 

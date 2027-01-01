@@ -267,9 +267,10 @@ FIRST_SCREEN = (
 FIRST_SCREEN_LOCKED = "Load the weekly XER exports of the server's data folder from the sidebar's Files line."
 
 
-def _first_screen() -> str:
-    """Return what the pages say while nothing is read."""
-    return FIRST_SCREEN_LOCKED if data_locked() else FIRST_SCREEN
+def _show_page_title() -> None:
+    title = _page_title()
+    if title:
+        st.title(title)
 
 
 def require_store() -> SnapshotStore:
@@ -284,19 +285,15 @@ def require_store() -> SnapshotStore:
         ui.notices([ui.Notice(sentence, "The page draws once every file is read.", "info")])
         st.stop()
     if store is not None and not st.session_state.get(BASELINE_SET):
-        title = _page_title()
-        if title:
-            st.title(title)
+        _show_page_title()
         sentence = f"{files_and_projects_label(store)} read. Choose the baseline, then Done."
         why = "The sidebar's Baseline line opens the window again. The pages are computed once, against that baseline."
         ui.notices([ui.Notice(sentence, why, "info")])
         st.stop()
     if store is None:
-        title = _page_title()
-        if title:
-            st.title(title)
+        _show_page_title()
         ui.show_read_errors(st)
-        st.info(_first_screen())
+        st.info(FIRST_SCREEN_LOCKED if data_locked() else FIRST_SCREEN)
         st.stop()
     return store
 

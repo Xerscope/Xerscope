@@ -112,11 +112,8 @@ class LeakCheck(Session):
 
     def _code_inside(self, value: str) -> str | None:
         """Where the original code found inside ``value`` came from ("Activity C3050", "XA69C305070C59")."""
-        for start in range(len(value)):
-            for end in range(start + 3, len(value) + 1):
-                if value[start:end] in self.original_codes:
-                    return self.secrets_[value[start:end]]
-        return None
+        parts = (value[start:end] for start in range(len(value)) for end in range(start + 3, len(value) + 1))
+        return next((self.secrets_[part] for part in parts if part in self.original_codes), None)
 
     def names_in(self, texts: Iterable[str]) -> list[list[str]]:
         """Return, for each of the hand-typed ``texts``, its words that name something of the files, as typed.

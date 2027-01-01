@@ -147,11 +147,16 @@ def likeliest(asked: Asked, population: Population) -> dict[int, str | None]:
     masks = _Masks(population)
     sure = [slot for slot in asked.slots if not slot.is_guess]
     undecided: dict[int, str | None] = {slot.at: None for slot in asked.slots}
-    for let_go in _periods_let_go(sure):
-        for picks in _combinations([slot for slot in sure if slot not in let_go]):
-            if picks and _kept(asked, picks, masks).any():
-                return undecided | picks
+    for picks in _choices_tried(sure):
+        if picks and _kept(asked, picks, masks).any():
+            return undecided | picks
     return undecided | {slot.at: slot.readings[0].label for slot in sure}
+
+
+def _choices_tried(sure: list[Slot]) -> Iterator[dict[int, str | None]]:
+    """Yield the readings to try together, those of every slot first, then with periods let go."""
+    for let_go in _periods_let_go(sure):
+        yield from _combinations([slot for slot in sure if slot not in let_go])
 
 
 def funnel_of(asked: Asked, picks: Picks, population: Population) -> Funnel:

@@ -1028,7 +1028,7 @@ def show_figures(update: Update, wbs: Wbs) -> None:
 def branch_cards(node: pd.Series, current: str) -> list[tuple]:
     """Return the cards read from the roll-up of the node."""
     finish_change = None if pd.isna(node["finish_variance_wd"]) else f"{node['finish_variance_wd']:+.1f} wd vs BL"
-    left_out = f"; {node['outside_bl']} task(s) not in the baseline left out" if node["outside_bl"] else ""
+    left_out = f"; {counted(node['outside_bl'], 'task')} not in the baseline left out" if node["outside_bl"] else ""
     return [
         (
             "Forecast finish",

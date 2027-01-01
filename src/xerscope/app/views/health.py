@@ -452,9 +452,9 @@ def show_report_comparison(results, standard) -> None:
         compared = compare_counts(got, edited)
         if compared.empty:
             return
-        bad = mismatch_count(compared)
-        if bad:
-            st.error(f"{bad} of {len(compared)} checks differ from the report", icon=":material/error:")
+        different = mismatch_count(compared)
+        if different:
+            st.error(f"{different} of {len(compared)} checks differ from the report", icon=":material/error:")
         else:
             st.success(f"All {len(compared)} checks match the report", icon=":material/check_circle:")
         ui.table(
@@ -485,6 +485,17 @@ def read_upload_before_the_picker() -> None:
         load_uploaded_standard(st.session_state.get("std_upload"))
 
 
+def show_upload_outcome(upload) -> None:
+    """Say that the standard uploaded is loaded, or why it is refused."""
+    try:
+        message = load_uploaded_standard(upload)
+    except (ValueError, UnicodeDecodeError) as error:
+        st.error(ui.md_text(error))
+        return
+    if message:
+        st.success(message)
+
+
 def show_own_standard() -> None:
     with st.expander("Use your own standard"):
         st.markdown(
@@ -508,13 +519,7 @@ def show_own_standard() -> None:
             "built-in id is refused. Use it to run your company's checks; the folder given to "
             "`xerscope app --standards` does the same for every session.",
         )
-        try:
-            message = load_uploaded_standard(upload)
-        except (ValueError, UnicodeDecodeError) as exc:
-            st.error(ui.md_text(exc))
-        else:
-            if message:
-                st.success(message)
+        show_upload_outcome(upload)
         for error in st.session_state.get("standard_errors", []):
             st.error(ui.md_text(error))
 

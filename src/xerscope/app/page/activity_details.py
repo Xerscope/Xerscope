@@ -23,6 +23,8 @@ from xerscope.xer.model import PCT_COMPLETE_TYPE, RSRC_TYPE, TASK_TYPE
 # on, Finish on or before, Mandatory start / finish); P6-02 counts a narrower set. The label says which.
 HARD_CONSTRAINT_LABEL = "Hard constraint (DCMA-05 set)"
 
+CardSection = tuple[str, list[tuple[str, str]]]  # a title and its lines: a label, its value
+
 RELATIONSHIP_SIDES = ("Predecessor", "Successor")  # the values of logic()'s "relationship" column
 RELATIONSHIP_TITLES = ("Predecessors", "Successors")
 
@@ -57,76 +59,90 @@ def task_rows(snapshot, task_code: str) -> pd.DataFrame:
     return activities[activities["task_code"] == task_code]
 
 
-def card_sections(snapshot, task: pd.Series) -> list[tuple[str, list[tuple[str, str]]]]:
+def card_sections(snapshot, task: pd.Series) -> list[CardSection]:
     """Return the activity's properties as P6 stores them, grouped as in P6's Activity Details.
 
     Each value is read from the snapshot's columns (no value is recomputed here).
     """
-    calendars = snapshot.calendars.set_index("clndr_id") if not snapshot.calendars.empty else pd.DataFrame()
-    calendar = "–"
-    if task["clndr_id"] in calendars.index:
-        row = calendars.loc[task["clndr_id"]]
-        hours = "" if pd.isna(task["hours_per_day"]) else f" · {task['hours_per_day']:g} h/day"
-        calendar = f"{_text(row.get('clndr_name'))}{hours}"
-    wbs = snapshot.wbs
-    wbs_names = dict(zip(wbs["wbs_id"], wbs["wbs_name"], strict=True)) if "wbs_name" in wbs else {}
-    codes = snapshot.task_codes[snapshot.task_codes["task_code"] == task["task_code"]]
-    code_text = []
-    for code_type, code_id in zip(codes["code_type"], codes["code_id"], strict=True):
-        code_text.append(f"{code_type}: {snapshot.code_paths(code_type).get(code_id, code_id)}")
     return [
-        (
-            "Identity",
-            [
-                ("Task ID", _text(task["task_code"])),
-                ("Task name", _text(task["task_name"])),
-                ("WBS", f"{_text(task['wbs_code'])} · {_text(wbs_names.get(task['wbs_id']))}"),
-                ("Task type", TASK_TYPE.get(task["task_type"], _text(task["task_type"]))),
-                ("% complete type", PCT_COMPLETE_TYPE.get(task["complete_pct_type"], _text(task["complete_pct_type"]))),
-                ("Calendar", calendar),
-                ("Activity codes", " · ".join(code_text) or "–"),
-            ],
-        ),
-        (
-            "Status",
-            [
-                ("Status", _text(task["status"])),
-                ("% complete", ui.fmt_number(task["pct_complete"], "{:.1f} %")),
-                ("Original duration", ui.fmt_number(task["original_d"], "{:.1f} wd")),
-                ("Remaining duration", ui.fmt_number(task["remaining_d"], "{:.1f} wd")),
-                ("Total float", ui.fmt_number(task["total_float_d"], "{:.1f} wd")),
-                ("Free float", ui.fmt_number(task["free_float_d"], "{:.1f} wd")),
-                ("Critical", _yes(task["is_critical"])),
-                ("Longest path", _yes(task["on_longest_path"])),
-            ],
-        ),
-        (
-            "Dates",
-            [
-                ("Start", _when(task["start"])),
-                ("Finish", _when(task["finish"])),
-                ("Actual start", _when(task["act_start_date"])),
-                ("Actual finish", _when(task["act_end_date"])),
-                ("Early start", _when(task["early_start_date"])),
-                ("Early finish", _when(task["early_end_date"])),
-                ("Late start", _when(task["late_start_date"])),
-                ("Late finish", _when(task["late_end_date"])),
-                ("Planned start", _when(task["target_start_date"])),
-                ("Planned finish", _when(task["target_end_date"])),
-            ],
-        ),
-        (
-            "Constraints",
-            [
-                ("Primary constraint", _constraint_cell(task["cstr_type"], task["cstr_date"])),
-                ("Secondary constraint", _constraint_cell(task["cstr_type2"], task["cstr_date2"])),
-                (HARD_CONSTRAINT_LABEL, _yes(task["has_hard_constraint"])),
-            ],
-        ),
+        ("Identity", _identity_rows(snapshot, task)),
+        ("Status", _status_rows(task)),
+        ("Dates", _date_rows(task)),
+        ("Constraints", _constraint_rows(task)),
     ]
 
 
-def card_html(sections: list[tuple[str, list[tuple[str, str]]]]) -> str:
+def _identity_rows(snapshot, task: pd.Series) -> list[tuple[str, str]]:
+    wbs = snapshot.wbs
+    wbs_names = dict(zip(wbs["wbs_id"], wbs["wbs_name"], strict=True)) if "wbs_name" in wbs else {}
+    return [
+        ("Task ID", _text(task["task_code"])),
+        ("Task name", _text(task["task_name"])),
+        ("WBS", f"{_text(task['wbs_code'])} · {_text(wbs_names.get(task['wbs_id']))}"),
+        ("Task type", TASK_TYPE.get(task["task_type"], _text(task["task_type"]))),
+        ("% complete type", PCT_COMPLETE_TYPE.get(task["complete_pct_type"], _text(task["complete_pct_type"]))),
+        ("Calendar", _calendar_cell(snapshot, task)),
+        ("Activity codes", _codes_cell(snapshot, task["task_code"])),
+    ]
+
+
+def _calendar_cell(snapshot, task: pd.Series) -> str:
+    """Return the name of the activity's calendar and its hours per day; a dash when the file does not hold it."""
+    calendars = snapshot.calendars
+    if calendars.empty or task["clndr_id"] not in set(calendars["clndr_id"]):
+        return ui.MISSING
+    calendar = calendars.set_index("clndr_id").loc[task["clndr_id"]]
+    hours = "" if pd.isna(task["hours_per_day"]) else f" · {task['hours_per_day']:g} h/day"
+    return f"{_text(calendar.get('clndr_name'))}{hours}"
+
+
+def _codes_cell(snapshot, task_code: str) -> str:
+    """Return the activity codes assigned, "type: value" each; a dash without any."""
+    codes = snapshot.task_codes[snapshot.task_codes["task_code"] == task_code]
+    assigned = [
+        f"{code_type}: {snapshot.code_paths(code_type).get(code_id, code_id)}"
+        for code_type, code_id in zip(codes["code_type"], codes["code_id"], strict=True)
+    ]
+    return " · ".join(assigned) or ui.MISSING
+
+
+def _status_rows(task: pd.Series) -> list[tuple[str, str]]:
+    return [
+        ("Status", _text(task["status"])),
+        ("% complete", ui.fmt_number(task["pct_complete"], "{:.1f} %")),
+        ("Original duration", ui.fmt_number(task["original_d"], "{:.1f} wd")),
+        ("Remaining duration", ui.fmt_number(task["remaining_d"], "{:.1f} wd")),
+        ("Total float", ui.fmt_number(task["total_float_d"], "{:.1f} wd")),
+        ("Free float", ui.fmt_number(task["free_float_d"], "{:.1f} wd")),
+        ("Critical", _yes(task["is_critical"])),
+        ("Longest path", _yes(task["on_longest_path"])),
+    ]
+
+
+def _date_rows(task: pd.Series) -> list[tuple[str, str]]:
+    return [
+        ("Start", _when(task["start"])),
+        ("Finish", _when(task["finish"])),
+        ("Actual start", _when(task["act_start_date"])),
+        ("Actual finish", _when(task["act_end_date"])),
+        ("Early start", _when(task["early_start_date"])),
+        ("Early finish", _when(task["early_end_date"])),
+        ("Late start", _when(task["late_start_date"])),
+        ("Late finish", _when(task["late_end_date"])),
+        ("Planned start", _when(task["target_start_date"])),
+        ("Planned finish", _when(task["target_end_date"])),
+    ]
+
+
+def _constraint_rows(task: pd.Series) -> list[tuple[str, str]]:
+    return [
+        ("Primary constraint", _constraint_cell(task["cstr_type"], task["cstr_date"])),
+        ("Secondary constraint", _constraint_cell(task["cstr_type2"], task["cstr_date2"])),
+        (HARD_CONSTRAINT_LABEL, _yes(task["has_hard_constraint"])),
+    ]
+
+
+def card_html(sections: list[CardSection]) -> str:
     """Return the card's markup; every label and value is escaped (they come from the XER file)."""
     blocks = []
     for title, items in sections:

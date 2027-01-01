@@ -18,15 +18,10 @@ def checked_counts(typed: pd.DataFrame) -> pd.DataFrame:
 
     Raises ValueError naming the check and the column of the first cell that is not a count.
     """
-    counts = typed[["id", "found", "total"]].fillna("").apply(_stripped)
+    counts = typed[["id", "found", "total"]].fillna("").apply(lambda cells: cells.str.strip())
     for column in ("found", "total"):
         counts[column] = _whole_numbers(counts, column)
     return counts
-
-
-def _stripped(cells: pd.Series) -> pd.Series:
-    """Return the cells without the spaces around them."""
-    return cells.str.strip()
 
 
 def _whole_numbers(counts: pd.DataFrame, column: str) -> pd.Series:

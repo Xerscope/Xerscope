@@ -13,7 +13,7 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.base import ui
-from xerscope.app.base.session import ANONYMISED, HELD_DOWNLOADS, PREPARE_LABEL
+from xerscope.app.base.session import ANONYMISED, HELD_DOWNLOADS, PREPARE_LABEL, counted
 from xerscope.app.baseline.baseline_file import baseline_files_tag, baseline_items
 from xerscope.export import csv_bytes
 from xerscope.xer import RawXer, Snapshot, XerError, is_pmxml
@@ -81,7 +81,7 @@ def anonymizer(
     if not prepare:
         return None
     key = session.setdefault("_anon_key", secrets.token_bytes(32))
-    with st.spinner(f"Reading {len(wanted)} file(s) for the anonymized downloads…"):
+    with st.spinner(f"Reading {counted(len(wanted), 'file')} for the anonymized downloads…"):
         anonymous = Anonymizer.from_raws(
             (raw for name, data in items if name in wanted for raw in source_raws(name, data)), key=key
         )
@@ -198,7 +198,7 @@ def download(
         PREPARE_LABEL,
         icon=":material/visibility_off:",
         key=f"prepare:{prepare_key or key or file_name}",
-        help="Reads the file(s) of this download again to give them new codes. The codes are the same "
+        help="Reads the files of this download again to give them new codes. The codes are the same "
         "in every download of the session.",
     ):
         fetched = fetch(st.session_state, plain, anonymised, sources, prepare=True)

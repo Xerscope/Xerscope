@@ -22,6 +22,7 @@ note says why.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from itertools import product
 
 import pandas as pd
 
@@ -326,16 +327,17 @@ def _judged_constraints(snapshot: Snapshot, activities: pd.DataFrame, dates: pd.
         "finish": activities["task_code"].map(dates["ef"]),
     }
     findings = _ConstraintFindings()
-    for type_column, date_column in CONSTRAINT_COLUMNS:
-        for constraint_type, constraint in CONSTRAINT_RULES.items():
-            applies = (activities[type_column] == constraint_type) & activities[date_column].notna()
-            if constraint.side == "start":
-                applies &= ~activities["is_started"]  # a start that happened is no longer constrained
-            asked = _DatesAsked(constraint, activities[date_column], early_dates[constraint.side])
-            is_met = _is_constraint_met(snapshot, activities["clndr_id"], asked)
-            findings.constrained |= set(activities.loc[applies, "task_code"])
-            broken = activities.index[applies & ~is_met.fillna(False)]
-            _record_unmet(findings, activities.loc[broken, "task_code"], asked)
+    for (type_column, date_column), (constraint_type, constraint) in product(
+        CONSTRAINT_COLUMNS, CONSTRAINT_RULES.items()
+    ):
+        applies = (activities[type_column] == constraint_type) & activities[date_column].notna()
+        if constraint.side == "start":
+            applies &= ~activities["is_started"]  # a start that happened is no longer constrained
+        asked = _DatesAsked(constraint, activities[date_column], early_dates[constraint.side])
+        is_met = _is_constraint_met(snapshot, activities["clndr_id"], asked)
+        findings.constrained |= set(activities.loc[applies, "task_code"])
+        broken = activities.index[applies & ~is_met.fillna(False)]
+        _record_unmet(findings, activities.loc[broken, "task_code"], asked)
     return findings
 
 

@@ -447,6 +447,7 @@ title = "Export for Power BI"
 section = "Reports"
 question = "Which tables go to Power BI?"
 panels = [
+    "app.base.session",
     "app.base.ui",
     "app.baseline.baseline_file",
     "app.page.cache",

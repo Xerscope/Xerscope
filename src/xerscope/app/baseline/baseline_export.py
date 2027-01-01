@@ -16,7 +16,7 @@ from xerscope.analysis.schedule.baseline_resolution import (
     suggested_candidate,
     undecided_candidates,
 )
-from xerscope.app.base.session import cached_pmxml_index, content_sha256, parsed_snapshot
+from xerscope.app.base.session import cached_pmxml_index, content_sha256, parsed_snapshot, session_cache
 from xerscope.app.baseline.baseline_file import separate_items
 from xerscope.app.baseline.xml_baselines import export_of, same_date_versions
 from xerscope.xer import Snapshot, XerError, is_pmxml
@@ -104,14 +104,14 @@ def resolution_of(snapshot: Snapshot) -> Resolution | None:
         return None
     export = baseline_export()
     projects = tuple((update.source, update.project_id, update.file_baseline.proj_id) for update in store)
-    key = (st.session_state.get("signature"), projects, None if export is None else content_sha256(export[1]))
-    kept = st.session_state.get("_resolutions")
-    if kept is None or kept[0] != key:
-        found = resolutions(store, export_contents())
-        kept = (key, {update.source: one for update, one in zip(store, found, strict=True)})
-        st.session_state["_resolutions"] = kept
+    identity = (st.session_state.get("signature"), projects, None if export is None else content_sha256(export[1]))
+    found = session_cache("_resolutions", identity)
+    if not found:
+        found.update(
+            {update.source: one for update, one in zip(store, resolutions(store, export_contents()), strict=True)}
+        )
         st.session_state["_export_read_errors"] = {}  # the baselines of another export, or another series
-    return kept[1].get(snapshot.source)
+    return found.get(snapshot.source)
 
 
 def _export_baseline(export: tuple[str, bytes | DiskFile, PmxmlIndex], object_id: str) -> Baseline:
@@ -159,20 +159,18 @@ def export_contents() -> Export | None:
     if export is None:
         return None
     name, data, index = export
-    key = (name, content_sha256(data))
-    kept = st.session_state.get("_export_contents")
-    if kept is None or kept[0] != key:
-        kept = (key, export_of(name, data, index, functools.partial(parsed_snapshot, name, data)))
-        st.session_state["_export_contents"] = kept
-    return kept[1]
+    cache = session_cache("_export_contents", (name, content_sha256(data)))
+    if "export" not in cache:
+        cache["export"] = export_of(name, data, index, functools.partial(parsed_snapshot, name, data))
+    return cache["export"]
 
 
 def baseline_export_or_error() -> tuple[tuple[str, bytes | DiskFile, PmxmlIndex] | None, str]:
     """Return ``baseline_export`` and, when the export in use cannot be read, why (blank otherwise)."""
-    for name, data in separate_items(st.session_state):
-        if is_pmxml(data):
-            try:
-                return (name, data, cached_pmxml_index(name, data)), ""
-            except XerError as exc:
-                return None, str(exc)
-    return None, ""
+    source = next((item for item in separate_items(st.session_state) if is_pmxml(item[1])), None)
+    if source is None:
+        return None, ""
+    try:
+        return (*source, cached_pmxml_index(*source)), ""
+    except XerError as error:
+        return None, str(error)

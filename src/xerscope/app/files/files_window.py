@@ -141,6 +141,15 @@ def _folder_files(root: Path) -> list[Path]:
     return files
 
 
+def _is_ticked_in_box(
+    name: str, header: FileHeader | str, refusal: str | None, key: str, is_ticked: bool, size: str = ""
+) -> bool:
+    """Show the tick box of one file and say whether it is ticked; disabled when ``refusal`` says why it cannot be."""
+    label, details = _describe_file(name, header, refusal)
+    details += size
+    return st.checkbox(label, value=is_ticked, key=key, help=details, disabled=refusal is not None)
+
+
 def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     """Show one tick box per XER file of ``folder`` and return the names ticked.
 
@@ -170,12 +179,12 @@ def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> t
     draft.refused.update(_refused_by_file([(name, "") for name in names], refusals))
     draft.listed += len(names)
     _select_all_line(keys, first_of_each_date(names, headers), folder_id, chosen)
-    picked = []
     with st.container(key="files_list_folder"):
-        for name, header, refusal in zip(names, headers, refusals, strict=True):
-            label, details = _describe_file(name, header, refusal)
-            if st.checkbox(label, value=name in chosen, key=keys[name], help=details, disabled=refusal is not None):
-                picked.append(name)
+        picked = [
+            name
+            for name, header, refusal in zip(names, headers, refusals, strict=True)
+            if _is_ticked_in_box(name, header, refusal, keys[name], name in chosen)
+        ]
     if not picked:
         st.info("Tick at least one file to read")
     return tuple(picked)
@@ -222,20 +231,13 @@ def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     refusals = refusal_reasons(names, headers, state_of)
     draft.refused.update(_refused_by_file(list(files), refusals))
     draft.listed += len(files)
-    picked = []
+    boxes = zip(files.items(), headers, refusals, widgets, state_of, strict=True)
     with st.container(key="files_list_upload"):
-        for (name, _), data, header, refusal, widget, is_ticked in zip(
-            files, files.values(), headers, refusals, widgets, state_of, strict=True
-        ):
-            label, details = _describe_file(name, header, refusal)
-            if st.checkbox(
-                label,
-                value=is_ticked,
-                key=widget,
-                help=f"{details}  \n{len(data) / 1e6:.1f} MB",
-                disabled=refusal is not None,
-            ):
-                picked.append((name, data))
+        picked = [
+            (name, data)
+            for ((name, _), data), header, refusal, widget, is_ticked in boxes
+            if _is_ticked_in_box(name, header, refusal, widget, is_ticked, f"  \n{len(data) / 1e6:.1f} MB")
+        ]
     for name, count in repeated_names(picked).items():
         st.error(f"{count} files named {ui.md_text(name)}: untick all but one")
     return tuple(picked)
@@ -289,30 +291,40 @@ def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     st.caption("Project read from each file · why")
     with st.container(key="files_projects"):
         for snapshot in sorted(store, key=lambda snapshot: snapshot.source):
-            labels = _project_labels(snapshot)
-            copies = set(baseline_copies(snapshot.file_projects)) & set(labels)
-            # the projects one could analyse: the baseline copies set aside, unless one is the project read
-            choices = (set(labels) - copies) | {snapshot.project_id}
-            row = f"{ui.md_text(snapshot.source)} — **{ui.md_text(snapshot.project_code)}** · " + ui.md_text(
-                snapshot.selected_by
-            )
-            aside = len(copies - choices)
-            if len(choices) < 2 and aside:
-                row += " · + baseline copy" if aside == 1 else f" · + {aside} baseline copies"
-            st.markdown(row)
-            if len(choices) < 2:
-                continue
-            picked = draft.projects.get(snapshot.source)
-            st.selectbox(
-                f"Project of {ui.label_text(snapshot.source)}",
-                list(labels),
-                index=list(labels).index(picked if picked in labels else snapshot.project_id),
-                format_func=labels.get,
-                key=project_list_key(snapshot.source),
-                label_visibility="collapsed",
-                help="The project of this file the pages analyse, when the file holds several (its P6 Project "
-                "Baselines are listed aside). Use it when the analysed project is not the one picked by default.",
-            )
+            _project_field(draft, snapshot)
+    _selection_details(store)
+
+
+def _project_field(draft: WindowDraft, snapshot: Snapshot) -> None:
+    """Show the project read from one file, and the list to pick another when several can be analysed."""
+    labels = _project_labels(snapshot)
+    copies = set(baseline_copies(snapshot.file_projects)) & set(labels)
+    # the projects one could analyse: the baseline copies set aside, unless one is the project read
+    choices = (set(labels) - copies) | {snapshot.project_id}
+    row = (
+        f"{ui.md_text(snapshot.source)} — **{ui.md_text(snapshot.project_code)}** · {ui.md_text(snapshot.selected_by)}"
+    )
+    aside = len(copies - choices)
+    if len(choices) < 2 and aside:
+        row += " · + baseline copy" if aside == 1 else f" · + {aside} baseline copies"
+    st.markdown(row)
+    if len(choices) < 2:
+        return
+    picked = draft.projects.get(snapshot.source)
+    st.selectbox(
+        f"Project of {ui.label_text(snapshot.source)}",
+        list(labels),
+        index=list(labels).index(picked if picked in labels else snapshot.project_id),
+        format_func=labels.get,
+        key=project_list_key(snapshot.source),
+        label_visibility="collapsed",
+        help="The project of this file the pages analyse, when the file holds several (its P6 Project "
+        "Baselines are listed aside). Use it when the analysed project is not the one picked by default.",
+    )
+
+
+def _selection_details(store: SnapshotStore) -> None:
+    """Show, folded, the rule that picks a project and what it picked in each file."""
     with st.expander("Selection details"):
         st.caption(
             "One project per file: the one picked in its list, otherwise baseline copies (sum_base_proj_id, "

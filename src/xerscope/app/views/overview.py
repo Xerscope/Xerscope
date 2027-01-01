@@ -21,7 +21,7 @@ from xerscope.app.page.cache import (
 )
 from xerscope.app.page.state import page_header, partial_share, require_store, standards
 from xerscope.config import DEFAULT_SETTINGS
-from xerscope.report.sections import in_words, performance_alerts
+from xerscope.report.sections import SMALLEST_WD, in_words, performance_alerts
 from xerscope.viz import build_finish_trend
 from xerscope.xer.load_warnings import LIMITS
 
@@ -173,8 +173,9 @@ def week_alerts() -> list[tuple[str, str]]:
     """
     if before is None:
         return []
-    lost = in_words(last["finish_shift_wd"])
-    moved = [("Finish", f"The finish went later in this update: {lost}.")] if lost.endswith("lost") else []
+    shift_wd = last["finish_shift_wd"]
+    is_later = shift_wd is not None and shift_wd < -SMALLEST_WD  # never of a missing shift (NaN)
+    moved = [("Finish", f"The finish went later in this update: {in_words(shift_wd)}.")] if is_later else []
     return moved + performance_alerts(ppc_by_week(store)["ppc_week"], spi)
 
 

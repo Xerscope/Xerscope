@@ -431,7 +431,7 @@ def _show_reading(lines: list[DeltaGenerator], index: int, count: int, name: str
     """Write the progress of the in-run read into the sidebar line opened by the first call, kept in ``lines``."""
     if name is None:
         lines.append(st.sidebar.empty())
-        text = f"Reading {count} file(s)…"
+        text = f"Reading {counted(count, 'file')}…"
     else:
         text = f"Reading {ui.md_text(name)} · {index + 1}/{count}"
     lines[0].progress(index / count, text=text)
@@ -445,7 +445,8 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
         f"Files · {files_and_projects_label(store)}" if store is not None else "Files · none read",
         key="files_button",
         help=f"Projects read: {', '.join(sorted({ui.md_text(snapshot.project_code) for snapshot in store}))}; "
-        f"{len(store)} snapshot(s), {data_date_period(store)}. Open to change the files or the project read from each."
+        f"{counted(len(store), 'update')}, {data_date_period(store)}. "
+        "Open to change the files or the project read from each."
         if store is not None
         else "Open to upload files or read a folder.",
         type="tertiary",

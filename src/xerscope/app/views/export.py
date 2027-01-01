@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.app.base import ui
+from xerscope.app.base.session import counted
 from xerscope.app.baseline.baseline_file import (
     baseline_files_tag,
     baseline_items_read,
@@ -119,7 +120,7 @@ extract = built_download(
     "resource, calendar and unit of measure names; dates, durations, units and logic unchanged, costs 0. Use it "
     "to share a schedule P6 and xerscope compute the same dates, floats and checks on, save DCMA-10 on a task "
     "loaded by cost alone.",
-    spinner=f"Anonymizing {len(items) + len(baselines)} file(s)…",
+    spinner=f"Anonymizing {counted(len(items) + len(baselines), 'file')}…",
     anonymous=True,
     suffix=False,
 )

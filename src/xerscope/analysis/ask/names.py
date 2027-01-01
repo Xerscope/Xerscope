@@ -87,13 +87,11 @@ class Names:
 
     def _readings_of_places(self, name: str) -> Iterator[Reading]:
         """Return the readings of each place: as said first, in every place; then as another word says it."""
-        for is_translated in (False, True):
-            for columns, read in self.places:
-                if is_translated and columns is None:
-                    continue
-                spellings = self._spellings(name, columns) if is_translated else [plain(name)]
-                for spelling in spellings:
-                    yield from read(spelling)
+        for _, read in self.places:
+            yield from read(plain(name))
+        for columns, read in self.places:
+            for spelling in self._spellings(name, columns) if columns is not None else ():
+                yield from read(spelling)
 
     def paths(self, wbs_ids: list[str]) -> dict[str, str]:
         """Return the label of each node, no two alike: "Data Hall 2 › Commissioning".

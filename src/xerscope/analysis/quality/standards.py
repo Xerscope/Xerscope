@@ -294,15 +294,16 @@ def discover_standards(*dirs: str | Path) -> tuple[dict[str, Standard], list[str
     """Built-ins plus every ``*.toml`` in ``dirs``; returns (standards, load errors)."""
     found = builtin_standards()
     errors = []
-    for directory in dirs:
-        for file in sorted(Path(directory).expanduser().glob("*.toml")):  # none when the folder is missing
-            try:
-                standard = load_standard(file)
-            except (ValueError, OSError) as error:
-                errors.append(str(error))
-                continue
-            replaced = found.get(standard.id)
-            if replaced:
-                errors.append(f"{file.name}: id {standard.id!r} replaces the standard of that id ({replaced.name})")
-            found[standard.id] = standard
+    # a folder that does not exist holds no file
+    files = [file for folder in dirs for file in sorted(Path(folder).expanduser().glob("*.toml"))]
+    for file in files:
+        try:
+            standard = load_standard(file)
+        except (ValueError, OSError) as error:
+            errors.append(str(error))
+            continue
+        replaced = found.get(standard.id)
+        if replaced:
+            errors.append(f"{file.name}: id {standard.id!r} replaces the standard of that id ({replaced.name})")
+        found[standard.id] = standard
     return found, errors

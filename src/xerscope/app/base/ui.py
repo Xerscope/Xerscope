@@ -892,8 +892,6 @@ def runtime_table() -> pd.DataFrame:
     """Debug block 12: where the app runs and what Streamlit read, one row per setting."""
     import platform
 
-    import streamlit as st_module
-
     fonts = ", ".join(f"{face.get('family')} ({face.get('url')})" for face in st.get_option("theme.fontFaces") or [])
     rows = [
         ("Config read", "yes" if theme_loaded() else "no — start with `xerscope app`"),
@@ -904,7 +902,7 @@ def runtime_table() -> pd.DataFrame:
         ("Fonts inlined as fallback", "no" if theme_loaded() else "yes"),
         ("Style sheet", f"{STYLE} ({STYLE.stat().st_size} bytes)"),
         ("Package", str(Path(__file__).resolve().parents[2])),
-        ("Streamlit", st_module.__version__),
+        ("Streamlit", st.__version__),
         ("Python", platform.python_version()),
     ]
     return pd.DataFrame(rows, columns=["setting", "value"])

@@ -100,11 +100,12 @@ def _dates_or_file(snapshots: list[Snapshot]) -> str:
 
 
 def _date_span(snapshots: list[Snapshot]) -> str:
-    """Return the ``first → last`` data date of the updates; empty when none has a data date."""
+    """Return the ``first → last`` data date of the updates, or the only date; empty when none has one."""
     dates = sorted(snapshot.data_date for snapshot in snapshots if snapshot.data_date is not None)
     if not dates:
         return ""
-    return f"{ui.fmt_date(dates[0])} → {ui.fmt_date(dates[-1])}"
+    first, last = ui.fmt_date(dates[0]), ui.fmt_date(dates[-1])
+    return first if len(dates) == 1 else f"{first} → {last}"
 
 
 def _files_name(snapshots: list[Snapshot]) -> str:
@@ -272,6 +273,14 @@ def _updates_without_a_baseline(store: SnapshotStore) -> list[Snapshot]:
     return [snapshot for snapshot in without if snapshot.source not in waiting]
 
 
+def _absent_baseline(proj_id: str, snapshots: list[Snapshot], codes: dict[str, str]) -> str:
+    """Return the baseline ``proj_id`` by its code of ``codes``, and how many updates name it, with their dates."""
+    name = ui.md_text(codes.get(proj_id, "a project no loaded file holds (its code is unknown)"))
+    without_flag = sum(uses_project_baseline(snapshot) is None for snapshot in snapshots)
+    flag = f", {counted(without_flag, 'update')} without use_project_baseline_flag" if without_flag else ""
+    return f"{name}, named by {counted(len(snapshots), 'update')} ({_date_span(snapshots)}{flag})"
+
+
 def _absent_baseline_help(store: SnapshotStore) -> list[ui.Notice]:
     """Say which updates name a P6 Project Baseline (sum_base_proj_id) their file does not hold.
 
@@ -286,16 +295,8 @@ def _absent_baseline_help(store: SnapshotStore) -> list[ui.Notice]:
     codes = project_codes(store)
     updates = sum(len(snapshots) for snapshots in absent.values())
 
-    def one(proj_id: str, snapshots: list[Snapshot]) -> str:
-        dates = sorted(snapshot.data_date for snapshot in snapshots if snapshot.data_date is not None)
-        when = ui.fmt_date(dates[0]) if len(dates) == 1 else _date_span(snapshots)
-        name = ui.md_text(codes.get(proj_id, "a project no loaded file holds (its code is unknown)"))
-        without_flag = sum(uses_project_baseline(snapshot) is None for snapshot in snapshots)
-        flag = f", {counted(without_flag, 'update')} without use_project_baseline_flag" if without_flag else ""
-        return f"{name}, named by {counted(len(snapshots), 'update')} ({when}{flag})"
-
     shown = sorted(absent.items(), key=lambda item: -len(item[1]))[:ABSENT_BASELINES_SHOWN]
-    named = "; ".join(one(proj_id, snapshots) for proj_id, snapshots in shown)
+    named = "; ".join(_absent_baseline(proj_id, snapshots, codes) for proj_id, snapshots in shown)
     if len(absent) > ABSENT_BASELINES_SHOWN:
         named += f"; {len(absent) - ABSENT_BASELINES_SHOWN} more"
     return [

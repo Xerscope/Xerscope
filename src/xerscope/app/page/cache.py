@@ -136,28 +136,28 @@ class ScoreJob:
         self.done = True
 
 
-def _score_identity(snapshot: Snapshot, standards_: dict[str, Standard]) -> tuple:
+def _score_identity(snapshot: Snapshot, chosen: dict[str, Standard]) -> tuple:
     """Return what a score job is computed on: the data set, the update and the standards as written.
 
     A standard enters by its repr (its metrics, their parameters and targets), not its id alone: one
     uploaded again under the same id with another threshold is another standard, and starts another job.
     """
-    standards_as_written = tuple((key, repr(standard)) for key, standard in standards_.items())
+    standards_as_written = tuple((key, repr(standard)) for key, standard in chosen.items())
     return (*data_identity(), snapshot.source, str(snapshot.data_date), standards_as_written)
 
 
-def score_job(snapshot: Snapshot, store: SnapshotStore, standards_: dict[str, Standard]) -> ScoreJob:
-    """Return the job computing ``standards_`` on ``snapshot`` for the current data set, started on the first call.
+def score_job(snapshot: Snapshot, store: SnapshotStore, chosen: dict[str, Standard]) -> ScoreJob:
+    """Return the job computing ``chosen`` on ``snapshot`` for the current data set, started on the first call.
 
     A new data set, baseline or standard (``_score_identity``) starts another. The results already in are
     written to the memo, so Schedule health reads them, and again once it has dropped them.
     """
-    identity = _score_identity(snapshot, standards_)
+    identity = _score_identity(snapshot, chosen)
     job: ScoreJob | None = st.session_state.get("_score_job")
     if job is None or job.identity != identity:
         if job is not None:
             job.cancelled = True  # its results are for another data set or baseline
-        job = ScoreJob(identity, snapshot, store, baseline_for_checks(snapshot), dict(standards_))
+        job = ScoreJob(identity, snapshot, store, baseline_for_checks(snapshot), dict(chosen))
         job.thread = threading.Thread(target=job.run, name="xerscope-scores", daemon=True)
         job.thread.start()
         st.session_state["_score_job"] = job
@@ -178,14 +178,14 @@ def _hold_job_results(job: ScoreJob, snapshot: Snapshot) -> None:
             job.held.add(key)
 
 
-def score_errors(snapshot: Snapshot, standards_: dict[str, Standard]) -> dict[str, str]:
+def score_errors(snapshot: Snapshot, chosen: dict[str, Standard]) -> dict[str, str]:
     """Return the message of each standard that raised in the score job of the current data set, by standard id.
 
     Empty when no job was started for this data set and these standards. A standard in error has no result
     to hold, so the Overview reads here that it is settled and stops polling for it. Starts nothing.
     """
     job: ScoreJob | None = st.session_state.get("_score_job")
-    if job is None or job.identity != _score_identity(snapshot, standards_):
+    if job is None or job.identity != _score_identity(snapshot, chosen):
         return {}
     return {key: results for key, results in job.results.items() if isinstance(results, str)}
 

@@ -22,6 +22,7 @@ from .mpxj_reader import mpxj_call, read_project, start_jvm
 # silently blamed on either engine.
 
 CPM_FIELDS = ("es", "ef", "ls", "lf", "tf_hr", "ff_hr")
+AGREEMENTS = ["comparable", "xs_mpxj", "xs_mpxj_work", "xs_p6", "mpxj_p6"]
 
 # Where xerscope and MPXJ were seen to differ (thousands of random networks, see
 # tests/test_crosscheck_mpxj.py) and no P6 output is at hand to say which is right. Each
@@ -463,21 +464,22 @@ def mpxj_driving_links(path: str | Path, project_code: str | None = None) -> pd.
 
     MPXJ's Relation.getDriving, set by its PrimaveraScheduler on the forward pass.
     """
-    rows = []
-    for mpxj_task in _scheduled_project(path, project_code).getTasks():
-        for relation in mpxj_task.getPredecessors():
-            predecessor, successor = relation.getPredecessorTask(), relation.getSuccessorTask()
-            if predecessor.getActivityID() is None or successor.getActivityID() is None:
-                continue
-            link_type = str(relation.getType())
-            rows.append(
-                {
-                    "pred_code": str(predecessor.getActivityID()),
-                    "succ_code": str(successor.getActivityID()),
-                    "type": MPXJ_LINK_TYPES.get(link_type, link_type),
-                    "driving": bool(relation.getDriving()),
-                }
-            )
+    relations = [
+        relation
+        for mpxj_task in _scheduled_project(path, project_code).getTasks()
+        for relation in mpxj_task.getPredecessors()
+    ]
+    rows = [
+        {
+            "pred_code": str(relation.getPredecessorTask().getActivityID()),
+            "succ_code": str(relation.getSuccessorTask().getActivityID()),
+            "type": MPXJ_LINK_TYPES.get(str(relation.getType()), str(relation.getType())),
+            "driving": bool(relation.getDriving()),
+        }
+        for relation in relations
+        if relation.getPredecessorTask().getActivityID() is not None
+        and relation.getSuccessorTask().getActivityID() is not None
+    ]
     return pd.DataFrame(rows, columns=["pred_code", "succ_code", "type", "driving"])
 
 
@@ -584,21 +586,14 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
     activities MPXJ's result lacks: they have no row.
     """
     from ..analysis.schedule.cpm import CalendarAxes, axis_date_range, schedule
+    from ..analysis.schedule.cpm.comparison import FIELDS
 
     path = Path(path)
     snapshot = build_snapshot(read_xer(path), project_code)
     axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
     xerscope_schedule = schedule(snapshot).frame
     mpxj_results = mpxj_schedule(path, snapshot.project_code)
-    tasks = snapshot.by_code
-    stored_columns = {
-        "es": "early_start_date",
-        "ef": "early_end_date",
-        "ls": "late_start_date",
-        "lf": "late_end_date",
-        "tf_hr": "total_float_hr_cnt",
-        "ff_hr": "free_float_hr_cnt",
-    }
+    tasks, stored_column = snapshot.by_code, dict(FIELDS)
     is_left_aside = tasks.loc[xerscope_schedule.index, ["is_complete", "is_loe"]].any(axis=1)
     open_codes = xerscope_schedule.index[~is_left_aside.to_numpy()]
     not_placed = [task_code for task_code in open_codes if task_code not in mpxj_results.index]
@@ -606,47 +601,32 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
     for task_code in open_codes.difference(not_placed, sort=False):
         axis = axes.of(tasks.at[task_code, "clndr_id"])
         for field in CPM_FIELDS:
+            p6_value = tasks.at[task_code, stored_column[field]]
             xerscope_value = xerscope_schedule.at[task_code, "remaining_start" if field == "es" else field]
-            mpxj_value = mpxj_results.at[task_code, field]
-            p6_value = tasks.at[task_code, stored_columns[field]]
-            rows.append(
-                {
-                    "task_code": task_code,
-                    "status": tasks.at[task_code, "status"],
-                    "field": field,
-                    "p6": p6_value,
-                    "xerscope": xerscope_value,
-                    "mpxj": mpxj_value,
-                    # MPXJ leaves some values empty (no total float on an ALAP activity)
-                    "comparable": mpxj_value is not None and not pd.isna(mpxj_value),
-                    "xs_mpxj": same_value(xerscope_value, mpxj_value),
-                    # same instant of work written differently (Friday 17:00 / Monday 08:00)
-                    "xs_mpxj_work": same_value(xerscope_value, mpxj_value)
-                    or _is_same_work(axis, xerscope_value, mpxj_value),
-                    "xs_p6": same_value(xerscope_value, p6_value),
-                    "mpxj_p6": same_value(mpxj_value, p6_value),
-                }
-            )
-    comparison = pd.DataFrame(
-        rows,
-        columns=[
-            "task_code",
-            "status",
-            "field",
-            "p6",
-            "xerscope",
-            "mpxj",
-            "comparable",
-            "xs_mpxj",
-            "xs_mpxj_work",
-            "xs_p6",
-            "mpxj_p6",
-        ],  # fmt: skip
-    )
+            values = _compared_values(axis, p6_value, xerscope_value, mpxj_results.at[task_code, field])
+            rows.append({"task_code": task_code, "status": tasks.at[task_code, "status"], "field": field} | values)
+    columns = ["task_code", "status", "field", "p6", "xerscope", "mpxj", *AGREEMENTS]
     # typed even with no row: a column of objects does not select rows
-    comparison = comparison.astype(dict.fromkeys(["comparable", "xs_mpxj", "xs_mpxj_work", "xs_p6", "mpxj_p6"], bool))
+    comparison = pd.DataFrame(rows, columns=columns).astype(dict.fromkeys(AGREEMENTS, bool))
     comparison.attrs["not_placed"] = not_placed
     return comparison
+
+
+def _compared_values(axis, p6_value, xerscope_value, mpxj_value) -> dict:
+    """Return one field's three values, and which of them agree (``AGREEMENTS``)."""
+    is_same = same_value(xerscope_value, mpxj_value)
+    return {
+        "p6": p6_value,
+        "xerscope": xerscope_value,
+        "mpxj": mpxj_value,
+        # MPXJ leaves some values empty (no total float on an ALAP activity)
+        "comparable": mpxj_value is not None and not pd.isna(mpxj_value),
+        "xs_mpxj": is_same,
+        # same instant of work written differently (Friday 17:00 / Monday 08:00)
+        "xs_mpxj_work": is_same or _is_same_work(axis, xerscope_value, mpxj_value),
+        "xs_p6": same_value(xerscope_value, p6_value),
+        "mpxj_p6": same_value(mpxj_value, p6_value),
+    }
 
 
 def _is_same_work(axis, value, other) -> bool:
@@ -745,5 +725,5 @@ def _is_placed_elsewhere(axis, mine: pd.Series, theirs: pd.Series) -> bool:
 
 def _as_late_as_possible(snapshot) -> set[str]:
     tasks = snapshot.activities
-    alap = (tasks["cstr_type"] == "CS_ALAP") | (tasks["cstr_type2"] == "CS_ALAP")
-    return set(tasks.loc[alap, "task_code"])
+    is_as_late_as_possible = (tasks["cstr_type"] == "CS_ALAP") | (tasks["cstr_type2"] == "CS_ALAP")
+    return set(tasks.loc[is_as_late_as_possible, "task_code"])

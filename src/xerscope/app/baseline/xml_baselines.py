@@ -407,13 +407,16 @@ def with_names(pointers: pd.DataFrame, store: SnapshotStore, xml_baselines: list
         ):
             known.setdefault(str(proj_id), str(code))
     known |= {snapshot.project_id: named_with_id(snapshot) for snapshot in store}
-    for baseline in xml_baselines or ():
-        named = (
-            f"{baseline.name} ({baseline.code})" if baseline.name and baseline.name != baseline.code else baseline.code
-        )
-        known[baseline.object_id] = named
-    named = pointers.copy()
-    named.insert(named.columns.get_loc("proj_id") + 1, "project", [named_with_id(snapshot) for snapshot in store])
-    baseline_names = [known.get(str(pointer), "") for pointer in named["sum_base_proj_id"]]
-    named.insert(named.columns.get_loc("sum_base_proj_id") + 1, "baseline_name", baseline_names)
-    return named
+    known |= {baseline.object_id: _name_and_code(baseline) for baseline in xml_baselines or ()}
+    table = pointers.copy()
+    table.insert(table.columns.get_loc("proj_id") + 1, "project", [named_with_id(snapshot) for snapshot in store])
+    baseline_names = [known.get(str(pointer), "") for pointer in table["sum_base_proj_id"]]
+    table.insert(table.columns.get_loc("sum_base_proj_id") + 1, "baseline_name", baseline_names)
+    return table
+
+
+def _name_and_code(baseline: XmlBaseline) -> str:
+    """Return a baseline of the export as P6 shows it, "name (Project ID)"; its code alone when it has no other name."""
+    if not baseline.name or baseline.name == baseline.code:
+        return baseline.code
+    return f"{baseline.name} ({baseline.code})"

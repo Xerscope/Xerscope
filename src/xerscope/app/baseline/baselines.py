@@ -68,12 +68,11 @@ def baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str,
     if choice != BL_FILE:
         return _picked(_update_baseline(store, choice, basis), choice)
     source = separate_baseline_file(env_path, exports)
-    if source is not None:
-        st.session_state["baseline_digest"] = content_sha256(source[1])
     if source is None:
         how = "Pick a P6 XML file of the folder" if data_locked() else "Upload the baseline XER (or P6 XML)"
         sidebar.caption(f"{how}, or pick one of the loaded snapshots.")
         return None
+    st.session_state["baseline_digest"] = content_sha256(source[1])
     try:
         # what the window picked in the file; else, in a P6 XML export, the baseline the latest update names
         pointer = file_project(source) or held_baseline_id(source, store.latest.file_baseline.proj_id)
@@ -254,10 +253,7 @@ def baseline_held_by_file(snapshot: Snapshot) -> Baseline | None:
     if not pointer.usable or data is None:
         return None
     basis = st.session_state.get("ev_basis", DEFAULT_EV_BASIS)
-    signature = st.session_state.get("signature")
-    held_for, cache = st.session_state.get("_file_baselines", (None, {}))
-    if held_for != signature:
-        cache = {}
+    cache = session_cache("_file_baselines", (st.session_state.get("signature"),))
     key = (snapshot.source, snapshot.project_id, pointer.proj_id, basis)
     if key not in cache:
         built = baseline_in_file(
@@ -266,7 +262,6 @@ def baseline_held_by_file(snapshot: Snapshot) -> Baseline | None:
         if built is None:
             return None
         cache[key] = replace(built, kind=KIND_IN_FILE, found_by=IN_FILE)
-    st.session_state["_file_baselines"] = (signature, cache)
     return cache[key]
 
 

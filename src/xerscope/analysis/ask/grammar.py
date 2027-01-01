@@ -339,12 +339,12 @@ def _anchors(entries) -> list:
 
 def _table() -> dict[tuple[str, ...], Entry]:
     """phrase tokens -> (kind, expression): the grammar's whole vocabulary, one dict."""
-    table: dict[tuple[str, ...], Entry] = {}
-    for kind, expr, phrases in _entries():
-        for said in phrases.values():
-            for phrase in said:
-                table[tuple(tokens(phrase))] = (kind, expr)
-    return table
+    return {
+        tuple(tokens(phrase)): (kind, expression)
+        for kind, expression, phrases in _entries()
+        for said in phrases.values()
+        for phrase in said
+    }
 
 
 TABLE = _table()

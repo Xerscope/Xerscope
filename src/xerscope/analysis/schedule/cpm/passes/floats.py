@@ -32,11 +32,16 @@ def compute_floats(run: Recalculation) -> None:
             continue
         limits = limits_from_successors(run, activity, _is_holding, _latest_date_through)
         if activity.is_as_late_as_possible:
-            if not limits.starts and not limits.finishes:
-                limits.finishes = [run.finish]
-            move_to_late_dates(run, activity, limits.starts, limits.finishes)
+            _move_right(run, activity, limits)
         activity.free_float_hr = _free_float(run, activity, limits)
         activity.total_float_hr = total_float(run, activity)
+
+
+def _move_right(run: Recalculation, activity: Activity, limits: Limits) -> None:
+    """Move an As Late As Possible activity up to its successors, to the project finish without any."""
+    if not limits.starts and not limits.finishes:
+        limits.finishes = [run.finish]
+    move_to_late_dates(run, activity, limits.starts, limits.finishes)
 
 
 # --- free float ----------------------------------------------------------------------------------------------
