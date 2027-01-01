@@ -251,12 +251,14 @@ def missed_float_reading(commitments: pd.DataFrame) -> str:
 
 def _finishes_and_starts(missed: pd.DataFrame) -> str:
     """Say how many of the ``missed`` are finishes and how many are starts; a kind without any is left out."""
-    finishes, starts = (int((missed["commitment"] == kind).sum()) for kind in ("Finish", "Start"))
-    counts = [
-        f"{finishes} finish{'' if finishes == 1 else 'es'}" if finishes else "",
-        f"{starts} start{'' if starts == 1 else 's'}" if starts else "",
-    ]
-    return ", ".join(count for count in counts if count)
+    finishes = int((missed["commitment"] == "Finish").sum())
+    starts = len(missed) - finishes
+    counts = []
+    if finishes:
+        counts.append("1 finish" if finishes == 1 else f"{finishes} finishes")
+    if starts:
+        counts.append("1 start" if starts == 1 else f"{starts} starts")
+    return ", ".join(counts)
 
 
 def _without_float_left(missed: pd.DataFrame) -> str:
