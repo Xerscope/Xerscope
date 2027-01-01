@@ -487,8 +487,13 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `page.downloads` reads `base.session`, `base.ui` and `baseline.baseline_file`;
   `page.sets` reads `page.downloads`, `base.session` and `base.ui`;
   `base.xer_columns` reads `base.table_filters`;
-  `debug.diagnostic` reads `debug.expected_finish_forms`, `debug.recalculation_departures`, `base.table_filters` and
-  `base.xer_columns`;
+  `debug.scheduling_tables`, `debug.standard_parameters`, `debug.baseline_tables` and `debug.calendar_tables` read no app
+  module;
+  `debug.file_tables` and `debug.p6_export` read `base.table_filters`;
+  `debug.project_settings` reads `debug.file_tables`;
+  `debug.diagnostic` reads `debug.expected_finish_forms`, `debug.recalculation_departures`, `debug.scheduling_tables`,
+  `debug.standard_parameters`, `debug.baseline_tables`, `debug.calendar_tables`, `debug.file_tables`,
+  `debug.project_settings`, `debug.p6_export` and `base.xer_columns`;
   `page.state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
   `baseline.baselines`, `page.downloads`, `files.loading`, `base.session`, `base.ui` and `baseline.window_draft`;
   `streamlit_app` reads `files.loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
@@ -648,7 +653,11 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 ### `app/debug/`: what the Debug page computes for itself
 
-- **`debug/diagnostic.py`:** the tables of the Debug page (below), built from the existing results; with
+- **`debug/diagnostic.py`:** the tables of the Debug page (below), built from the existing results and named as
+  the files of its zip; one module per subject makes them and `diagnostic` gives their names back:
+  **`debug/scheduling_tables.py`** (blocks 1 to 3), **`debug/standard_parameters.py`** (4),
+  **`debug/baseline_tables.py`** (1b, 5), **`debug/calendar_tables.py`** (5, 13), **`debug/file_tables.py`**
+  (6, 7, 9), **`debug/project_settings.py`** (11) and **`debug/p6_export.py`** (10). With
   **`debug/expected_finish_forms.py`** and **`debug/recalculation_departures.py`** (the expected finishes by form,
   and where the recalculation first departs from the dates P6 stored, [formulas.md](formulas.md) 5.3),
   split out to keep it readable; **`base/xer_columns.py`** lists the columns the file carries (block 9) and,
@@ -717,7 +726,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `clndr_data` periods add up to, the periods of each weekday, and each dated exception with what it does
   to the weekday it replaces (non-working day, working day on a non-working weekday, other hours).
   Block 14 lists the Ask field's variants generated per source column.
-  `app/debug/diagnostic.py` builds the tables from the existing results; with anonymous exports on,
+  `app/debug/diagnostic.py` gathers the tables built from the existing results; with anonymous exports on,
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the

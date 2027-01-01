@@ -21,10 +21,12 @@ OFF_LEXICON = {
 
 # P6's names (Oracle P6 Professional help, XER data map, Activities export columns), kept as P6 writes them
 P6_NAMES = {
-    "debug/diagnostic.py": [
+    "debug/standard_parameters.py": [
         "Ignore in-progress activities",
         "Ignore activities with soft constraints",
         "Ignore activities with hard constraints",
+    ],
+    "debug/project_settings.py": [
         "Defaults for New Activities",
         "of new activities",
         "for not started activities",
@@ -32,9 +34,8 @@ P6_NAMES = {
         "Activity type",
         "Activity % Complete Type",
         "Activity Percent Complete",
-        "Activity ID",
-        "Activity Status",
     ],
+    "debug/p6_export.py": ["Activity ID", "Activity Status"],
     "views/site_items.py": ["activity codes", "Activity codes"],  # the P6 object, as in code_picker.py
     "views/changelog.py": ["activity codes"],  # P6 Activity Codes (ACTVCODE), which the page does not compare
     "base/glossary.py": ["P6 Activity ID", "Level of Effort activity type"],

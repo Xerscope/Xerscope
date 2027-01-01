@@ -23,7 +23,7 @@ COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 CEILINGS = {
     # Reading 2 (CONTRIBUTING.md line 80): "One level of nesting, two at most."
-    "functions nested deeper than two levels": 25,
+    "functions nested deeper than two levels": 24,
     # Names 1 (line 96): "Whole words, not letters"; `i` and `_` are let through.
     "bindings of a one-letter name": 93,
     # Names 6 (line 103): "A table is named after its rows, never `df`."
@@ -33,7 +33,7 @@ CEILINGS = {
     # Reading 5 (line 87): "No nested comprehension".
     "comprehensions holding a comprehension": 13,
     # Reading 5 (line 87): "no chained conditional expression".
-    "chained conditional expressions": 7,
+    "chained conditional expressions": 5,
     # Names 5 (line 102): "A yes/no function starts with `is_`, `has_` or `can_`."
     "yes/no functions without is_, has_ or can_": 29,
 }

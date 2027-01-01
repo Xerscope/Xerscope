@@ -1,8 +1,7 @@
 """The Debug table of the expected finishes by form: counts only, no Activity ID and no date.
 
 The forms are what the scheduling rules key on (status, type, constraints, a date after the primary
-constraint, a date off the working time, a finish-to-finish or start-to-finish predecessor). Its own
-module: ``app/debug/diagnostic.py`` is at the edge of the maintainability rank A.
+constraint, a date off the working time, a finish-to-finish or start-to-finish predecessor).
 """
 
 from __future__ import annotations

@@ -20,7 +20,7 @@ from xerscope.analysis.schedule import baseline as analysis_baseline
 from xerscope.app.base import session
 from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.baseline import baseline_file, baseline_warnings
-from xerscope.app.debug import diagnostic
+from xerscope.app.debug import baseline_tables
 from xerscope.app.files import loading
 from xerscope.app.page import cache
 from xerscope.store import SnapshotStore
@@ -887,7 +887,7 @@ def builds(monkeypatch):
         analysis_baseline.renumbering,
         analysis_baseline,
         baseline_warnings,
-        diagnostic,
+        baseline_tables,
     ):  # the notice reads it
         counting(module, "renumbered", "renumbered")
     counting(baseline_file, "pmxml_files", "folder listings")

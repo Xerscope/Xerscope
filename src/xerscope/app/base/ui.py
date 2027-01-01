@@ -10,7 +10,8 @@ Two sizes are computed here. A table of 5 rows is 5 x 33 + 38 = 203 pixels high,
 the ``max_height`` it is given. A readout of 7 figures fills two columns, 4 lines then 3.
 
 The page header and its context banner are not here (state.page_header: they read the session's choices),
-nor are the names and formats of the columns (``column_labels.COLUMNS``).
+nor are the label, kind and help of each column (``column_labels.COLUMNS``); how a kind is written on screen
+is here (``NUMBER_FORMATS``, ``_column_for``).
 
 In order: the frame of a page, messages, readouts, charts, tables, then what they share (dates and numbers
 as text, text of a file inside Markdown, widget keys) and Debug's table of where the app runs.

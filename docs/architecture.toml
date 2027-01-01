@@ -463,7 +463,12 @@ panels = [
     "app.baseline.baseline_export",
     "app.baseline.baselines",
     "app.baseline.xml_baselines",
+    "app.debug.baseline_tables",
+    "app.debug.calendar_tables",
     "app.debug.diagnostic",
+    "app.debug.p6_export",
+    "app.debug.project_settings",
+    "app.debug.scheduling_tables",
     "app.files.loading",
     "app.page.cache",
     "app.page.downloads",
@@ -551,7 +556,7 @@ uses = ["analysis.updates.changelog.counts.summary"]
 
 [commands.pv-compare]
 help = "PV and EV labour units against a P6 Activities export (CSV)"
-panels = ["app.debug.diagnostic"]
+panels = ["app.debug.p6_export"]
 uses = ["analysis.schedule.baseline.plan.Baseline"]
 
 [commands.dalux]
@@ -653,27 +658,30 @@ uses = [
     "analysis.schedule.baseline_resolution.versions_of_the_same_date",
 ]
 
+[panels."app.debug.baseline_tables"]
+uses = ["analysis.schedule.baseline.plan.Baseline", "analysis.schedule.baseline.renumbering.renumbered"]
+
 [panels."app.debug.diagnostic"]
 uses = [
     "analysis.against_baseline.evm.etc_techniques.etc_settings",
     "analysis.against_baseline.evm.etc_techniques.etc_technique_counts",
-    "analysis.against_baseline.evm.p6_checks.PvComparison",
     "analysis.against_baseline.evm.p6_checks.pv_labor_check",
-    "analysis.against_baseline.evm.p6_checks.pv_p6_comparison",
     "analysis.quality.audit.funnel.step_rows",
     "analysis.quality.standards.Standard",
     "analysis.quality.standards.builtin_standards",
     "analysis.schedule.baseline.plan.Baseline",
-    "analysis.schedule.baseline.renumbering.renumbered",
-    "analysis.schedule.cpm.comparison.compare_assignments",
-    "analysis.schedule.cpm.comparison.compare_with_stored",
-    "analysis.schedule.cpm.engine.schedule",
     "analysis.schedule.cpm.errors.ScheduleError",
-    "analysis.schedule.cpm.options.Options",
 ]
 
 [panels."app.debug.expected_finish_forms"]
 uses = ["analysis.schedule.cpm.comparison.compare_with_stored"]
+
+[panels."app.debug.p6_export"]
+uses = [
+    "analysis.against_baseline.evm.p6_checks.PvComparison",
+    "analysis.against_baseline.evm.p6_checks.pv_p6_comparison",
+    "analysis.schedule.baseline.plan.Baseline",
+]
 
 [panels."app.debug.recalculation_departures"]
 uses = [
@@ -682,6 +690,17 @@ uses = [
     "analysis.schedule.populations.funnel.Funnel",
     "analysis.schedule.populations.funnel.activity_funnel",
 ]
+
+[panels."app.debug.scheduling_tables"]
+uses = [
+    "analysis.schedule.cpm.comparison.compare_assignments",
+    "analysis.schedule.cpm.comparison.compare_with_stored",
+    "analysis.schedule.cpm.engine.schedule",
+    "analysis.schedule.cpm.options.Options",
+]
+
+[panels."app.debug.standard_parameters"]
+uses = ["analysis.quality.standards.Standard"]
 
 [panels."app.files.loading"]
 uses = [
