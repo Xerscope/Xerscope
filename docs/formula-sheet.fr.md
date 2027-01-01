@@ -1653,25 +1653,6 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Code** : `analysis/updates/longest_path.py`, `path_changes`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
-### Critical path drag (jours tenus par une tâche)
-
-- **Identifiant** : `critical_path_drags_wd` ; colonne `drag_wd`.
-- **Affichage** : page **Delay analysis**, section **Longest path**, colonne **Critical path drag (wd)** du tableau des
-  changements, après **Compute the critical path drag** (Calculer le drag) ; le plus grand d'abord, les cases vides à la fin.
-- **Formule** : jours ouvrés du calendrier du projet entre la fin recalculée avec la durée restante de cette seule tâche à
-  0 et la fin recalculée ; 0 quand la fin n'avance pas. C'est un maximum ; les jours de deux tâches ne s'additionnent pas.
-  Lags et contraintes : `xerscope recovery`.
-- **Entonnoir** : tâches du tableau (10) → non terminées, ni Level of Effort, ni jalon, avec une durée restante (7) →
-  une valeur chacune, de 15.0 à 3.0 ; les autres sont vides (3).
-- **Cible et statut** : aucune ; vide pour toutes les tâches quand la fin recalculée n'est pas celle de P6.
-- **Prérequis** : deux mises à jour, pour le tableau ; le drag lit la plus récente des deux.
-- **Source** : le terme est de S. Devaux ; la définition est celle qu'écrit J. van den Berg (« Set the activity's remaining
-  duration to zero, reschedule, and see how far the Project finish moves » : mettre la durée restante à zéro,
-  recalculer, et regarder de combien la fin du projet se déplace). P6 n'a pas ce champ.
-- **Code** : `analysis/schedule/recovery/finish_levers.py`, `critical_path_drags_wd` ;
-  `analysis/updates/longest_path.py`, `with_drags`.
-- **Pour approfondir** : Formules 5.7.
-
 ### PPC sur le Longest Path
 
 - **Identifiant** : `path_commitments` ; `path_committed`, `path_kept`, `ppc_path`, `ppc_week`.

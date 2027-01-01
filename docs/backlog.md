@@ -178,15 +178,13 @@ identical (79 differ).
       recovery` does not list. On the held-out P6 corpus, 9 of the 806 durations, lags and constraints that win days in
       the 189 files with such work on the driving network (at most 7.1 days, H29-03 A1020); none in the 172 others. The
       command says when such work leads to the finish. To look at first: the opening of each driving assignment as a bound
-      of its own. The drag column of the Delay analysis page recalculates every task of the path in this case, about
-      0.2 s each on 4,000 tasks. Two of the 9 (H25-05 A1290, A1340) are tasks with a Mandatory Finish and an expected
-      finish: at 0 the expected finish goes, and the mandatory date applies again.
+      of its own. Two of the 9 (H25-05 A1290, A1340) are tasks with a Mandatory Finish and an expected finish: at 0 the
+      expected finish goes, and the mandatory date applies again.
 - [ ] **Days held by one task before an expected finish put aside** (`driving_network.py`): a finish link later than an
       expected finish puts it aside, and holds nothing when the task ends after the link's date too. Without that link
       the expected finish applies: A 10 d, B 12 d expected on day 3, A-B FF, finish on day 12; A at 0 wins 9 days and
       has no row. The command says when a driving task is in this case. It would take a second look at each such task:
-      the changes that every finish link into it passes by. The drag column of the Delay analysis page recalculates
-      every task of the path in this case too. No row missing for this in the 172 files above without
+      the changes that every finish link into it passes by. No row missing for this in the 172 files above without
       resource-dependent work.
 
 ## Dalux exports

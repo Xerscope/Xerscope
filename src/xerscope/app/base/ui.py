@@ -111,11 +111,6 @@ def fmt_date(timestamp, missing: str = MISSING) -> str:
     return missing if pd.isna(timestamp) else f"{timestamp:%d %b %Y}"
 
 
-def fmt_date_time(timestamp) -> str:
-    """A date and its time to the minute ("02 Nov 2026 16:00"), where two dates of the same day must be told apart."""
-    return MISSING if pd.isna(timestamp) else f"{fmt_date(timestamp)} {timestamp:%H:%M}"
-
-
 def stamp(timestamp) -> str:
     """A date for file names and titles (2026-11-02)."""
     return f"{timestamp:%Y-%m-%d}"

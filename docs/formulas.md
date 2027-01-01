@@ -988,8 +988,7 @@ Telling You", 2026). Wikipedia ("Critical path drag") counts constraints as well
 constraint on the critical path is adding to the project duration". P6 has no such field; the lag is read the same way.
 The term is S. Devaux's ("Total Project Control", 1999, as Wikipedia cites it; the book was not read).
 Decision and options: [ADR-0053](adr/0053-critical-path-drag-by-recalculation-recovery-by-minimum-cut.md). Printed by
-`xerscope recovery`; the remaining durations alone are the column **Critical path drag (wd)** of the **Longest path** table,
-Delay analysis page (`critical_path_drags_wd`, end of this section).
+`xerscope recovery`.
 
 | Quantity | Definition |
 |---|---|
@@ -1022,19 +1021,6 @@ Limits:
   finish forward. The row is missing when another chain avoids the task, or when the expected finish leaves it no work.
 - The engine's own limits (section 6) apply, and no P6 output exists for this reading: the same edit in P6, then F9,
   gives the finish to compare.
-
-The column of the Longest path table (`critical_path_drags_wd`), for the tasks the table lists:
-
-| Quantity | Definition |
-|---|---|
-| `drag_wd` | `won_wd` of the task's remaining duration on the project finish; 0 when the finish does not come forward, another chain being as long for instance |
-| blank | no remaining duration to bring to 0: level of effort, milestone, complete task, task deleted since the previous update. The whole column when `engine_gap_wd` (5.1) is not 0: the recalculated finish is not P6's, and the page gives both, to the minute |
-| tasks recalculated | those every way through the network takes. All of them when resource-dependent work or an expected finish put aside leads to the finish, and always a task that has an expected finish: the days that the command does not list in these cases (limits above) are in the column |
-| order of the rows | largest drag first, blank last; equal rows in the order of `path_changes` (5.2) |
-
-It is computed on a button, one recalculation per task: on a project of 3,243 tasks, 2.0 s for 9 tasks recalculated out
-of 120 on the path; on a public file of 4,217 tasks, 1.1 s for 2 out of 133 (one core, December 2026). Where every task is
-recalculated, count about 0.2 s for each on files of that size.
 
 ### 5.11 Shortened remaining durations (analysis/updates/duration_cuts.py)
 

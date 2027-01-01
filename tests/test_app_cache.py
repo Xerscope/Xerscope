@@ -385,32 +385,6 @@ def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
     assert not [button for button in app.button if button.key == "forensics_series_btn"]
 
 
-@pytest.mark.oracle("property")
-def test_the_critical_path_drag_is_computed_on_request_once(app, monkeypatch):
-    """One recalculation per task that can bring the finish forward: the page opens without the column and keeps it."""
-    from xerscope.analysis.schedule.recovery import finish_levers
-
-    calls = []
-    original = finish_levers.critical_path_drags_wd
-
-    def counting(snapshot, task_codes):
-        calls.append(snapshot.label)
-        return original(snapshot, task_codes)
-
-    def has_drag_column() -> bool:
-        return any("drag_wd" in table.value for table in app.dataframe)
-
-    monkeypatch.setattr(finish_levers, "critical_path_drags_wd", counting)
-    app.switch_page("views/forensics.py").run()
-    assert not app.exception and not calls and not has_drag_column()
-    app.button(key="forensics_drag_btn").click().run()
-    assert not app.exception and len(calls) == 1 and has_drag_column()
-    app.switch_page("views/overview.py").run()  # a return to the page: the session holds the days
-    app.switch_page("views/forensics.py").run()
-    assert not app.exception and len(calls) == 1 and has_drag_column()
-    assert not [button for button in app.button if button.key == "forensics_drag_btn"]
-
-
 def test_another_ev_basis_reruns_the_checks_and_the_sets_are_those_of_a_fresh_calculation(app, store, runs, downloads):
     from xerscope.analysis.quality.audit import sets_long
     from xerscope.export import csv_bytes

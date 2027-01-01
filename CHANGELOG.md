@@ -83,10 +83,6 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   a sentence names those with a total float of 0 or less: the ones to ask a recovery date for. Blank, not 0, when the
   task is complete or deleted, or when the file holds no float. A link leads to the commitments made on the previous
   longest path, on Delay analysis. The PPC figures do not change.
-- Delay analysis: **Compute the critical path drag** adds **Critical path drag (wd)** to the **Longest path** table: the
-  working days the finish comes forward if this task's remaining duration were 0, largest first (S. Devaux's term, by
-  recalculation). Blank for a level of effort, a milestone or a complete task, and when the recalculated finish is not
-  P6's.
 - Delay analysis: the remaining durations shortened before the start. Under the cards, when there are any: how many tasks
   not started have a shorter remaining duration than in the first update loaded, or the first one that shows them not
   started, the finish with their first durations, and how many working days earlier or later the

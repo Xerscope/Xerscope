@@ -1539,24 +1539,6 @@ Table 16. Steps of the half-step reading
 - **Code**: `analysis/updates/longest_path.py`, `path_changes`, `path_churn`.
 - **Deeper reading**: Formulas 5.2.
 
-### Critical path drag
-
-- **Identifier**: `critical_path_drags_wd`; column `drag_wd`.
-- **Shown**: **Delay analysis** page, section **Longest path**, column **Critical path drag (wd)** of the table of changes,
-  after **Compute the critical path drag**; largest first, blank last.
-- **Formula**: working days of the project calendar from the finish recalculated with the remaining duration of this task
-  alone at 0 to the recalculated finish; 0 when the finish does not come forward. A maximum; the days of two tasks do not
-  add up. Lags and constraints: `xerscope recovery`.
-- **Funnel**: tasks of the table (10) → not complete, not a level of effort, not a milestone, with remaining duration
-  left (7) → one value each, from 15.0 to 3.0; the others are blank (3).
-- **Target and status**: none; blank for every task when the recalculated finish is not P6's.
-- **Needs**: two updates, for the table; the drag reads the later one.
-- **Source**: the term is S. Devaux's; the definition as J. van den Berg writes it ("Set the activity's remaining duration
-  to zero, reschedule, and see how far the Project finish moves"). P6 has no such field.
-- **Code**: `analysis/schedule/recovery/finish_levers.py`, `critical_path_drags_wd`; `analysis/updates/longest_path.py`,
-  `with_drags`.
-- **Deeper reading**: Formulas 5.7.
-
 ### PPC on the longest path
 
 - **Identifier**: `path_commitments`; `path_committed`, `path_kept`, `ppc_path`, `ppc_week`.

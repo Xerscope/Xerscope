@@ -7,7 +7,7 @@ add up from one row to another. P6 has no such field: the figures are the engine
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -81,36 +81,6 @@ def finish_levers(snapshot: Snapshot, milestone: str | None = None) -> FinishLev
     )
 
 
-def critical_path_drags_wd(snapshot: Snapshot, task_codes: Iterable[str]) -> dict[str, float]:
-    """Return the working days the project finish comes forward with the remaining duration of each task at 0.
-
-    By Activity ID; 0.0 when it does not come forward. Without the tasks that have no remaining duration to take away:
-    complete work, milestones, levels of effort, Activity IDs the update does not hold. The lags and the constraints
-    stay as they are. Raises ``ScheduleError`` when the update cannot be scheduled.
-    """
-    run = plain_run(snapshot)
-    network = driving_network(run)
-    is_hiding_days = _is_hiding_days(run, network)
-    drags = {}
-    for code in task_codes:
-        if code not in run.open_ or not _minutes_left(run, code):
-            continue
-        drags[code] = 0.0
-        # at 0 a task loses its expected finish as well: another date can then move, off the network
-        if is_hiding_days or run.has_expected_finish(code) or is_only_way(network, network.duration_arc(code)):
-            without = finish_of(without_work(run, code), None)
-            drags[code] = max(0.0, days_won(snapshot, run.finish, without))
-    return drags
-
-
-def _is_hiding_days(run: Recalculation, network: DrivingNetwork) -> bool:
-    """Tell whether a task that one way through the network avoids can win days all the same.
-
-    It can before resource-dependent work and before an expected finish put aside (docs/formulas.md 5.7, Limits).
-    """
-    return any(code in run.rsrc_dep or has_expected_finish_put_aside(run, code) for code in network.open_tasks)
-
-
 def _why_no_finish(run: Recalculation, code: str) -> str:
     """Return why the update has no finish to read for ``code``."""
     if code in run.open_:
@@ -142,11 +112,6 @@ def _most_days_first(rows: list[dict]) -> pd.DataFrame:
     return winning.sort_values(["won_wd", "task_code"], ascending=[False, True], ignore_index=True, kind="stable")
 
 
-def _minutes_left(run: Recalculation, code: str) -> list[float]:
-    """Return the remaining minutes of an open task (``driving_minutes``); empty for a milestone."""
-    return driving_minutes(run, code) if run.kind(code) == "task" else []
-
-
 def _durations(run: Recalculation, network: DrivingNetwork) -> Iterator[Candidate]:
     """Yield the driving tasks with work left, milestones apart.
 
@@ -154,7 +119,7 @@ def _durations(run: Recalculation, network: DrivingNetwork) -> Iterator[Candidat
     """
     hours_per_day = run.activities["hours_per_day"]
     for code in network.open_tasks:
-        minutes = _minutes_left(run, code)
+        minutes = driving_minutes(run, code) if run.kind(code) == "task" else []
         if not minutes:
             continue
         remaining_hr = max(minutes) / 60

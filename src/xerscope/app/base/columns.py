@@ -511,16 +511,6 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "matched": ("Matched", "int", "Tasks found in both updates, matched by Task ID."),
     "added": ("Added", "int", "Tasks the update holds and the previous one did not."),
     "float_before_d": ("Total float before (wd)", "d1", ""),
-    "drag_wd": (
-        "Critical path drag (wd)",
-        "d1",
-        (
-            "Working days the finish comes forward if this task's remaining duration were 0. A maximum. Do not add two "
-            "tasks. An xerscope indicator, recalculated, in none of P6, DCMA 14-Point and DECM. Blank for a level of "
-            "effort, a milestone, a complete or deleted task, and everywhere when the recalculated finish is not P6's. "
-            "Term: S. Devaux; docs/formulas.md §5.7."
-        ),
-    ),
     # the tasks whose remaining duration was shortened before the start (analysis/updates/duration_cuts.py)
     "first_d": (
         "Remaining duration, first update (wd)",
