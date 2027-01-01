@@ -455,15 +455,15 @@ def _date_input_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
     return changes
 
 
-def _assignment_inputs(snapshot: Snapshot, codes: pd.Index) -> dict[tuple[str, str], dict]:
-    """Return what the recalculation reads of the assignments of ``codes``, per (Task ID, resource).
+# what the recalculation reads of an assignment, in the order of a row of _assignment_rows after its key
+ASSIGNMENT_INPUTS = ("rate", "lag_hr", "drives", "calendar", "remaining", "budget")
 
-    A resource assigned twice to a task gives its values sorted.
-    """
+
+def _assignment_rows(snapshot: Snapshot) -> list[tuple]:
+    """Return one row per assignment: Task ID, resource, then the ``ASSIGNMENT_INPUTS``."""
     assignments = snapshot.assignments
     if assignments.empty:
-        return {}
-    assignments = assignments[assignments["task_code"].isin(codes)]
+        return []
     calendar_names = {key: calendar.name for key, calendar in snapshot.work_calendars.items()}
     values = pd.DataFrame(
         {
@@ -476,13 +476,18 @@ def _assignment_inputs(snapshot: Snapshot, codes: pd.Index) -> dict[tuple[str, s
             "remaining": assignments["remain_qty"].astype(float).fillna(0.0),
             "budget": assignments["target_qty"].astype(float).fillna(0.0),
         }
-    )
-    inputs: dict[tuple[str, str], dict] = {}
-    # one pass over the rows: a groupby that builds lists takes five times as long
-    for row in values.dropna(subset=["task_code", "who"]).to_dict("records"):
-        key = row.pop("task_code"), row.pop("who")
-        lists = inputs.setdefault(key, {name: [] for name in row})
-        for name, value in row.items():
+    ).dropna(subset=["task_code", "who"])
+    return list(values[["task_code", "who", *ASSIGNMENT_INPUTS]].itertuples(index=False, name=None))
+
+
+def _inputs_of(rows: list[tuple], keys: set[tuple[str, str]]) -> dict[tuple[str, str], dict[str, list]]:
+    """Return the values of ``rows`` per (Task ID, resource) of ``keys``, several for a resource assigned twice."""
+    inputs: dict[tuple[str, str], dict[str, list]] = {}
+    for code, who, *values in rows:
+        if (code, who) not in keys:
+            continue
+        lists = inputs.setdefault((code, who), {name: [] for name in ASSIGNMENT_INPUTS})
+        for name, value in zip(ASSIGNMENT_INPUTS, values, strict=True):
             lists[name].append(value)
     return inputs
 
@@ -495,8 +500,13 @@ def _assignment_input_changes(old: Snapshot, new: Snapshot, previous: pd.DataFra
     """Rows for the units per hour, lag, "drives dates" flag, resource calendar and remaining units of the
     assignments held by a task of both updates, not complete in the later one.
     """
-    codes = current.index[~current["is_complete"].astype(bool)]
-    before, after = _assignment_inputs(old, codes), _assignment_inputs(new, codes)
+    open_codes = set(current.index[~current["is_complete"].astype(bool)])
+    old_rows, new_rows = _assignment_rows(old), _assignment_rows(new)
+    # most assignments do not move in a week: only those with a row the other update lacks are compared
+    was_held, is_held = Counter(old_rows), Counter(new_rows)
+    differing = (was_held - is_held) + (is_held - was_held)
+    moved = {(code, who) for code, who, *_ in differing if code in open_codes}
+    before, after = _inputs_of(old_rows, moved), _inputs_of(new_rows, moved)
     is_started = _by_task_code(current, "is_started")
     task_type = _by_task_code(current, "task_type")
     changes = []
