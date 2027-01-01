@@ -124,10 +124,20 @@ dates, every change and its reason, out-of-sequence work, moves of the longest p
 
 ## Limits
 
+- The SPI alert reads SPI alone. Past the planned finish PV is the whole budget, so SPI is the share of the work
+  earned and climbs back to 1.00 as a late project ends (PASEG v5.0 10.4.9): the alert then goes off while the
+  delay remains. The report does not print SPI(t); read it on the Earned value page.
+- A table prints 40 rows (`ROW_LIMIT`) and says how many it leaves out. A change with a reason is always printed, so
+  the table of changes is longer when more than 40 carry one.
 - A month with an update missing is still reported, with an alert: what happened between the two updates is split
   as one week.
 - The slip is read by a P6 activity code. A discipline kept in a user-defined field is not read.
 - The slips of a task code are not added across weeks: two delays can move the finish once.
 - The calculated figures are locked in the page, not in the file: anyone can edit an HTML file. Send the PDF.
-- With Anonymous exports on, a planner's text that names the schedule is refused; a name the files do not hold,
-  such as a client's, cannot be recognized.
+- With Anonymous exports on, a planner's text that names the schedule is refused. The message gives the words to
+  change for an Activity ID holding a digit (three characters or more, digits alone included) and for a value of
+  several words, both found in any letter case. Any other match refuses the text without being named, also beside a
+  word that is: a name, a code value or a WBS code of one word, an ID without a digit (each in its own case only), a
+  file name of one word. A value of one or two characters is not searched for, nor one without a letter other than
+  such an ID. An ID equal to a quantity ("120") refuses the quantity too. A name the files do not hold, such as a
+  client's, cannot be recognized.

@@ -60,6 +60,10 @@ always anonymised. The pages always show the files' own data.
   of the files read is drawn again from `"<kind>:<original>:<n>"`; two originals on one code
   raise `CodeClash` (a `LeakError`), never written. The project node of `PROJWBS` takes the
   project kind.
+- Values of a task code, in the columns `code_value` and `work_part` of the tables and of the
+  anonymous report: `XV` and 8 digits from HMAC-SHA256(key, `"V:<value>"`), so one value reads
+  the same in every output of the session; several values of one task (`CIV + ELEC`) are coded one
+  by one. `(no value)` and `(project level)`, which xerscope writes itself, are kept.
 - `LABELS`: names rebuilt from the row's new code (`"Activity XA…"`, `"WBS …"`,
   `"Resource …"`, `"Role …"`, `"Calendar <clndr_id>"`).
 - Project ids: every column naming a project by its id (`PROJECT_ID_COLUMN`, e.g. `proj_id`,
@@ -109,7 +113,10 @@ with every text value of the originals that was not kept, searched for those val
 for every original code anywhere, and for the source file names and their stems
 (`Anonymizer.leaks`); one match and the output is refused (`LeakError`, shown on the page). The cells of the columns of
 `OWN_COLUMNS` and `CHANGELOG` are not searched, only their names: each cell is already one of the words of the list, and
-a file with an activity code value "Critical" or "Progress" would otherwise refuse every Gantt or changelog.
+a file with an activity code value "Critical" or "Progress" would otherwise refuse every Gantt or changelog. Nor is
+what the anonymiser or P6 writes: the header fields it replaces, the prefix of a label it builds ("Activity", "WBS",
+"Calendar"), and, in a column of `P6_NAMES`, a cell that is one of P6's words. A task called "Complete" or a WBS code
+"Act" refuses nothing by these; anywhere else the same text is still searched.
 
 **Key and mappings.** One key per session, `secrets.token_bytes(32)` (`_anon_key` in the
 session); an anonymiser is built on request for the files a download reads (`sources_of`:
@@ -128,7 +135,9 @@ the engine it scored ([ADR-0042](0042-ask-proposes-filters-the-reader-picks.md))
 Positive:
 
 - A download can be shared without exposing names, codes, users, free text or costs, and P6
-  and xerscope compute the same results on the anonymised XER (`tests/test_anonymize.py`).
+  and xerscope compute the same dates, floats and checks on the anonymised XER (`tests/test_anonymize.py`). One
+  exception since 2026-12-26: costs are written 0 and DCMA-10 reads them, so it takes a task loaded by cost alone as not
+  loaded in the copy ([backlog](../backlog.md)).
 - The default is the safe one; plain downloads need a deliberate switch per session.
 - Lists, Power BI tables, diagnostic and extract of one session share the same new codes.
 - A new P6 column is safe by default: emptied and named until someone adds it to `KEEP`.

@@ -100,6 +100,13 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   want of a baseline.
 - `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
   `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
+- A custom standard whose `constraints` metric names no constraint type is refused with the reason, on load and on
+  the Audit page; it used to check nothing and pass.
+- DCMA-10 counts a task as loaded when its assignments or expenses carry units or cost, or the task holds units of
+  its own beside them; an assignment or an expense at 0 no longer counts. In an anonymised copy, whose costs are 0, a
+  task loaded by cost alone reads as not loaded. P6-11 is unchanged, as in P6.
+- The DCMA 14-Point and DECM critical path tests (DCMA-12, 06A401a) share one recalculation per update instead of
+  running it twice. No figure changes.
 
 ### Fixed
 
@@ -212,6 +219,55 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   (P6 probes and held-out corpus; P6 26.8 not measured).
 - Resource-dependent work under a Mandatory Start, a Start On or a Start On or Before has P6 Professional 23.12.1's
   late dates and total float again when its resources work other hours than the activity.
+- DECM 06A505a, renamed "In progress, wrong actual dates", counts the activities in progress (% complete above 0 and
+  below 100) without an actual start or with an actual finish, as the v8.0 sheet asks; finished work is no longer in
+  the total.
+- DECM 06A506c (riding the status date) counts every incomplete activity, level of effort and activities added since
+  the earlier update included, as the v8.0 sheet asks.
+- DCMA-13 CPLI with a Must Finish By date measures the total float, late finish minus finish, in working days of the
+  project calendar, like the critical path length; a last activity on a 10 h or a seven-day calendar no longer changes
+  the float counted.
+- In a custom standard, `missing_logic` with `dangling = true` no longer reports a dangling end on an activity that
+  has no link on that side, which an exemption had passed.
+- A series with two updates on one day shows both, each with its hour, in the monthly report by code value, the health
+  history, the changes by week, the task panel and the PPC charts; one used to overwrite or join the other, or fail the
+  Schedule health page.
+- The value printed beside a status, in the pages, the reports and `xerscope check`, shows as many decimals as it takes
+  not to contradict it (a BEI of 0.9545 reads 0.955 against > 0.95; a PPC of 79.6 % is no longer "80 %, under the 80 %
+  target").
+- Command line: `check`, `recalc`, `changelog`, `export`, `report`, `pv-compare` and `dalux --xer` say on stderr what
+  was repaired or left out when a file was read, as `info` does: a figure computed on a repaired file no longer comes
+  without a word. `changelog` says when the two files bear two project codes.
+- Command line: `report` with a weekly, management or delay layout refuses a folder that holds a file without a data
+  date, instead of reading it as the latest update or ending on a traceback.
+- `report`, and the PPC of the app, no longer end on an error when the latest update holds no activity, only WBS
+  summaries: the commitments are listed as deleted.
+- Command line: `recalc --out` and `check --flagged` refuse two files whose outputs would bear one name, such as
+  `week.xer` of two folders: the first one's results were lost, or mixed with the second's.
+- Anonymous outputs: a value of a task code has one code (`XV…`) in every CSV file and report of a session, instead of
+  "Value 1", "Value 2" that named another value from one table or week to the next. `(no value)` is no longer numbered
+  as if it were a value.
+- Anonymous downloads are no longer refused because an activity or a value of the file reads as a word of P6
+  ("Complete", "In progress", "Task"), or a short WBS code spells a part of "Activity", "WBS" or "Calendar".
+- Report: past 40, the reasons typed for the changes of the month are printed too; they were dropped from the file.
+- Monthly report: without a baseline for the update that opens the month, its SPI is a dash, no longer that of a later
+  update written as the start of the month.
+- Help of SPI (Overview, Earned value, the reports' progress table): SPI climbs back to 1.00 as a late project ends, so
+  it no longer says so late. The help of Time gap no longer calls SV the same gap. The alert rule is unchanged.
+- `pv-compare` refuses a `--column` header the export does not hold, instead of comparing another column, and reads one
+  whatever its case; a `--tolerance` that is not a number of 0 or more and a `--p6-total` that is not a number are
+  refused, instead of answering "0 activities in gap".
+- Values check of a pull request: a line whose source is still `<source>`, or holds no letter or digit, justifies
+  nothing.
+- Values check of a pull request: a lower share in the mutation baseline needs its justification line, and a raised
+  ceiling of the tests (readable code and its nesting limit, oracle marker, docstring debt and length, modules per
+  folder) fails it.
+- The image is published only once every page of its app has run inside it on the demo files; a build whose pages
+  raised answered on its health address and passed.
+- Deployment guides: the old Tailscale machine is removed from the admin console before the replacement node
+  starts, else the new one is named with `-1` and the public address is lost until it is renamed.
+- IT deployment guides: the flow matrix of option C lists the pull of the session store's image from Docker Hub.
+- User guides: which baseline of a P6 XML export `check`, `report` and `pv-compare` read with `--baseline`.
 
 ### Security
 
@@ -273,6 +329,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   move its names to that variable (docs/it-deployment-guide.md).
 - Reader: an `.xer` made of one very long %F line, or of thousands of repeated ones, is read in time linear in its
   length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
+- An anonymous report refuses a title or a comment that names an activity by a numeric ID, or by an ID holding a
+  digit or a name of several words written in another case, and says which words to change.
 
 ## [1.0.0-rc.1] - not tagged yet
 

@@ -745,7 +745,7 @@ def _with_note(texts: list[str], notes: pd.Series) -> list[str]:
     return [text if not isinstance(note, str) else f"{text}<br>{note}" for text, note in zip(texts, notes, strict=True)]
 
 
-def build_ppc(ppc: pd.DataFrame, target: float = PPC_TARGET) -> go.Figure:
+def build_ppc(ppc: pd.DataFrame, target: float = PPC_TARGET, labels: list[str] | None = None) -> go.Figure:
     """Three lines: PPC Finish (finishes kept / committed, Last Planner), PPC Start and PPC W/W-1
     (starts and finishes together). The hover of a week gives the three with their counts: equal
     values draw one line over another.
@@ -753,9 +753,10 @@ def build_ppc(ppc: pd.DataFrame, target: float = PPC_TARGET) -> go.Figure:
     A week with a ``note`` (`ppc_series`: more than a week since the previous update, or
     Activity IDs changed since it) has open markers and the note at the end of its hover.
     A week with nothing committed has no point, a gap in the line (a point at 0 would read as
-    0 % kept); its hover says "no commitment"."""
+    0 % kept); its hover says "no commitment". ``labels``: the text of each week on the axis, its day
+    when none is given."""
     weeks = ppc.copy()
-    weeks["label"] = weeks["data_date"].dt.strftime(DAY)
+    weeks["label"] = weeks["data_date"].dt.strftime(DAY) if labels is None else labels
     has_note = [isinstance(note, str) for note in weeks["note"]]
     figure = go.Figure()
     for column, kept, committed, name, colour in (

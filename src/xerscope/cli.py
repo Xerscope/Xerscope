@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import subprocess
 import sys
@@ -36,6 +37,17 @@ def fail(message: str) -> NoReturn:
     raise SystemExit(INPUT_ERROR)
 
 
+def _print_load_warnings(warnings: list[str]) -> None:
+    """Say on stderr what was repaired or left out when the files were read (ADR-0002)."""
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+
+
+def _is_leveling(message: str) -> bool:
+    """Say whether a load warning is the one on leveled dates (``xer.model``), which ``recalc`` prints with its own."""
+    return "(resource leveling?)" in message
+
+
 def _expand(paths: list[str]) -> list[Path]:
     """Files as given; folders -> their *.xer, sorted. Nothing to read stops with exit 2 (``fail``)."""
     found: list[Path] = []
@@ -49,6 +61,19 @@ def _expand(paths: list[str]) -> list[Path]:
     if not found:
         fail(f"no .xer file in {', '.join(paths)}")
     return found
+
+
+def _need_distinct_outputs(files: list[Path], option: str) -> None:
+    """Stop when two files would write one output of ``option``.
+
+    Outputs are named after the file without its extension, and compared without letter case, as Windows
+    compares file names.
+    """
+    named: dict[str, Path] = {}
+    for path in files:
+        other = named.setdefault(path.stem.casefold(), path)
+        if other != path:
+            fail(f"{option} needs distinct file names: {other} and {path}")
 
 
 def _add_paths(parser: argparse.ArgumentParser) -> None:
@@ -145,8 +170,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
         "relationships",
     ]
     print(store.summary[columns].round({"finish_shift_wd": 1}).to_string(index=False))
-    for warning in store.warnings:
-        print(f"warning: {warning}", file=sys.stderr)
+    _print_load_warnings(store.warnings)
     return 0
 
 
@@ -171,12 +195,15 @@ def _baseline_snapshot(path: str, update: Snapshot) -> Snapshot:
     from .xer.pmxml import index_pmxml
 
     data, name = Path(path).read_bytes(), Path(path).name
-    if not is_pmxml(data):
-        return load_snapshot(data, name=name)
-    index = index_pmxml(data, name)
-    pointer = update.file_baseline.proj_id
-    project_id = pointer if pointer in index.baseline_spans else None
-    return load_snapshot(data, name=name, project_id=project_id, pmxml_index=index)
+    if is_pmxml(data):
+        index = index_pmxml(data, name)
+        pointer = update.file_baseline.proj_id
+        project_id = pointer if pointer in index.baseline_spans else None
+        baseline = load_snapshot(data, name=name, project_id=project_id, pmxml_index=index)
+    else:
+        baseline = load_snapshot(data, name=name)
+    _print_load_warnings(baseline.warnings)
+    return baseline
 
 
 def _baseline_read_once(path: str | None, update: Snapshot, read: dict[str, Baseline]) -> Baseline | None:
@@ -238,8 +265,11 @@ def _cmd_check(args: argparse.Namespace) -> int:
     by_name = {path.name: path for path in files}  # Snapshot.source is the file name
     if args.baseline_in_file and len(by_name) < len(files):
         fail("--baseline-in-file needs distinct file names")
+    if args.flagged:
+        _need_distinct_outputs(files, "--flagged")
     # one series, so checks against the previous update (DECM 06A504, 06A506c) can run
     store = SnapshotStore.from_paths(files, args.project)
+    _print_load_warnings(store.warnings)
     frames = []
     for snapshot in store:
         file_name = Path(snapshot.source).name
@@ -258,8 +288,10 @@ def _cmd_check(args: argparse.Namespace) -> int:
             f"\n{standard.name} · {file_name} · data date {_when(snapshot.data_date)}"
             f" · baseline {baseline.label if baseline else 'none'}"
         )
+        # ``actual`` as the pages write it, so that it never contradicts the status beside it
         columns = ["id", "check", "target", "actual", "found", "total", "status"]
-        print(frame[columns].to_string(index=False, float_format="{:.2f}".format))
+        shown = frame.assign(actual=frame["result"])
+        print(shown[columns].to_string(index=False, float_format="{:.2f}".format))
     every_result = pd.concat(frames)
     if args.out:
         _write_csv(every_result, args.out)
@@ -365,8 +397,12 @@ def _cmd_recalc(args: argparse.Namespace) -> int:
     from .xer import load_snapshot
 
     paths = _expand(args.paths)
+    if args.out and len(paths) > 1:
+        _need_distinct_outputs(paths, "--out")
     for path in paths:
         snapshot = load_snapshot(path, args.project)
+        # the leveling line is printed with the recalculation's own warnings, below
+        _print_load_warnings([str(line) for line in snapshot.load_warnings if not _is_leveling(line.message)])
         recalculated = schedule(snapshot)
         comparison = compare_with_stored(snapshot, recalculated)
         stored = comparison[comparison["stored"].notna()]
@@ -380,7 +416,8 @@ def _cmd_recalc(args: argparse.Namespace) -> int:
         else:
             _print_stored_dates(snapshot, comparison, stored, args.show, args.report)
         _print_stored_assignment_dates(compare_assignments(snapshot, recalculated), args.show)
-        for warning in recalculated.warnings + [warning for warning in snapshot.warnings if "leveling" in warning]:
+        leveling = [str(line) for line in snapshot.load_warnings if _is_leveling(line.message)]
+        for warning in recalculated.warnings + leveling:
             print(f"  warning: {warning}")
         if args.out:
             out = recalculated.frame.join(snapshot.activities.set_index("task_code")[["task_name"]])
@@ -432,9 +469,11 @@ def _args_changelog(parser: argparse.ArgumentParser) -> None:
 
 def _cmd_changelog(args: argparse.Namespace) -> int:
     from .analysis.updates.changelog import changelog, summary
+    from .store import project_code_warnings
     from .xer import load_snapshot
 
     old, new = load_snapshot(args.old, args.project), load_snapshot(args.new, args.project)
+    _print_load_warnings(old.warnings + new.warnings + [str(line) for line in project_code_warnings([old, new])])
     log = changelog(old, new)
     print(summary(log).to_string(index=False))
     if args.out:
@@ -455,6 +494,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
     from .store import SnapshotStore
 
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
+    _print_load_warnings(store.warnings)
     for written_path in write_tables(store, args.out, args.format):
         print(written_path)
     return 0
@@ -490,6 +530,13 @@ def _layout(spec: str):
     return loads_layout(path.read_bytes(), path.name)
 
 
+def _need_data_dates(store) -> None:
+    """Stop when an update has no data date: it sorts last, though which update is the latest is not known."""
+    undated = [snapshot.source for snapshot in store if snapshot.data_date is None]
+    if undated:
+        fail(f"{', '.join(undated)}: no data date, so the latest update is not known")
+
+
 def _report_month(store, wanted: str | None):
     """Return the month asked for, the last one by default; stop when the folder cannot give it."""
     from .report.month import months
@@ -518,10 +565,13 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
     layout = _layout(args.layout)
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
+    _print_load_warnings(store.warnings)
     if len(store) < 2:
         fail("a report compares two updates: the folder holds one")
     if args.month and layout.period != "month":
         fail("--month needs a monthly layout: --layout monthly, for instance")
+    if layout.period != "month":  # a month is made of the dated updates only; these read the last two
+        _need_data_dates(store)
     span = _report_month(store, args.month) if layout.period == "month" else None
     old, new = (store[-2], store[-1]) if span is None else (store[span.start], store[span.end])
     held = sorted(set(old.code_values["code_type"]))
@@ -544,6 +594,25 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _finite(text: str) -> float:
+    """A number typed on the command line that other numbers can be compared with."""
+    try:
+        number = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number") from None
+    if not math.isfinite(number):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a finite number")
+    return number
+
+
+def _tolerance(text: str) -> float:
+    """A gap in hours: a finite number of 0 or more."""
+    number = _finite(text)
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"{text!r} is below 0")
+    return number
+
+
 def _args_pv_compare(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("path", help="the update .xer")
     parser.add_argument("--baseline", help="baseline .xer or P6 XML (else --planned-baseline)")
@@ -557,8 +626,10 @@ def _args_pv_compare(parser: argparse.ArgumentParser) -> None:
         help="a column the export names otherwise, e.g. pv_hr='PV Labor Units' (fields: "
         "task_code pv_hr ev_hr schedule_pct bl_hr status bl_start bl_finish start finish)",
     )
-    parser.add_argument("--tolerance", type=float, default=None, metavar="H", help="gap under which an activity agrees")
-    parser.add_argument("--p6-total", type=float, default=None, metavar="H", help="PV labor units total shown by P6")
+    parser.add_argument(
+        "--tolerance", type=_tolerance, default=None, metavar="H", help="gap under which an activity agrees"
+    )
+    parser.add_argument("--p6-total", type=_finite, default=None, metavar="H", help="PV labor units total shown by P6")
     _add_project(parser)
     _add_out(parser, "write the five tables to this folder (default pv_compare)")
 
@@ -566,7 +637,7 @@ def _args_pv_compare(parser: argparse.ArgumentParser) -> None:
 def _p6_export_columns(p6_csv: str, raw, named: list[str]) -> dict:
     """The column of the P6 export holding each field, those ``--column FIELD=HEADER`` names first.
 
-    Stops when a named field is unknown or a required one has no column."""
+    Stops when a named field is unknown, a named header is not in the export or a required field has no column."""
     from .app.debug import diagnostic
 
     chosen = {}
@@ -574,7 +645,9 @@ def _p6_export_columns(p6_csv: str, raw, named: list[str]) -> dict:
         field, _, header = item.partition("=")
         if field not in diagnostic.P6_EXPORT_FIELDS or not header:
             fail(f"--column {item!r}: expected FIELD=HEADER with FIELD among {' '.join(diagnostic.P6_EXPORT_FIELDS)}")
-        chosen[field] = header
+        chosen[field] = diagnostic.p6_export_header(raw, header)
+        if chosen[field] is None:
+            fail(f'{p6_csv}: no column "{header}" for {field}; headers read: {", ".join(raw.columns)}')
     columns = diagnostic.p6_export_columns(raw, chosen)
     missing = [
         field for field, (_, required) in diagnostic.P6_EXPORT_FIELDS.items() if required and columns[field] is None
@@ -595,6 +668,7 @@ def _cmd_pv_compare(args: argparse.Namespace) -> int:
     from .xer import load_snapshot
 
     snapshot = load_snapshot(args.path, args.project)
+    _print_load_warnings(snapshot.warnings)
     if args.baseline:
         baseline = Baseline.from_snapshot(_baseline_snapshot(args.baseline, snapshot))
     elif args.planned_baseline:
@@ -999,6 +1073,7 @@ def _latest_update(path: str, project: str | None) -> tuple[Snapshot, int]:
 
     store = SnapshotStore.from_paths(_expand([path]), project)
     latest = latest_update(store)
+    _print_load_warnings(latest.warnings)
     projects = sorted({str(snapshot.project_code) for snapshot in store})
     if len(projects) > 1:
         print(f"warning: several project codes in {path}: {projects}", file=sys.stderr)

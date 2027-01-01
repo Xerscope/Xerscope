@@ -33,6 +33,8 @@ from xerscope.xer import build_snapshot, parse_text
 from xerscope.xer.parser import read_xer
 
 HEAD = '[standard]\nid = "X"\nname = "x"\n'
+# the rule of a metric that only has to load
+CONSTRAINTS = 'rule = "constraints"\nparams = { types = ["CS_MANDSTART"] }\n'
 P6 = STANDARDS["P6"]
 
 
@@ -108,13 +110,13 @@ def test_metric_id_is_a_file_name_safe_token():
     for bad in ("sub/M", "a b", "x\\y", "", "../M"):
         with pytest.raises(ValueError, match="letters, digits, '.', '_' and '-' only"):
             std(f'[[metric]]\nid = "{bad}"\nname = "m"\nrule = "constraints"\n'.replace("\\", "\\\\"))
-    assert std('[[metric]]\nid = "P6-01.a_b"\nname = "m"\nrule = "constraints"\n').metrics[0].id == "P6-01.a_b"
+    assert std('[[metric]]\nid = "P6-01.a_b"\nname = "m"\n' + CONSTRAINTS).metrics[0].id == "P6-01.a_b"
 
 
 def test_standard_id_is_a_file_name_safe_token():
     """The standard id names the files downloaded from the Schedule health page (summary, flagged,
     sets): it follows the rule of the metric id."""
-    metric = '[[metric]]\nid = "M"\nname = "m"\nrule = "constraints"\n'
+    metric = '[[metric]]\nid = "M"\nname = "m"\n' + CONSTRAINTS
     for bad in ("sub/S", "a b", "x\\y", "", "../S"):
         with pytest.raises(ValueError, match=r"\[standard\] id .*letters, digits, '.', '_' and '-' only"):
             loads_standard(f'[standard]\nid = "{bad}"\nname = "s"\n{metric}'.replace("\\", "\\\\"))
@@ -132,7 +134,8 @@ def test_metric_table_of_wrong_type_raises_value_error():
     with pytest.raises(ValueError, match=r"uploaded\.toml: 'metric' must be an array of tables"):
         loads_standard('metric = "x"\n' + HEAD)
     with pytest.raises(ValueError, match=r"metric #2: expected a \[\[metric\]\] table, got 7"):
-        loads_standard('metric = [{id = "M", name = "m", rule = "constraints"}, 7]\n' + HEAD)
+        filler = '{id = "M", name = "m", rule = "constraints", params = {types = ["CS_MANDSTART"]}}'
+        loads_standard(f"metric = [{filler}, 7]\n" + HEAD)
 
 
 def test_deeply_nested_toml_is_refused_as_a_load_error(tmp_path):
@@ -164,7 +167,7 @@ def test_non_utf8_bytes_are_a_value_error_and_discover_reports_them(tmp_path):
 
 
 def test_ten_megabyte_toml_loads_in_bounded_time():
-    big = HEAD + ("# " + "x" * 100 + "\n") * 100_000 + '[[metric]]\nid = "M"\nname = "m"\nrule = "constraints"\n'
+    big = HEAD + ("# " + "x" * 100 + "\n") * 100_000 + '[[metric]]\nid = "M"\nname = "m"\n' + CONSTRAINTS
     assert len(big) > 10_000_000
     start = time.perf_counter()
     assert len(loads_standard(big).metrics) == 1
@@ -174,7 +177,7 @@ def test_ten_megabyte_toml_loads_in_bounded_time():
 def test_pass_target_requires_pass_fail_unit():
     """AUDIT-APP-04: 'pass' only on a pass/fail rule, and a pass/fail rule takes no number."""
     with pytest.raises(ValueError, match="target 'pass' needs unit 'pass/fail', the metric unit is '%'"):
-        std('[[metric]]\nid = "M"\nname = "m"\nrule = "constraints"\ntarget = "pass"\n')
+        std('[[metric]]\nid = "M"\nname = "m"\n' + CONSTRAINTS + 'target = "pass"\n')
     with pytest.raises(ValueError, match="a pass/fail metric takes 'pass' or 'info'"):
         std('[[metric]]\nid = "M"\nname = "m"\nrule = "dcma_12_critical_path_test"\ntarget = "== 1"\n')
     metric = std('[[metric]]\nid = "M"\nname = "m"\nrule = "dcma_12_critical_path_test"\ntarget = "pass"\n').metrics[0]
@@ -211,7 +214,7 @@ def test_a_rule_that_raises_marks_its_metric_in_error_and_the_others_run(monkeyp
     monkeypatch.setitem(RULES, "lag", broken)
     standard = std(
         '[[metric]]\nid = "M1"\nname = "m"\nrule = "lag"\ntarget = "<= 0%"\n'
-        '[[metric]]\nid = "M2"\nname = "n"\nrule = "constraints"\ntarget = "<= 0%"\n'
+        '[[metric]]\nid = "M2"\nname = "n"\n' + CONSTRAINTS + 'target = "<= 0%"\n'
     )
     results = run_standard(standard, AnalysisContext(snap_named([todo("A1")])))
     assert [r.status for r in results] == ["error", "pass"]
@@ -577,7 +580,7 @@ def test_hundred_thousand_codes_get_distinct_pseudonyms():
     (p ~ 1e-2 at 10k); under five keys here, none clashes. A clash is still refused (CodeClash)."""
     from xerscope.anonymize import WIDTH
 
-    assert WIDTH == {"A": 12, "W": 8, "P": 8, "R": 8, "L": 8, "O": 8}
+    assert WIDTH == {"A": 12, "W": 8, "P": 8, "R": 8, "L": 8, "O": 8, "V": 8}
     for key in (bytes(32), b"k" * 32, (1).to_bytes(32, "big"), (2).to_bytes(32, "big"), (3).to_bytes(32, "big")):
         anonymizer = Anonymizer(key=key)
         codes = {anonymizer.code("A", f"T{i}") for i in range(100_000)}
@@ -653,7 +656,7 @@ def test_standard_pointing_to_a_directory_is_refused(tmp_path, capsys):
 
 def test_standard_through_symlink_and_dotdot_loads(tmp_path):
     (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
-    (tmp_path / "s.toml").write_text(HEAD + '[[metric]]\nid = "M"\nname = "m"\nrule = "constraints"\n')
+    (tmp_path / "s.toml").write_text(HEAD + '[[metric]]\nid = "M"\nname = "m"\n' + CONSTRAINTS)
     (tmp_path / "sub").mkdir()
     link = tmp_path / "sub" / "link.toml"
     link.symlink_to(tmp_path / "s.toml")

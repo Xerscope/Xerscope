@@ -24,6 +24,7 @@ from xerscope.analysis.updates.activity_trail import (
 )
 from xerscope.analysis.updates.progress import activity_finish_shift
 from xerscope.app.base import ui
+from xerscope.store import update_labels
 from xerscope.viz.charts import build_activity_history, link_text
 
 ROW_PREFIX = "a:"  # Gantt row id of an activity (viz/gantt.py); "w:" is a WBS row
@@ -101,10 +102,12 @@ def show_trail(store, trail: list[str], logic: pd.DataFrame, open_task: Callable
     rows = pd.concat([opened, neighbours], ignore_index=True)
     if rows.empty:
         return
-    # one column per status date (a store holds one update per data date): short headers, in date order
+    # one column per update (a store holds one per data date and hour): short headers, in date order
+    dates = sorted(set(rows["data_date"]))
+    label_of = dict(zip(dates, update_labels(dates, "%d %b %Y"), strict=True))
     cells = rows.assign(
         cell=[_logic_cell(row) for row in rows.itertuples()],
-        status_date=rows["data_date"].map(ui.fmt_date),
+        status_date=rows["data_date"].map(label_of),
     )
     matrix = cells.pivot_table(index=["role", "task_code"], columns="status_date", values="cell", aggfunc="first")
     date_of = dict(zip(cells["status_date"], cells["data_date"], strict=True))

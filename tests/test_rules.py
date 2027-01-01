@@ -144,6 +144,54 @@ def test_missing_logic_keeps_exemptions_and_dangling_for_custom_standards():
     assert r.denominator == 6
 
 
+def _dangling_start_of_m0(exempt, link):
+    """The reason M0, a start milestone, is flagged by ``missing_logic`` with ``dangling``, or None. A comes first
+    (the project's start) and M0 has ``link`` from it (None: no predecessor); Z closes the network."""
+    from xerscope.analysis.quality.rules import RULES
+
+    links = [("A", "Z", "FS", 0), ("M0", "Z", "FS", 0)] + ([("A", "M0", link, 0)] if link else [])
+    milestone = todo("M0", **SM, early_start_date="2026-03-03 08:00")
+    r = RULES["missing_logic"].fn(
+        AnalysisContext(snap([todo("A"), milestone, todo("Z")], links)),
+        pred_exempt=["project_start"] + (["start_milestone"] if exempt else []),
+        succ_exempt=["project_finish"],
+        dangling=True,
+    )
+    return dict(zip(r.flagged["task_code"], r.flagged["reason"], strict=True)).get("M0")
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("exempt", "link", "reason"),
+    [
+        (True, None, None),
+        (True, "FF", "dangling start (no FS/SS predecessor)"),
+        (True, "FS", None),
+        (False, None, "no predecessor"),
+        (False, "FF", "dangling start (no FS/SS predecessor)"),
+        (False, "FS", None),
+    ],
+)
+def test_missing_logic_finds_no_dangling_end_without_a_link(exempt, link, reason):
+    """``dangling`` flags "a start not driven by any FS/SS predecessor" (the rule's docstring), and the rule
+    ``dangling`` leaves a task with no logic on that end to ``missing_logic``: an exemption from having a
+    predecessor is not turned into a dangling one."""
+    assert _dangling_start_of_m0(exempt, link) == reason
+
+
+@pytest.mark.oracle("standard")
+def test_missing_logic_finds_no_dangling_finish_on_an_exempt_activity_without_successor():
+    """The finish side of the same rule: S, started and without successor, is passed by ``succ_exempt``."""
+    from xerscope.analysis.quality.rules import RULES
+
+    last = todo("Z", early_end_date="2026-03-27 17:00")
+    s = snap([todo("A"), active("S"), last], [("A", "S", "FS", 0), ("A", "Z", "FS", 0)])
+    r = RULES["missing_logic"].fn(
+        AnalysisContext(s), pred_exempt=["project_start"], succ_exempt=["started", "project_finish"], dangling=True
+    )
+    assert (codes(r), counts(r)) == ([], (0, 3))
+
+
 @pytest.mark.oracle("standard")
 def test_missing_logic_dangling_start_ignores_a_started_task():
     """With dangling=True a task whose only predecessor is FF has a dangling start (no FS/SS predecessor), unless it
@@ -620,6 +668,90 @@ def test_dcma_09_follows_pam_200_1():
     assert (r.numerator, r.denominator) == (2, 3)
 
 
+def _resources(tasks, assign=(), costs=()):
+    """DCMA-10 on open tasks of 80 h with those TASKRSRC and PROJCOST rows."""
+    return run(DCMA, "DCMA-10", snap([todo(code) for code in tasks], assign=list(assign), costs=list(costs)))
+
+
+ASSIGNMENT_AMOUNTS = ["target_qty", "act_reg_qty", "act_ot_qty", "remain_qty"]
+ASSIGNMENT_COSTS = ["target_cost", "act_reg_cost", "act_ot_cost", "remain_cost"]
+EXPENSE_COSTS = ["target_cost", "act_cost", "remain_cost"]
+
+
+def _zeros(task_code, columns, **amounts):
+    return {"task_code": task_code, **dict.fromkeys(columns, "0"), **amounts}
+
+
+@pytest.mark.oracle("standard")
+def test_dcma_10_asks_for_dollars_or_hours_not_for_a_row():
+    """PAM 200.1 §4.10: "all tasks with durations greater than zero have dollars or hours assigned". A has 80 h
+    assigned; B an assignment with every quantity and cost at 0; C an expense at 0; E nothing: 3 / 4. P6-11 counts
+    the row, as P6 does ("regardless of whether any costs have been assigned", Oracle 101248): E only."""
+    s = snap(
+        [todo("A"), todo("B"), todo("C"), todo("E")],
+        assign=[
+            _zeros("A", ASSIGNMENT_AMOUNTS + ASSIGNMENT_COSTS, target_qty="80"),
+            _zeros("B", ASSIGNMENT_AMOUNTS + ASSIGNMENT_COSTS),
+        ],
+        costs=[_zeros("C", EXPENSE_COSTS)],
+    )
+    r = run(DCMA, "DCMA-10", s)
+    assert (codes(r), counts(r), r.status, r.note) == (["B", "C", "E"], (3, 4), "fail", "")
+    assert codes(run(P6, "P6-11", s)) == ["E"]
+
+
+@pytest.mark.oracle("standard")
+def test_dcma_10_fails_a_project_whose_assignments_are_all_empty():
+    """The project has assignments, so the check applies: nothing assigned on either task, 2 / 2."""
+    empty = [_zeros(code, ASSIGNMENT_AMOUNTS + ASSIGNMENT_COSTS) for code in ("A", "B")]
+    r = _resources(["A", "B"], assign=empty)
+    assert (counts(r), r.status) == ((2, 2), "fail")
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("column", ASSIGNMENT_AMOUNTS + ASSIGNMENT_COSTS)
+def test_dcma_10_counts_each_amount_of_an_assignment(column):
+    """Planned, actual or remaining, units or cost: any one loads its task, a negative one too."""
+    columns = ASSIGNMENT_AMOUNTS + ASSIGNMENT_COSTS
+    r = _resources(["A", "B"], assign=[_zeros("A", columns, **{column: "-5"}), _zeros("B", columns)])
+    assert codes(r) == ["B"]
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("column", EXPENSE_COSTS)
+def test_dcma_10_counts_each_cost_of_an_expense(column):
+    """An expense alone does not make the project resource-loaded: C carries the assignment."""
+    loaded = _zeros("C", ASSIGNMENT_AMOUNTS + ASSIGNMENT_COSTS, target_qty="8")
+    expenses = [_zeros("A", EXPENSE_COSTS, **{column: "100"}), _zeros("B", EXPENSE_COSTS)]
+    assert codes(_resources(["A", "B", "C"], assign=[loaded], costs=expenses)) == ["B"]
+
+
+@pytest.mark.oracle("standard")
+def test_dcma_10_counts_the_hours_of_a_task_that_has_an_assignment_without_quantities():
+    """The task's own 40 budgeted labour hours, its assignment row blank: hours are assigned."""
+    blank = {"task_code": "A", **dict.fromkeys(ASSIGNMENT_AMOUNTS, "")}
+    s = snap([todo("A", target_work_qty="40")], assign=[blank])
+    assert codes(run(DCMA, "DCMA-10", s)) == []
+
+
+@pytest.mark.oracle("characterization")
+def test_dcma_10_counts_a_row_of_a_table_without_any_amount_column():
+    """An export whose TASKRSRC or PROJCOST has no quantity nor cost column says nothing of the amounts: its rows
+    count, and the note says so."""
+    r = _resources(["A", "B"], assign=[{"task_code": "A", "rsrc_id": "R1"}])
+    assert (codes(r), r.note) == (["B"], "no quantity nor cost in the export: an assignment counts as loaded")
+    loaded = _zeros("A", ASSIGNMENT_AMOUNTS, target_qty="8")
+    r = _resources(["A", "B", "C"], assign=[loaded], costs=["B"])
+    assert (codes(r), r.note) == (["C"], "no cost in the export: an expense counts as loaded")
+
+
+@pytest.mark.oracle("characterization")
+def test_dcma_10_counts_a_material_quantity_without_cost():
+    """UNRESOLVED: a material quantity is neither dollars nor hours by the letter of §4.10; it counts."""
+    material = {"task_code": "A", "rsrc_type": "RT_Mat", "target_qty": "12", "target_cost": "0"}
+    assert codes(_resources(["A"], assign=[material])) == []
+
+
 def test_resource_or_expense():
     s = snap(
         [todo("R"), todo("E"), todo("NONE"), done("DONE"), todo("M", task_type="TT_Mile", target_drtn_hr_cnt="0")],
@@ -1085,6 +1217,42 @@ def _cpli(tasks, preds, baseline_finishes):
     """DCMA-13 on ``tasks`` with a baseline whose activities finish at ``baseline_finishes``."""
     bl = snap([dict(todo(code), early_end_date=finish) for code, finish in baseline_finishes.items()])
     return run(DCMA, "DCMA-13", snap(tasks, preds), Baseline.from_snapshot(bl))
+
+
+def _late(calendar, float_hr, finish, late_finish):
+    """One open activity on ``calendar``, under a Must Finish By, with the float and late finish P6 stores."""
+    task = todo("A", clndr_id=calendar, total_float_hr_cnt=float_hr, early_end_date=finish, late_end_date=late_finish)
+    return run(DCMA, "DCMA-13", snap([task], project={"plan_end_date": "2026-03-20 17:00"}))
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("calendar", "day_end", "late_day", "float_hr", "value", "status"),
+    [
+        ("C8", "17:00", "2026-03-20", "40", 1.5, "pass"),
+        ("C10", "18:00", "2026-03-20", "50", 1.5, "pass"),
+        ("C7D", "16:00", "2026-03-20", "56", (9.875 + 5) / 9.875, "pass"),
+        ("C8", "17:00", "2026-03-06", "-40", 0.5, "fail"),
+        ("C10", "18:00", "2026-03-06", "-50", 0.5, "fail"),
+        ("C7D", "16:00", "2026-03-06", "-56", (9.875 - 5) / 9.875, "fail"),
+    ],
+)
+def test_cpli_reads_the_float_in_days_of_the_project_calendar(calendar, day_end, late_day, float_hr, value, status):
+    """PAM 200.1 §3.1.2.3: "late finish minus early finish equals total float", added to a CPL counted in
+    working days of the project calendar. Mon 2 to Fri 13 March: CPL 10 wd. Late finish one week after or
+    before: TF = +5 or -5 project days, (10 ± 5) / 10, whatever the activity's calendar stores in hours. The seven-day
+    calendar ends its day at 16:00, one hour short of the project's: CPL 9.875 wd there."""
+    r = _late(calendar, float_hr, f"2026-03-13 {day_end}", f"{late_day} {day_end}")
+    assert (r.value, r.status) == (pytest.approx(value), status)
+
+
+@pytest.mark.oracle("standard")
+def test_cpli_without_a_late_finish_keeps_the_stored_float_and_needs_a_float():
+    """No late finish stored: the stored float over the project's 8 h a day, (10 + 40 / 8) / 10. A blank
+    float is not 0 and not replaced by the late finish."""
+    r = _late("C8", "40", "2026-03-13 17:00", "")
+    assert r.value == pytest.approx(1.5)
+    assert _late("C8", "", "2026-03-13 17:00", "2026-03-20 17:00").status == "n/a"
 
 
 def test_cpli_without_must_finish_by_uses_the_margin_to_the_baseline_finish_of_the_end_milestone():
@@ -1669,6 +1837,86 @@ def test_decm_06a209a_flags_mandatory_constraints_on_either_slot_of_incomplete_t
     assert (r.numerator, r.denominator) == (3, 4)
 
 
+# Block 7 "METRIC THRESHOLD" of each DECM v8.0 sheet (ssitools.com/helpandsuport/DECM/<id>.pdf). "= 0%" and
+# "X=0" are written <= 0: a count is never negative. Two exceptions: 06A211a's "X/Y <= 20%" is of a sample whose
+# rationale a person judges (info), and 06A401a's "X=0" is by the constraint method (the slip test passes or fails).
+DECM_THRESHOLDS = {
+    "06A204b": ("<=", 0, "%"),
+    "06A205a": ("<=", 10, "%"),
+    "06A208a": ("<=", 0, "count"),
+    "06A209a": ("<=", 0, "%"),
+    "06A210a": ("<=", 0, "%"),
+    "06A211a": (None, None, "%"),
+    "06A212a": ("<=", 0, "count"),
+    "06A401a": ("==", 1, "pass/fail"),
+    "06A501a": ("<=", 5, "%"),
+    "06A504a": ("<=", 10, "%"),
+    "06A504b": ("<=", 10, "%"),
+    "06A505a": ("<=", 5, "%"),
+    "06A505b": ("<=", 5, "%"),
+    "06A506a": ("<=", 5, "%"),
+    "06A506b": ("<=", 0, "count"),
+    "06A506c": ("<=", 1, "%"),
+}
+
+
+@pytest.mark.oracle("standard")
+def test_decm_limits_are_those_of_the_sheets():
+    limits = {metric.id: (metric.comparator, metric.threshold, metric.unit) for metric in DECM.metrics}
+    assert limits == DECM_THRESHOLDS
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a208a_counts_a_summary_with_a_predecessor_only():
+    """Block 6: "summary tasks/activities with logic applied (# predecessors > 0 or # successors > 0)"."""
+    s = snap([todo("A"), todo("W", task_type="TT_WBS")], [("A", "W", "FS", 0)])
+    r = run(DECM, "06A208a", s)
+    assert (r.numerator, r.status) == (1, "fail")
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a210a_leaves_out_a_finished_level_of_effort():
+    """Block 9.1: "Incomplete LOE tasks/activities equals no actual finish date in the IMS"."""
+    s = snap([done("L", task_type="TT_LOE"), todo("T")], [("L", "T", "FS", 0)])
+    r = run(DECM, "06A210a", s)
+    assert (counts(r), r.status) == ((0, 0), "n/a")
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a501a_counts_a_missing_start_or_a_missing_finish():
+    """Block 10.2: tasks "without a baseline start date or a baseline finish date": NOSTART and NOFINISH."""
+    s = snap([todo("NOSTART"), todo("NOFINISH")])
+    baseline = Baseline.from_snapshot(s)
+    baseline.frame.loc["NOSTART", "bl_start"] = pd.NaT
+    baseline.frame.loc["NOFINISH", "bl_finish"] = pd.NaT
+    r = run(DECM, "06A501a", s, baseline)
+    assert (counts(r), r.status) == ((2, 2), "fail")
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a506c_does_not_count_a_forecast_before_the_status_date():
+    """Block 9.4: forecast dates before the status date are invalid and "not counted in this metric". A's
+    forecast start is three weeks before the data date in both updates; B's is months after it."""
+    from xerscope.store import SnapshotStore
+
+    updates = [
+        snap([todo("A", early_start_date=past), todo("B", early_start_date="2026-07-01 08:00")], data_date=data_date)
+        for data_date, past in (("2026-03-02 08:00", "2026-02-09 08:00"), ("2026-04-06 08:00", "2026-03-16 08:00"))
+    ]
+    store = SnapshotStore(updates)
+    assert run_metric(DECM["06A506c"], AnalysisContext(store[1], store)).numerator == 0
+
+
+@pytest.mark.oracle("characterization")
+def test_decm_06a505b_takes_the_complete_status_below_100_percent():
+    """xerscope's convention: the sheet defines complete by the percentage alone (block 9.1), the rule also takes
+    P6's status "complete"."""
+    finished = todo("F", status_code="TK_Complete", complete_pct_type="CP_Phys", phys_complete_pct="90")
+    under_way = active("Q", complete_pct_type="CP_Phys", phys_complete_pct="90")
+    r = run(DECM, "06A505b", snap([finished, under_way]))
+    assert (codes(r), counts(r)) == (["F"], (1, 1))
+
+
 def test_decm_lags_summary_logic_and_loe():
     assert codes(run(DECM, "06A205a", D_NOW)) == ["Z"]  # E -> Z has an 8 h lag
     s = snap(
@@ -1748,8 +1996,8 @@ def test_decm_baseline_and_actual_dates():
     r = run(DECM, "06A501a", now, bl)
     assert codes(r) == ["F", "NEW", "P"] and "2 of 5 tasks" in r.note
     assert codes(run(DECM, "06A505a", now)) == ["P"]
-    # Progress is "% complete > 0, or status in progress": P shows it by percent only, S by status only
-    # (TK_Active, 0 %, no actual start), Q by both with its actual start; Z, not started at 0 %, shows none.
+    # In progress = % complete above 0 and below 100 (06A505a block 9.1): P, at 50 %, is; S (TK_Active, 0 %,
+    # no actual start), Q (started, 0 %) and Z (not started) are at 0 % and are not.
     shows = snap(
         [
             todo("P", phys_complete_pct="50", complete_pct_type="CP_Phys"),
@@ -1759,9 +2007,55 @@ def test_decm_baseline_and_actual_dates():
         ]
     )
     r = run(DECM, "06A505a", shows)
-    assert (codes(r), r.denominator) == (["P", "S"], 3)
+    assert (codes(r), r.denominator) == (["P"], 1)
     r = run(DECM, "06A506a", now)
     assert codes(r) == ["F"] and r.denominator == 1  # of the activities with an actual start
+
+
+def _progress(code, percent, **kw):
+    """One activity showing ``percent`` as Physical % Complete."""
+    return todo(code, complete_pct_type="CP_Phys", phys_complete_pct=str(percent), **kw)
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a505a_counts_wrong_actual_dates_on_work_in_progress():
+    """06A505a v8.0, block 6: "X = Count of in progress tasks/activities & milestones with no actual start date
+    or an actual finish date"; "Y = Total count of in progress tasks/activities & milestones"; block 9.1: in
+    progress is "EV percent complete > 0% and < 100%". Nine finished at 100 % are not in progress; GOOD has its
+    actual start; NOSTART has none; ENDED has an actual finish; ZERO, started at 0 %, is not in progress. 2 / 3."""
+    started = dict(status_code="TK_Active", act_start_date="2026-02-23 08:00")
+    finished = dict(status_code="TK_Complete", act_start_date="2026-02-02 08:00", act_end_date="2026-02-06 17:00")
+    s = snap(
+        [_progress(f"D{i}", 100, **finished) for i in range(9)]
+        + [
+            _progress("GOOD", 50, **started),
+            _progress("NOSTART", 50),
+            _progress("ENDED", 50, **started, act_end_date="2026-02-27 17:00"),
+            _progress("ZERO", 0, **started),
+        ]
+    )
+    r = run(DECM, "06A505a", s)
+    assert (counts(r), r.status) == ((2, 3), "fail")
+    assert dict(zip(r.flagged["task_code"], r.flagged["reason"], strict=True)) == {
+        "ENDED": "actual finish",
+        "NOSTART": "no actual start",
+    }
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a505a_in_progress_is_above_0_and_below_100_percent():
+    """Block 9.1 bounds: 0 % and 100 % are out; 1 %, 99 % and 40 % (with an actual finish and no actual start,
+    counted once) are in. 3 / 3. Without any of them there is nothing to check."""
+    out = [_progress("ZERO", 0), _progress("ALL", 100)]
+    in_progress = [
+        _progress("ONE", 1),
+        _progress("MOST", 99),
+        _progress("BOTH", 40, act_end_date="2026-02-27 17:00"),
+    ]
+    r = run(DECM, "06A505a", snap(out + in_progress))
+    assert (codes(r), r.denominator) == (["BOTH", "MOST", "ONE"], 3)
+    assert r.flagged.set_index("task_code").at["BOTH", "reason"] == "no actual start, actual finish"
+    assert run(DECM, "06A505a", snap(out)).status == "n/a"
 
 
 def test_decm_100_percent_is_100_percent():
@@ -1956,20 +2250,52 @@ def test_decm_riding_the_status_date_takes_the_status_period_as_a_parameter():
     assert run_metric(with_settings(DECM["06A506c"], params={"status_period_days": 8}), context).status == "n/a"
 
 
-def test_decm_riding_the_status_date_population_is_pinned():
-    """UNRESOLVED (06A506c v8.0, block 6: "Y = Total count of incomplete tasks/activities & milestones").
-    Pins the current population: R rides; L (level of effort) and NEW (not in the earlier update) are
-    left out of Y, so 1 / 1, where the sheet's Y would count 3."""
+@pytest.mark.oracle("standard")
+def test_decm_06a506c_counts_every_incomplete_activity():
+    """06A506c v8.0: block 6, "Y = Total count of incomplete tasks/activities & milestones"; block 10.1 counts all of
+    them in the current IMS; 10.4.d: a remaining duration within +/- 2 working days rides. L (level of effort, started)
+    keeps 80 h and rides; T goes from 80 h to 40 h, 5 working days of progress; NEW is not in the earlier update and
+    cannot ride; DONE, a finished level of effort, is out. 1 / 3."""
     from xerscope.store import SnapshotStore
 
-    m1 = snap([todo("R", early_start_date="2026-03-02 08:00"), todo("L", task_type="TT_LOE")])
+    level = dict(task_type="TT_LOE")
+    m1 = snap([active("L", remain_drtn_hr_cnt="80", **level), active("T", remain_drtn_hr_cnt="80")])
     m2 = snap(
-        [todo("R", early_start_date="2026-04-06 08:00"), todo("L", task_type="TT_LOE"), todo("NEW")],
+        [active("L", remain_drtn_hr_cnt="80", **level), active("T"), todo("NEW"), done("DONE", **level)],
         data_date="2026-04-06 08:00",
     )
     store = SnapshotStore([m1, m2])
     r = run_metric(DECM["06A506c"], AnalysisContext(store[1], store))
-    assert (codes(r), r.denominator) == (["R"], 1)
+    assert (codes(r), counts(r), r.status) == (["L"], (1, 3), "fail")
+    assert r.flagged.set_index("task_code").at["L", "reason"] == "remaining duration unchanged"
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("new_work", "flagged", "expected", "status"),
+    [(120, ["R"], (1, 121), "pass"), (0, ["R"], (1, 1), "fail")],
+)
+def test_decm_06a506c_new_activities_are_in_the_total(new_work, flagged, expected, status):
+    """R's forecast start is the data date in both updates: it rides. Activities added since the earlier update are
+    incomplete work of the present one (block 10.1): 1 / 121 = 0.83 %, within the 1 % of block 7."""
+    from xerscope.store import SnapshotStore
+
+    m1 = snap([todo("R", early_start_date="2026-03-02 08:00")])
+    added = [todo(f"N{i}", early_start_date="2026-05-04 08:00") for i in range(new_work)]
+    m2 = snap([todo("R", early_start_date="2026-04-06 08:00"), *added], data_date="2026-04-06 08:00")
+    store = SnapshotStore([m1, m2])
+    r = run_metric(DECM["06A506c"], AnalysisContext(store[1], store))
+    assert (codes(r), counts(r), r.status) == (flagged, expected, status)
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a506c_is_checked_when_every_activity_is_new():
+    """Three incomplete activities, none in the earlier update: 0 riding out of 3, not "n/a" (block 10.1)."""
+    from xerscope.store import SnapshotStore
+
+    store = SnapshotStore([snap([done("OLD")]), snap([todo("A"), todo("B"), todo("C")], data_date="2026-04-06 08:00")])
+    r = run_metric(DECM["06A506c"], AnalysisContext(store[1], store))
+    assert (counts(r), r.status) == ((0, 3), "pass")
 
 
 def test_decm_riding_the_status_date_started_work():

@@ -228,3 +228,12 @@ def test_the_anonymised_csv_keeps_the_verdict_and_no_word_of_the_export():
     assert (row["alert"], row["link"], row["note"]) == ("DX-01", "linked", RAISED_BEFORE)
     assert (row["room"], row["number"]) == ("", "")
     assert row["task_code"] not in ("", "DONE1")
+
+
+def test_what_was_repaired_in_the_latest_update_is_said(files, capsys):
+    folder, command = files
+    (folder / "a.xer").write_text(
+        xer_text([todo("A", remain_drtn_hr_cnt="2000000000")], codes=[("A", "Room", "R1")], data_date=DATA_DATE)
+    )
+    main([*command, str(folder)])
+    assert "warning: a.xer: " in capsys.readouterr().err

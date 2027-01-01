@@ -360,19 +360,29 @@ def decm_06a504b_actual_finishes_changed(context, status_period_days: float = ST
 
 @rule("decm_06a505a_in_progress_without_actual_start", "%")
 def decm_06a505a_in_progress_without_actual_start(context) -> RuleOutput:
-    """Progress without the matching actual.
-    Counts: without the actual date / showing that progress
+    """In progress without an actual start, or with an actual finish.
+    Counts: with wrong actual dates / in progress
 
-    06A505a: X/Y <= 5% (% complete > 0, or status in progress, but no actual start)
+    06A505a v8.0: X/Y <= 5%. In progress = EV percent complete above 0 and below 100 (block 9.1); the
+    activity % complete stands in for it, xerscope's choice.
     """
     funnel = activity_funnel(context.snapshot).keep(
-        "progress reported",
+        "% complete above 0 and below 100",
         "DECM 8.0",
-        lambda rows: as_flag(rows["pct_complete"] > 0) | as_flag(rows["is_started"]),
+        lambda rows: as_flag(rows["pct_complete"] > 0) & as_flag(rows["pct_complete"] < 100),
     )
     in_progress = funnel.rows
-    flagged = in_progress[in_progress["act_start_date"].isna()]
-    return RuleOutput(flagged_activities(flagged), len(flagged), len(in_progress), checked=in_progress, funnel=funnel)
+    no_start, has_finish = in_progress["act_start_date"].isna(), in_progress["act_end_date"].notna()
+    reason = pd.Series("no actual start", index=in_progress.index)
+    reason = reason.mask(has_finish, "actual finish").mask(no_start & has_finish, "no actual start, actual finish")
+    flagged = in_progress[no_start | has_finish]
+    return RuleOutput(
+        flagged_activities(flagged, reason=reason[flagged.index]),
+        len(flagged),
+        len(in_progress),
+        checked=in_progress,
+        funnel=funnel,
+    )
 
 
 @rule("decm_06a505b_complete_without_actual_finish", "%")
@@ -465,7 +475,7 @@ def decm_06a506c_riding_status_date(
 ) -> RuleOutput:
     """Forecasts riding the status date.
     Counts: riding the status date / checked
-    Excludes: completed tasks, level of effort.
+    Excludes: completed tasks.
 
     06A506c: X/Y <= 1%; start within the riding window of the status date in both updates, or remaining
     duration within the tolerance. Compared with the latest update at least one status period older: a
@@ -476,16 +486,17 @@ def decm_06a506c_riding_status_date(
     v8.0 block 10, step 3: forecast starts "within 3 working days" "(5 calendar days) of the status
     date", the calendar days restating the working days, not a second criterion; step 4: started work
     whose "remaining duration value has remained consistent within +/- 2 working days".
-    UNRESOLVED: block 6 counts Y as "Total count of incomplete tasks/activities & milestones" of the
-    current update; here Y leaves out level of effort and the tasks absent from the earlier update
+    Block 6 counts Y as "Total count of incomplete tasks/activities & milestones" of the current
+    update: level of effort and tasks absent from the earlier update, which cannot ride, are in it.
     """
     previous = _update_a_period_ago(context, status_period_days)
     if previous is None:
         return RuleOutput(note=f"needs an update {status_period_days:g} days older")
     previous_tasks = previous.by_code
-    funnel = activity_funnel(context.snapshot).exclude("complete", "DECM 8.0").exclude("loe", "DECM 8.0")
-    funnel.keep("in the earlier update", "DECM 8.0", lambda rows: rows["task_code"].isin(previous_tasks.index))
-    tasks = funnel.rows
+    funnel = activity_funnel(context.snapshot).exclude("complete", "DECM 8.0")
+    population = funnel.rows
+    # only an activity the earlier update holds can ride
+    tasks = population[population["task_code"].isin(previous_tasks.index)]
     before = previous_tasks.loc[tasks["task_code"]].set_index(tasks.index)
 
     start_rides = _start_near_data_date(context.snapshot, tasks, riding_window_wd) & ~tasks["is_started"]
@@ -501,8 +512,8 @@ def decm_06a506c_riding_status_date(
     return RuleOutput(
         flagged_activities(flagged, reason=reason[riding]),
         len(flagged),
-        len(tasks),
+        len(population),
         note=f"vs update of {previous.data_date:%Y-%m-%d}",
-        checked=tasks,
+        checked=population,
         funnel=funnel,
     )

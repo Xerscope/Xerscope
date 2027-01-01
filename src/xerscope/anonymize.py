@@ -1,7 +1,8 @@
 """Anonymised copies of XER exports and of the tables the app lets you download.
 
 Built for sharing: a copy carries no name, code, user or free text of the original, and P6
-(and xerscope) compute the same dates, floats and checks on it.
+(and xerscope) compute the same dates, floats and checks on it, save one: costs are written 0, so DCMA-10
+reads a task loaded by cost alone as not loaded.
 
 Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map Guide
 (Project)", P6 23):
@@ -12,6 +13,7 @@ Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map G
 - ``CODES``: identifiers renamed X<kind><hex>, the hex being an HMAC-SHA256 of the original
   under a key drawn for the session: the same original value gets the same new code in every
   file and every download of the session (task_code, WBS, project, resource, role, OBS codes).
+  The values of a task code shown in a table are coded the same way (kind V, ``CODE_VALUE_COLUMNS``).
   Without the key the original cannot be found back. Hex digits can spell an original value
   ("XA69C305070C59" holds the Activity ID "C3050"): such a code is drawn again (HMAC of
   "<kind>:<original>:<n>"), so it then depends on the files read.
@@ -20,7 +22,8 @@ Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map G
   ``orig_proj_id``, ``pred_proj_id``…, ``PROJECT_ID_COLUMN``) get a new 9-digit id drawn as the
   codes are (HMAC under the session key, drawn again when it equals an original id), in the XER
   extract and in the tables: a pointer still names the same project, the database's own id is gone.
-- ``MONEY``: costs and prices set to 0 (P6 counts an assignment or an expense, not its cost).
+- ``MONEY``: costs and prices set to 0 (P6 counts an assignment or an expense, not its cost;
+  DCMA-10 does read the cost).
 - ``GUIDS``: replaced by new random GUIDs, the same original GUID getting the same new one,
   none holding an original value.
 
@@ -30,7 +33,9 @@ ERMHDR line loses the exporting user, his full name and the database name.
 Before a file or a table is handed out, every one of its fields and column names is compared
 with every text value of the originals that was not kept, searched for those values inside it
 (between a letter or digit and anything else: "calendar 'Night Shift' has no working time")
-and for every original code anywhere (``Anonymizer.leaks``): one match and it is refused. The
+and for every original code anywhere (``Anonymizer.leaks``): one match and it is refused. What
+the anonymiser and P6 write themselves is not searched: the header fields replaced, the prefix of
+a label it builds, a P6 word in the column that names it. The
 notes of the rules are the one free text copied out: a value of the originals found inside one
 (an error message naming a calendar) is replaced by ``HIDDEN``.
 The names of the source files (``PROJ-01.xer``) and their stems (``PROJ-01``) are refused the same
@@ -187,7 +192,7 @@ PROJECT_ID_LOW, PROJECT_ID_SPAN = 100_000_000, 900_000_000
 # probability ~ n^2 / (2 * 16^w). 12 for activities: 100,000 IDs clash with p ~ 1.8e-5 (8 digits
 # gave p ~ 0.7 at 100,000 and ~0.25 at 50,000). 8 for WBS, projects, resources, roles, OBS:
 # 10,000 of them clash with p ~ 1.2e-2. A clash is still refused (CodeClash), never written.
-WIDTH = {"A": 12, "W": 8, "P": 8, "R": 8, "L": 8, "O": 8}
+WIDTH = {"A": 12, "W": 8, "P": 8, "R": 8, "L": 8, "O": 8, "V": 8}
 DRAWS = 1000  # draws of one code or GUID before giving up (CodeClash): 3-character originals made of hex digits
 # What CalendarData is written with (P6 5.0 to 25.12, every reference file): nothing else may pass.
 CALENDAR_WORDS = frozenset({"CalendarData", "DaysOfWeek", "Exceptions", "ShowTotal", "VIEW"})
@@ -256,19 +261,15 @@ class CodeClash(LeakError):
     """Two original values of one kind would get the same new code."""
 
 
-# A value of a P6 activity code can name a company: numbered, so that the rows are still told apart.
+# A value of a P6 activity code can name a company: coded, so that the rows are still told apart and one value
+# reads the same in every table. NO_VALUE and PROJECT_LEVEL of analysis/ are xerscope's words for no value.
 CODE_VALUE_COLUMNS = frozenset({"code_value", "work_part"})
+UNNAMED_VALUES = frozenset({"(no value)", "(project level)"})
 
 
 def _has_text(values: pd.Series) -> bool:
     is_text = values.dtype == object or pd.api.types.is_string_dtype(values)
     return is_text and bool(values.map(lambda value: isinstance(value, str)).any())
-
-
-def _numbered(values: pd.Series) -> list[str]:
-    """``values`` as "Value 1", "Value 2" in the order they first appear, as the monthly report numbers them."""
-    numbers, _ = pd.factorize(values)
-    return [f"Value {number + 1}" for number in numbers]
 
 
 def _free_name(name: str, archive: zipfile.ZipFile) -> str:
@@ -393,6 +394,23 @@ class Anonymizer:
         if naming_a_file:
             found["file name"] = max(found.get("file name", 0), naming_a_file)
         return found
+
+    def names_in(self, texts: Iterable[str]) -> list[list[str]]:
+        """For each of the hand-typed ``texts``, its words that name something of the files, as typed, in any case:
+        an Activity ID holding a digit, digits alone included, and a value of several words. ``leaks``
+        compares them in their exact case and passes over an ID without a letter."""
+        activity_ids = (code for code in self.codes.get("A", {}) if len(code) >= 3 and re.search(r"\d", code))
+        phrases = (value for value in self.secrets_ if len(value.split()) > 1 and value not in OWN_WORDS)
+        names = [*activity_ids, *phrases]
+        return [list(dict.fromkeys(self._whole_words(text, names))) for text in texts]
+
+    @staticmethod
+    def _whole_words(text: str, names: list[str]) -> Iterator[str]:
+        """Each of ``names`` found whole in ``text``, in any letter case, as ``text`` writes it."""
+        folded = text.casefold()
+        for name in (name for name in names if name.casefold() in folded):
+            whole = rf"(?<![^\W_]){re.escape(name)}(?![^\W_])"
+            yield from (match.group() for match in re.finditer(whole, text, re.IGNORECASE))
 
     def _origin(self, value: str, origins_inside: dict[str, str | None], longest: int) -> str | None:
         """The column an original text value in ``value`` came from: ``value`` itself, or a value or a
@@ -613,20 +631,31 @@ class Anonymizer:
         header[2:5] = ["Project", "ANON", "ANON"]
         header[5] = "dbxDatabaseNoName"
         lines = ["\t".join(["ERMHDR", *header])]
-        fields: list[str] = list(header)
+        # the fields just replaced (2 to 5) and P6's own words say nothing of the file
+        kept_header = [*header[:2], *header[6:]]
+        fields: list[str] = [value for value in kept_header if value not in GENERIC_HEADER]
         for name, frame in raw.tables.items():
             out = self.table(name, frame)
             if out is None:
                 continue
             lines += [f"%T\t{name}", "\t".join(["%F", *out.columns])]
             fields.extend(out.columns)
-            for row in out.itertuples(index=False):
-                lines.append("\t".join(["%R", *row]))
+            lines += ["\t".join(["%R", *row]) for row in out.itertuples(index=False)]
+            for row in self._labels_without_prefix(name, out).itertuples(index=False):
                 fields.extend(row)
         lines.append("%E")
         self._refuse_leaks(fields, "anonymized XER")
         encoding = "cp1252" if raw.encoding.startswith("cp1252") else "utf-8"
         return ("\r\n".join(lines) + "\r\n").encode(encoding, errors="strict")
+
+    @staticmethod
+    def _labels_without_prefix(name: str, out: pd.DataFrame) -> pd.DataFrame:
+        """The anonymised table as the leak check reads it: each label (LABELS) without its prefix."""
+        searched = out.copy()
+        for (table, column), (prefix, _) in LABELS.items():
+            if table == name and column in out.columns:
+                searched[column] = [label.removeprefix(f"{prefix} ") for label in out[column]]
+        return searched
 
     def xer_name(self, raw: RawXer, data_date: pd.Timestamp | None) -> str:
         project = raw.table("PROJECT")
@@ -700,7 +729,7 @@ class Anonymizer:
         if column == "note":
             return self._notes(values)
         if column in CODE_VALUE_COLUMNS:
-            return _numbered(values)
+            return [self._value_codes(value) for value in values]
         if is_project_id_column(column):
             return [self._project_ids(value) for value in values]
         return None
@@ -721,7 +750,7 @@ class Anonymizer:
         for column in MONEY_COLUMNS & set(out.columns):
             out[column] = [self._zeroed(value) for value in out[column]]
         self._name_activities(out)
-        self._refuse_frame_leaks(out, "table", own_columns=own.keys())
+        self._refuse_frame_leaks(self._without_own_words(out), "table", own_columns=own.keys())
         return out.assign(**self._only_words(out, lambda column: p6_names(column, out[column])))
 
     def _only_words(self, frame: pd.DataFrame, read: Callable[[str], list | None]) -> dict[str, list]:
@@ -732,6 +761,20 @@ class Anonymizer:
             if any(new == "" and old != "" for new, old in zip(cells, frame[column], strict=True)):
                 self.report.emptied_columns.add(f"table.{column}")
         return known
+
+    def _without_own_words(self, out: pd.DataFrame) -> pd.DataFrame:
+        """``out`` as the leak check reads it: a name column without the "Activity " this class wrote before the
+        code, and a column of P6 names without the cells that are P6's words."""
+        searched = out.copy()
+        for column in set(self.NAME_COLUMNS) & set(out.columns):
+            searched[column] = [name.removeprefix("Activity ") for name in out[column]]
+        for column in filter(lambda column: _has_text(out[column]), out.columns):
+            words = p6_names(column, out[column])
+            if words is not None:
+                searched[column] = [
+                    "" if word == value else value for value, word in zip(out[column], words, strict=True)
+                ]
+        return searched
 
     def _name_activities(self, out: pd.DataFrame) -> None:
         """Each name column of ``out`` written from its code column, already renamed: "Activity <new code>"."""
@@ -757,6 +800,14 @@ class Anonymizer:
             return None  # P6_NAMES: read by ``frame`` once searched
         self.report.emptied_columns.add(f"table.{column}")
         return ""
+
+    def _value_codes(self, value: object) -> str:
+        """The code of a task code value; "CIV + ELEC", the values of one task, is coded one by one."""
+        if not isinstance(value, str):
+            return ""
+        if value in UNNAMED_VALUES:
+            return value
+        return " + ".join(self.code("V", part) for part in value.split(" + "))
 
     def _new_code(self, kind: str, original: object) -> str:
         """The new code of an original already read; "" for any other value: nothing is drawn here."""

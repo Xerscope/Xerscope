@@ -206,14 +206,14 @@ jobs:
       - id: diff
         run: |
           git diff --name-only HEAD^1 HEAD | tee changed.txt
-          if grep -qE '^(Dockerfile$|uv\.lock$|pyproject\.toml$|src/|\.github/trivy/)' changed.txt; then
+          if grep -qE '^(Dockerfile$|uv\.lock$|pyproject\.toml$|src/|\.github/trivy/|scripts/image_pages\.py$)' changed.txt; then
             echo "image=true" >> "$GITHUB_OUTPUT"
           fi
 
   container:
-    # The image builds, answers on its health endpoint with the demo data mounted, and
+    # The image builds, answers on its health endpoint with the demo data mounted, runs every page, and
     # Trivy scans it: on main, tags, the Monday run, by hand, and on a pull request that changes
-    # the Dockerfile, the lock, pyproject.toml, src/ or the Trivy pin (the image build is the
+    # the Dockerfile, the lock, pyproject.toml, src/, the page script or the Trivy pin (the image build is the
     # most expensive job here). image.yml publishes a commit only once this job passed on it.
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}
@@ -245,6 +245,12 @@ jobs:
           docker exec app /app/.venv/bin/xerscope info /data/sample | grep -q data_date
           docker logs app
           docker rm -f app
+      - name: Every page of the app runs on the demo files, with the image's own Python
+        # health answers without running a page, so an image whose pages raise would pass the step above
+        # (scripts/image_pages.py); not through the port. Red: the job fails and names the page.
+        run: |
+          docker run --rm -i --network none -v exports:/data:ro -e XERSCOPE_DATA=/data/sample \
+            --entrypoint /app/.venv/bin/python xerscope:ci - < scripts/image_pages.py
       - name: What the scanner cannot see, and the Debian fixes laid over the base
         # Listed on every run: the OS_FIXES of the Dockerfile with the version the image records,
         # and the libraries compiled into the managed CPython (Trivy reads dpkg records only).

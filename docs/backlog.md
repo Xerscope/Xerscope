@@ -40,9 +40,6 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 - [ ] **06A401a**: the sheet compares the constraint-method critical path with the
       contractor's critical path; the code runs the delay-injection test (`cpm.py`
       `critical_path_test`).
-- [ ] **06A505a**: the sheet's "in progress" is EV % > 0 and < 100, and X also counts an
-      actual finish; the code takes started or % > 0, actual start only.
-- [ ] **06A506c**: the sheet does not exclude LOE; the code does.
 - [ ] **06A210a**: exemption for LOE whose only successors are end-item deliverables or
       contract completion; not modelled.
 - [ ] **DCMA-08**: PAM 200.1 section 4.8 also asks for a baseline start "within the detail
@@ -106,6 +103,12 @@ identical (79 differ).
 
 ## Checks and earned value
 
+- [ ] Anonymised copy: costs are written 0, so DCMA-10 reads a task loaded by cost alone as not loaded. Either
+      write 1 in place of a non-zero cost, or keep the exception (maintainer).
+- [ ] **Assignment actual and remaining cost of a P6 XML export** (`xer/pmxml.py`, `_assignment_rows`): not read
+      (`PlannedCost` is), so DCMA-10 scored on a schedule read from XML takes a task whose assignments carry an
+      actual or a remaining cost alone as not loaded. The fields of the export are to be read in a real file
+      before mapping them.
 - [ ] **Total float of a P6 XML baseline** (`xer/pmxml.py`, `_task_row`): not read, so the Earned Schedule
       min-max gives no ESmin against a baseline read from a P6 XML export (docs/formulas.md 3.1). The field
       of the export is to be read in a real file before mapping it.
@@ -155,8 +158,6 @@ identical (79 differ).
       calendar. P6 converts with the Admin Preferences hours per time period unless "Use
       assigned calendar to specify the number of work hours for each time period" is set
       (Oracle, Time Periods tab - Admin Preferences); the XER does not carry that setting.
-- [ ] DCMA-13 CPLI divides the finish driver's float, measured on its own calendar, by the
-      project calendar's hours per day.
 - [ ] INT-08 compares clock times. Across calendars P6 writes an FF 0 successor finish at
       Mon 16:00 before its predecessor's Mon 17:00 (H20-12 A1170), the same working minute on
       the successor's calendar. The engine now gives P6's date there (`crosscheck --p6`), so
@@ -197,8 +198,7 @@ identical (79 differ).
 - [ ] Baseline in each file: building the baseline from the file re-reads the whole export, cached per
       session; costly on ~40 MB files. It also needs the raw bytes kept in session state, which the
       item above would drop.
-- [ ] Display rounding: a value beside its status can contradict it (P6-13 at 0.9545 shows
-      0.95 and passes > 0.95); Python rounds half to even, Streamlit tables half away from zero
+- [ ] Display rounding: Python rounds half to even, Streamlit tables half away from zero
       (2.5 h: 2 on a card, 3 in a table); the Gantt % has no decimals (99.6 % shows 100 %).
 - [ ] Gantt "Ask", a model: none deployed (docs/deploy.md §10 holds the measurements:
       55 % understanding, a third of grounded summaries misusing a value, on a 4-core x86). What would change the measurement, in order: a per-request literal grammar
@@ -296,9 +296,6 @@ identical (79 differ).
 - [ ] The 8 h end of the session cookie is not run in CI (`signed-in.yml` cannot wait that long).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
       no signature: a keyless cosign step.
-- [ ] The container job in CI starts the app image and reads its health endpoint
-      (`/_stcore/health`) but runs no page: an AppTest-like request through the published port
-      would catch a broken runtime.
 
 ## Structure (only once the above is done, at constant output)
 

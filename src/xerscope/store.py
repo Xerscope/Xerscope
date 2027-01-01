@@ -7,6 +7,7 @@ directly, and it makes "compare week N with week N-1" a groupby + diff.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
@@ -24,7 +25,7 @@ from .xer.model import ASSIGNMENT_COLS_MODEL, LABOR_COLS, REL_COLS_MODEL, projec
 # and the raw P6 values that a derived column replaces: task_id, wbs_id,
 # is_wbs_summary, status_code, ev_user_pct, cstr_date, cstr_type2, cstr_date2, total_float_hr_cnt,
 # free_float_hr_cnt, target_drtn_hr_cnt, remain_drtn_hr_cnt, restart_date, reend_date, constraint,
-# has_resource, has_expense, has_external_pred, has_external_succ, has_external_driving_pred,
+# has_resource, has_expense, has_hours_or_cost, has_external_pred, has_external_succ, has_external_driving_pred,
 # has_external_driving_succ.
 HISTORY_COLS = [
     "task_code",
@@ -108,8 +109,37 @@ def _message(category: str, message: str, lines: list[LoadWarning]) -> Message:
     return Message(category, message, files, sum(counts) if counts else None, tuple(lines))
 
 
+def update_labels(data_dates: Iterable[pd.Timestamp], day_format: str = DATE_FMT) -> list[str]:
+    """Return the text that names the update of each data date.
+
+    It is the day, with the hour on a day that holds several of the dates given (ADR-0006: two statuses of one
+    day are two updates); a missing date is a dash.
+    """
+    data_dates = list(data_dates)
+    dated = {date for date in data_dates if pd.notna(date)}
+    updates_per_day = Counter(date.normalize() for date in dated)
+    labels = []
+    for date in data_dates:
+        if pd.isna(date):
+            labels.append("–")
+        elif updates_per_day[date.normalize()] > 1:
+            labels.append(f"{date:{day_format}} {date:%H:%M}")
+        else:
+            labels.append(f"{date:{day_format}}")
+    return labels
+
+
 class DuplicateDataDate(ValueError):
     """Several files share a data date: the series holds one update per data date."""
+
+
+def project_code_warnings(snapshots: Iterable[Snapshot]) -> list[LoadWarning]:
+    """Return the line that says ``snapshots`` bear more than one project code; none when they bear one."""
+    codes = {s.project_code for s in snapshots}
+    if len(codes) < 2:
+        return []
+    message = f"project code differs across snapshots (renamed or other project): {sorted(codes)}"
+    return [LoadWarning(STRUCTURE, message)]
 
 
 class SnapshotStore:
@@ -142,13 +172,7 @@ class SnapshotStore:
                 self.load_warnings.append(
                     LoadWarning(DATES, f"several updates on {day:{DATE_FMT}} at other hours: {', '.join(sources)}")
                 )
-        codes = {s.project_code for s in self._snaps}
-        if len(codes) > 1:
-            self.load_warnings.append(
-                LoadWarning(
-                    STRUCTURE, f"project code differs across snapshots (renamed or other project): {sorted(codes)}"
-                )
-            )
+        self.load_warnings += project_code_warnings(self._snaps)
         # what the files said, one entry per distinct message with the files it comes from
         self.messages: list[Message] = grouped_messages(self.load_warnings)
 

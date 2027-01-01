@@ -222,11 +222,11 @@ answer; DECM's status date is P6's data date.
 | 06A401a | Critical path test | longest path, +600 wd moves the finish | pass |
 | 06A501a | Missing baseline dates | without baseline start or finish / all (summaries excluded) | ≤ 5 % |
 | 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual in that earlier update | ≤ 10 % |
-| 06A505a | In progress without actual start | % complete > 0 or status in progress, no actual start / with that progress | ≤ 5 % |
+| 06A505a | In progress, wrong actual dates | without an actual start, or with an actual finish / % complete above 0 and below 100 | ≤ 5 % |
 | 06A505b | Complete without actual finish | 100 % or status complete, no actual finish / with that completion | ≤ 5 % |
 | 06A506a | Actual dates after the status date | actual start or finish after the data date / with an actual start | ≤ 5 % |
 | 06A506b | Forecast on or before the status date | incomplete with a forecast start (not started) or finish on or before the data date | X = 0 |
-| 06A506c | Riding the status date | not started: forecast start within 3 wd of the data date in both this update and the latest one at least 28 days older; started in both: remaining duration within ± 2 wd / incomplete non-LOE tasks present in both updates | ≤ 1 % |
+| 06A506c | Riding the status date | not started: forecast start within 3 wd of the data date in both this update and the latest one at least 28 days older; started in both: remaining duration within ± 2 wd / incomplete tasks and milestones of this update | ≤ 1 % |
 
 Not included: 06A301a (vertical traceability), 06I101b (schedule margin), 06I201a
 (schedule visibility tasks): they need a summary schedule or your coding convention.
@@ -270,10 +270,10 @@ no detail planning period (DCMA-08: every baseline start qualifies).
 | 7 | Negative float | < 0; a task without a float stays in the base, counted in the note | 0 |
 | 8 | High duration | baseline duration > 44 wd (n/a without a baseline) | ≤ 5 % |
 | 9 | Invalid dates | incomplete tasks (§4.0, §4.9): forecast before / actual after the data date, by calendar day (`date_grain = "day"`; P6 compares timestamps) | 0 |
-| 10 | Resources | duration but no resource or cost; n/a when the project has no assignment and no budgeted labour hours | 0 % |
+| 10 | Resources | duration but no hours, units or cost; n/a when the project has no assignment and no budgeted labour hours | 0 % |
 | 11 | Missed tasks | due by the data date (baseline finish, by calendar day); missed when finished, or forecast to finish, on a later calendar date or with a Finish Variance > 0 in working time (PAM's two criteria, "or") | ≤ 5 % |
 | 12 | Critical path test | +600 wd on the first open activity of the longest path moves the finish as much | pass |
-| 13 | CPLI | (CPL + TF) / CPL, in working days of the project calendar; with a Must Finish By, CPL to the last open task and TF its float; without one, CPL and TF both on the open finish milestone ending last, TF being its margin to its baseline finish (with a Must Finish By, n/a when the driver has no float; without one, n/a without a baseline, an open finish milestone or its baseline finish) | ≥ 0.95 |
+| 13 | CPLI | (CPL + TF) / CPL, in working days of the project calendar; with a Must Finish By, CPL to the last open task and TF its late finish minus its finish; without one, CPL and TF both on the open finish milestone ending last, TF being its margin to its baseline finish (with a Must Finish By, n/a when the driver has no float; without one, n/a without a baseline, an open finish milestone or its baseline finish) | ≥ 0.95 |
 | 14 | BEI | completed (actual finish ≤ data date) / due (baseline finish ≤ data date), both by calendar day (PAM steps 2 and 5 use the same bound); tasks with no original duration out (PAM step 1) | ≥ 0.95 |
 
 **Dates.** The pamphlet reasons in dates ("on or before 8/1/09, not after 8/1/09", §4.9): DCMA-09 and
@@ -286,7 +286,11 @@ population with a note, and the CPLI is n/a.
 **DCMA-10.** PAM §4.10 applies "If the contractor does resource load their schedule": a project with no
 `TASKRSRC` row (for its `proj_id`) and no budgeted labour hours on its tasks (`target_work_qty`) is
 n/a; expenses alone do not load it. Hours on tasks without any assignment still fail, with a note
-to check the export. The PAM asks that all tasks with a duration carry dollars or hours and states no percentage:
+to check the export. A task is loaded when an assignment or an expense carries units or a cost, or the task
+holds units of its own beside such a row: a row at 0 does not count, where P6-11 counts it ("regardless of whether
+any costs have been assigned", Oracle). A table without any quantity or cost column counts its rows, with a note.
+Unresolved: a material quantity without cost counts, and so does any of planned, actual or remaining amounts.
+An anonymised copy has its costs set to 0, so a task loaded by cost alone reads as not loaded in it. The PAM asks that all tasks with a duration carry dollars or hours and states no percentage:
 0 %. Population as PAM.
 
 **DCMA-12.** Method: the first open activity of the longest path is lengthened by 600 wd, and the
@@ -306,7 +310,9 @@ which falls by exactly what the finish moves (+16 h to -64 h for a +80 h slip), 
 on the end keeps its float at 0 and fails both readings.
 
 **DCMA-13.** CPL and TF are in working days of the project calendar (PAM and Acumen say days without
-naming a calendar). Without a Must Finish By, the open finish milestone ending last is the measured milestone
+naming a calendar). With a Must Finish By, TF is "late finish minus early finish" (§3.1.2.3) read from the stored
+dates, so it may differ from the float P6 shows when P6 computes total float as start float or the smaller of the
+two; without a stored late finish, the stored float over the project's hours per day. Without a Must Finish By, the open finish milestone ending last is the measured milestone
 (PAM §3.1.2.3, "until the next program milestone that is being measured"): CPL runs to its forecast finish and
 TF is its margin to its baseline finish (project calendar, negative when late); a task
 finishing after that milestone does not lengthen the CPL; n/a without a baseline, without an open finish
@@ -359,7 +365,7 @@ uv run xerscope app --data exports/ --standards folder-with-my-toml/
 ```
 
 A wrong rule, parameter name or value (choice, number, flag, list of names), population
-keyword, unit or target, an unknown key in a `[[metric]]` table or a duplicate `id` is rejected on load with the exact
+keyword, unit or target, a `constraints` metric that names no constraint type, an unknown key in a `[[metric]]` table or a duplicate `id` is rejected on load with the exact
 name, so a typo cannot silently change a result. A unit other than the rule's is accepted only
 between `%` and `count`. The shape of the file is checked first, with the same kind of message
 (`my-standard.toml: metric #3 (ACME-03): ...`): `[[metric]]` must be an array of tables,

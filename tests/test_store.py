@@ -1,8 +1,9 @@
+import pandas as pd
 import pytest
 from xerkit import active, done, snap, todo
 
 from xerscope.export import write_tables, zip_tables
-from xerscope.store import SnapshotStore
+from xerscope.store import SnapshotStore, update_labels
 from xerscope.xer import load_snapshot, xer_files
 
 
@@ -174,3 +175,23 @@ def test_fact_activity_carries_hours_per_day_so_days_convert_back():
     assert fact["total_float_d"].to_dict() == {"A": 10.0, "B": 8.0}
     assert fact["hours_per_day"].to_dict() == {"A": 8.0, "B": 10.0}
     assert (fact["total_float_d"] * fact["hours_per_day"]).tolist() == [80.0, 80.0]
+
+
+@pytest.mark.oracle("property")
+def test_update_labels_add_the_hour_on_a_day_that_holds_several_updates():
+    """A day alone, and the hour on the days of two or three updates; 23:59 and 00:00 the next day are two days.
+    As many texts as dates, and a missing date is a dash."""
+    stamps = ["2026-03-02 08:00", "2026-03-09 08:00", "2026-03-09 17:00", "2026-03-16 00:00", "2026-03-16 12:00",
+              "2026-03-16 23:59", "2026-03-17 00:00"]  # fmt: skip
+    labels = update_labels([pd.Timestamp(stamp) for stamp in stamps] + [pd.NaT])
+    assert labels == [
+        "2026-03-02",
+        "2026-03-09 08:00",
+        "2026-03-09 17:00",
+        "2026-03-16 00:00",
+        "2026-03-16 12:00",
+        "2026-03-16 23:59",
+        "2026-03-17",
+        "–",
+    ]
+    assert update_labels([pd.Timestamp("2026-03-02 08:00")], "%d %b %Y") == ["02 Mar 2026"]

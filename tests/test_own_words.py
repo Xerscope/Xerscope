@@ -226,11 +226,12 @@ def test_a_text_written_in_place_of_a_p6_enumeration_does_not_leave():
 
 @pytest.mark.oracle("characterization")
 def test_the_leak_check_still_reads_every_column_it_read_before():
-    """Only the columns of the closed list are left out of the search, and their names are not."""
+    """Only the columns of the closed list are left out of the search, and their names are not; in a column of P6
+    names, only a cell that is one of P6's words (``test_anonymize.py``)."""
     raw = parse_text(xer_text([todo("A", task_name="Complete"), todo("B", task_name="change")]), source="w1.xer")
     anonymizer = Anonymizer.from_raws([raw])
     assert anonymizer.frame(pd.DataFrame({"category": ["Complete"]}))["category"].tolist() == ["Complete"]
-    for column, cell in (("status", "Complete"), ("reason", "Complete"), ("change", "started")):
+    for column, cell in (("reason", "Complete"), ("change", "started")):
         with pytest.raises(LeakError, match="task_name"):
             anonymizer.frame(pd.DataFrame({column: [cell]}))
 

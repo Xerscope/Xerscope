@@ -1920,6 +1920,17 @@ def test_switching_project_recomputes_cached_tables(renamed_project, monkeypatch
     assert ["OLD", "NEW"] in exported
 
 
+@pytest.mark.oracle("property")
+def test_the_anonymized_extract_texts_name_the_check_that_differs(renamed_project, monkeypatch):
+    """Costs are written 0 in the copy (test_anonymize, cost alone), so neither text may promise every result."""
+    at = _run(renamed_project, monkeypatch)
+    at.switch_page("views/export.py").run()
+    _ok(at)
+    promises = [at.button(key="anon_build").help] + [c.value for c in at.caption if "compute the same" in c.value]
+    assert len(promises) == 2
+    assert all("save DCMA-10 on a task loaded by cost alone" in text for text in promises), promises
+
+
 def _selection(at):
     return selection(at)
 

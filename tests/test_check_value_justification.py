@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parent.parent
 SCRIPT = ROOT / "scripts" / "check_value_justification.py"
 _spec = importlib.util.spec_from_file_location("check_value_justification", SCRIPT)
@@ -70,6 +72,24 @@ def test_a_line_without_source_or_with_other_values_does_not_count():
         "DCMA-01: 4.17 -> 8.33 — P6 export",  # not the value's ID
     ):
         assert cvj.check(files, body)[1] == ["demo/A_2026-08-31.xer/DCMA/DCMA-01/value: 4.17 -> 8.33 — <source>"], body
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("source", ["<source>", "<source> TODO", "see <source>", ".", "?!", "—"])
+def test_a_source_left_to_write_is_no_source(source):
+    """The printed line says "<source> replaced by its evidence": left in place, or with no letter or digit
+    in its stead, the value has no evidence."""
+    files = {GOLDEN: (golden(4.17), golden(8.33))}
+    line = "demo/A_2026-08-31.xer/DCMA/DCMA-01/value: 4.17 -> 8.33 — "
+    assert cvj.check(files, line + source)[1] == [line + "<source>"]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("source", ["P6 export", "same", "§4", "7", "été 2026"])
+def test_a_source_with_a_letter_or_a_digit_counts(source):
+    files = {GOLDEN: (golden(4.17), golden(8.33))}
+    body = f"demo/A_2026-08-31.xer/DCMA/DCMA-01/value: 4.17 -> 8.33 — {source}"
+    assert cvj.check(files, body) == ([], [])
 
 
 def test_a_line_inside_an_html_comment_does_not_count():
@@ -226,3 +246,104 @@ def test_the_baseline_is_watched_owned_and_blocking():
     job = workflow[workflow.index("\n  fitness:") :]
     job = job[: job.index("\n  audit:")]
     assert "continue-on-error" not in job and "--check tests/fitness_baseline.json" in job
+
+
+MUTATION = "tests/mutation_baseline.json"
+READABLE = "tests/test_readable_code.py"
+MARKERS = "tests/test_oracle_marker_ceiling.py"
+DOCSTRINGS = "tests/test_docstrings.py"
+ARCHITECTURE = "tests/test_architecture.py"
+
+
+def mutation(**modules):
+    """A mutation baseline of {module: (killed, mutants)}."""
+    return json.dumps({name: {"mutants": mutants, "killed": killed} for name, (killed, mutants) in modules.items()})
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "head",
+    [(599, 1000), (600, 1001), (0, 1000), (0, 0)],
+    ids=["one mutant less killed", "one mutant more", "none killed", "no mutant"],
+)
+def test_a_lower_mutation_share_needs_its_line(head):
+    """600 killed of 1000 in the base: each head has a lower share (ADR-0013, the score never drops)."""
+    files = {MUTATION: (mutation(a=(600, 1000)), mutation(a=head))}
+    line = f'mutation/a: "600/1000" -> "{head[0]}/{head[1]}"'
+    assert cvj.check(files, "") == ([], [f"{line} — <source>"])
+    assert cvj.check(files, f"{line} — why, and the pull request that brings it back") == ([], [])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("head", [(600, 1000), (300, 500), (601, 1000), (600, 999)])
+def test_a_mutation_share_that_holds_or_rises_is_free(head):
+    assert cvj.check({MUTATION: (mutation(a=(600, 1000)), mutation(a=head))}, "") == ([], [])
+
+
+@pytest.mark.oracle("property")
+def test_a_module_that_leaves_the_mutation_baseline_needs_its_line_and_a_new_one_does_not():
+    one, two = mutation(a=(6, 10)), mutation(a=(6, 10), b=(1, 10))
+    assert cvj.check({MUTATION: (one, two)}, "") == ([], [])
+    assert cvj.check({MUTATION: (two, one)}, "") == ([], ['mutation/b: "1/10" -> absent — <source>'])
+    assert cvj.check({MUTATION: (one, None)}, "") == ([], ['mutation/a: "6/10" -> absent — <source>'])
+
+
+def marker_ceiling(value):
+    return f"MAX_UNMARKED = {value}\n"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("path", "base", "head", "refused"),
+    [
+        (MARKERS, marker_ceiling(10), marker_ceiling(11), "MAX_UNMARKED: 10 -> 11 raised"),
+        (MARKERS, marker_ceiling(10), "", "MAX_UNMARKED: 10 removed"),
+        (MARKERS, marker_ceiling(10), None, "MAX_UNMARKED: 10 removed"),
+        (READABLE, 'CEILINGS = {"a": 3}\n', 'CEILINGS = {"a": 4}\n', "CEILINGS/a: 3 -> 4 raised"),
+        (READABLE, 'CEILINGS = {"a": 3, "b": 1}\n', 'CEILINGS = {"a": 3}\n', "CEILINGS/b: 1 removed"),
+        (DOCSTRINGS, "MAX_DEBT = 5\n", "MAX_DEBT = 6\n", "MAX_DEBT: 5 -> 6 raised"),
+        (DOCSTRINGS, 'LONG = {"a.py:f"}\n', 'LONG = {"a.py:f", "a.py:g"}\n', "LONG: a.py:g added"),
+        (DOCSTRINGS, 'LONG = {"a.py:f"}\n', 'LONG = {"a.py:g"}\n', "LONG: a.py:g added"),
+        (DOCSTRINGS, "MAX_LINES = 12\n", "MAX_LINES = 13\n", "MAX_LINES: 12 -> 13 raised"),
+        (DOCSTRINGS, "MAX_LINES = 12\nMAX_DEBT = 5\n", "MAX_DEBT = 5\n", "MAX_LINES: 12 removed"),
+        (READABLE, "MAX_NESTING = 2\n", "MAX_NESTING = 3\n", "MAX_NESTING: 2 -> 3 raised"),
+        (ARCHITECTURE, "FOLDER_LIMIT = 10\n", "FOLDER_LIMIT = 11\n", "FOLDER_LIMIT: 10 -> 11 raised"),
+    ],
+)
+def test_a_test_ceiling_loosened_fails_even_when_justified(path, base, head, refused):
+    """ "A ceiling is never raised" (test_readable_code), "never raised" (MAX_UNMARKED), "only shrinks"
+    (MAX_DEBT, LONG), and the limits of CONTRIBUTING.md ("two at most", "At most 12 lines") and of
+    test_architecture (modules in one folder): a justification line changes nothing."""
+    body = f"{refused.replace(' raised', '')} — reason"
+    assert cvj.check({path: (base, head)}, body) == ([f"{path}: {refused}"], [])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("path", "base", "head"),
+    [
+        (MARKERS, marker_ceiling(10), marker_ceiling(10)),
+        (MARKERS, marker_ceiling(10), marker_ceiling(9)),
+        (MARKERS, None, marker_ceiling(10)),
+        (READABLE, 'CEILINGS = {"a": 3}\n', 'CEILINGS = {"a": 2, "b": 7}\n'),
+        (DOCSTRINGS, 'LONG = {"a.py:f", "a.py:g"}\n', 'LONG = {"a.py:f"}\n'),
+        (DOCSTRINGS, 'LONG = {"a.py:f"}\n', 'LONG = {"b/a.py:f"}\n'),
+        (DOCSTRINGS, "MAX_LINES = 12\n", "MAX_LINES = 11\n"),
+    ],
+    ids=["same", "lowered", "new file", "new counter", "docstring shortened", "module moved", "limit lowered"],
+)
+def test_a_test_ceiling_kept_lowered_or_new_passes(path, base, head):
+    assert cvj.check({path: (base, head)}, "") == ([], [])
+
+
+@pytest.mark.oracle("property")
+def test_the_ratchets_of_the_repository_are_read():
+    """A renamed or computed constant would be read as absent, and then nothing would hold it."""
+    watched = cvj.watched("HEAD")
+    assert len(cvj.mutation_values(watched[MUTATION][1])) == 3
+    readable = cvj.ceilings(READABLE, watched[READABLE][1])
+    assert len(readable) == 8 and "MAX_NESTING" in readable
+    assert set(cvj.ceilings(MARKERS, watched[MARKERS][1])) == {"MAX_UNMARKED"}
+    assert set(cvj.ceilings(DOCSTRINGS, watched[DOCSTRINGS][1])) == {"MAX_DEBT", "MAX_LINES"}
+    assert set(cvj.ceilings(ARCHITECTURE, watched[ARCHITECTURE][1])) == {"FOLDER_LIMIT"}
+    assert cvj.long_docstrings(watched[DOCSTRINGS][1])

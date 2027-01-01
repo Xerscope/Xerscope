@@ -10,10 +10,12 @@ from pathlib import Path
 import asklex
 import pandas as pd
 import pytest
-from xerkit import ROOT_WBS, todo, xer_text
+from xerkit import ROOT_WBS, done, snap, todo, xer_text
 
 from xerscope import cli
 from xerscope.analysis import builtin_standards, compare_counts, query
+from xerscope.analysis.updates.progress import committed
+from xerscope.app.debug.diagnostic import p6_export_header
 
 
 def stops(*argv) -> bool:
@@ -631,3 +633,232 @@ def test_check_help_names_every_built_in_standard(capsys):
 def test_the_head_of_the_module_names_every_command():
     listed = re.search(r"\{(.*)\}", cli.__doc__)[1].split(",")
     assert listed == list(cli.COMMANDS)
+
+
+@pytest.mark.oracle("standard")
+def test_check_prints_a_value_on_the_side_of_its_status(capsys, tmp_path):
+    """BEI (P6-13) of 21 activities finished out of 22 due: 0.9545, which passes > 0.95 and is not written 0.95."""
+    due = dict(target_start_date="2026-02-02 08:00", target_end_date="2026-02-13 17:00")
+    tasks = [done(f"D{i}", **due) for i in range(21)] + [todo("OPEN", **due)]
+    (tmp_path / "a.xer").write_text(xer_text(tasks))
+    out = run(capsys, "check", tmp_path / "a.xer", "--standard", "P6", "--planned-baseline")
+    bei = next(line for line in out.splitlines() if line.split()[:1] == ["P6-13"])
+    assert "0.955" in bei and "pass" in bei
+
+
+# Activity A1's remaining duration is beyond any bound: the file is read with 0 and says so (ADR-0002,
+# "the user must read the warnings").
+REPAIRED = "read as 0"
+
+
+def repaired_updates(folder: Path) -> list[str]:
+    """Two updates of a repaired file in ``folder``; their paths."""
+    folder.mkdir()
+    paths = []
+    for name, data_date in (("w0.xer", "2026-03-02 08:00"), ("w1.xer", "2026-03-09 08:00")):
+        tasks = [todo("A1", remain_drtn_hr_cnt="2000000000"), todo("A2")]
+        (folder / name).write_text(xer_text(tasks, data_date=data_date))
+        paths.append(str(folder / name))
+    return paths
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("command", ["info", "check", "recalc", "changelog", "export", "report"])
+def test_every_command_that_computes_on_a_file_says_what_was_repaired(capsys, tmp_path, command):
+    old, new = repaired_updates(tmp_path / "updates")
+    folder = str(tmp_path / "updates")
+    arguments = {
+        "info": [folder],
+        "check": [folder],
+        "recalc": [old, new],
+        "changelog": [old, new],
+        "export": [folder, "--out", str(tmp_path / "bi"), "--format", "csv"],
+        "report": [folder, "--out", str(tmp_path / "r.html")],
+    }[command]
+    assert cli.main([command, *arguments]) == 0
+    said = capsys.readouterr().err.splitlines()
+    for name in ("w0.xer", "w1.xer"):
+        assert len([line for line in said if line.startswith(f"warning: {name}: ") and REPAIRED in line]) == 1
+
+
+@pytest.mark.oracle("property")
+def test_recalc_says_on_stderr_what_was_repaired_in_a_file_whose_name_holds_leveling(capsys, tmp_path):
+    """The leveling line is told by its message: the file name in front of every line is not read."""
+    path = tmp_path / "leveling.xer"
+    path.write_text(xer_text([todo("A1", remain_drtn_hr_cnt="2000000000")]))
+    assert cli.main(["recalc", str(path)]) == 0
+    said = capsys.readouterr()
+    assert "warning: leveling.xer: " in said.err and REPAIRED in said.err
+    assert REPAIRED not in said.out
+
+
+@pytest.mark.oracle("property")
+def test_a_repaired_baseline_file_is_named_and_so_is_pv_compare_s_update(capsys, tmp_path):
+    update, baseline = repaired_updates(tmp_path / "updates")
+    export = tmp_path / "p6.csv"
+    export.write_text("Activity ID,Planned Value Labor Units,Earned Value Labor Units,Schedule % Complete\n")
+    export.write_text(export.read_text() + "A1,0,0,0%\n")
+    command = ["pv-compare", update, "--baseline", baseline, "--p6", str(export), "--out", str(tmp_path / "cmp")]
+    assert cli.main(command) == 0
+    said = capsys.readouterr().err
+    assert "warning: w0.xer: " in said and "warning: w1.xer: " in said
+    assert cli.main(["check", update, "--baseline", baseline]) == 0
+    assert "warning: w1.xer: " in capsys.readouterr().err
+
+
+@pytest.mark.oracle("property")
+def test_changelog_says_that_the_two_files_bear_two_project_codes(capsys, tmp_path):
+    for name, code in (("old.xer", "OLD"), ("new.xer", "NEW")):
+        (tmp_path / name).write_text(xer_text([todo("A1")], project={"proj_short_name": code}))
+    run(capsys, "changelog", tmp_path / "old.xer", tmp_path / "new.xer")
+    assert cli.main(["changelog", str(tmp_path / "old.xer"), str(tmp_path / "new.xer")]) == 0
+    assert "warning: project code differs across snapshots" in capsys.readouterr().err
+
+
+@pytest.mark.oracle("property")
+def test_a_file_read_as_written_brings_no_warning(capsys, sample_dir):
+    assert cli.main(["check", str(sample_dir)]) == 0
+    assert "warning:" not in capsys.readouterr().err
+
+
+LAYOUTS_OF_TWO_UPDATES = ("weekly", "management", "delay")
+EVERY_LAYOUT = (*LAYOUTS_OF_TWO_UPDATES, "monthly", "monthly_short", "monthly_delay")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("layout", LAYOUTS_OF_TWO_UPDATES)
+def test_report_refuses_an_undated_file_whose_place_in_the_series_is_not_known(capsys, tmp_path, layout):
+    """A file without a data date sorted last and was read as the latest update."""
+    (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "undated.xer").write_text(xer_text([todo("A1")], data_date=""))
+    assert stops("report", str(tmp_path), "--layout", layout, "--out", str(tmp_path / "r.html"))
+    said = capsys.readouterr().err.splitlines()[-1]
+    assert said == "xerscope: undated.xer: no data date, so the latest update is not known"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("layout", EVERY_LAYOUT)
+def test_report_is_written_when_the_latest_update_holds_wbs_summaries_only(capsys, tmp_path, layout):
+    (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "b.xer").write_text(xer_text([todo("S1", task_type="TT_WBS")], data_date="2026-03-09 08:00"))
+    out = tmp_path / "r.html"
+    run(capsys, "report", tmp_path, "--layout", layout, "--out", out)
+    assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.filterwarnings("error")  # pandas announces that a fill it warns about here will raise
+def test_a_commitment_of_a_task_that_left_an_update_without_activities_is_still_listed():
+    """A1 (2 to 13 March) was to start and finish by W's status date; W holds a WBS summary only."""
+    before = snap([todo("A1")])
+    after = snap([todo("S1", task_type="TT_WBS")], data_date="2026-03-16 08:00")
+    listed = committed(before, after)
+    assert listed[["task_code", "commitment", "status_now"]].values.tolist() == [
+        ["A1", "Finish", "deleted"],
+        ["A1", "Start", "deleted"],
+    ]
+    assert not listed["kept"].any() and not listed["in_update"].any()
+
+
+# Two files of two folders whose names differ at most by their suffix or their letter case write one
+# output name: the user guide promises one CSV per file.
+CLASHING = [("week.xer", "week.xer"), ("week.xer", "week.XER"), ("Week.xer", "week.xer")]
+
+
+def two_files(tmp_path: Path, first: str, second: str) -> list[str]:
+    paths = []
+    for folder, name, data_date in (("w1", first, "2026-03-02 08:00"), ("w2", second, "2026-03-09 08:00")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / name).write_text(xer_text([todo("A1")], data_date=data_date))
+        paths.append(str(tmp_path / folder / name))
+    return paths
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("first", "second"), CLASHING)
+@pytest.mark.parametrize(("command", "option"), [("recalc", "--out"), ("check", "--flagged")])
+def test_two_files_that_would_write_one_output_are_refused(capsys, tmp_path, command, option, first, second):
+    paths = two_files(tmp_path, first, second)
+    out = tmp_path / "out"
+    out.mkdir()
+    target = out / "r.csv" if command == "recalc" else out
+    assert stops(command, *paths, option, str(target))
+    said = capsys.readouterr().err
+    assert said == f"xerscope: {option} needs distinct file names: {paths[0]} and {paths[1]}\n"
+    assert not list(out.iterdir())
+
+
+@pytest.mark.oracle("property")
+def test_two_files_of_one_name_run_when_nothing_is_written_for_each(capsys, tmp_path):
+    paths = two_files(tmp_path, "week.xer", "week.xer")
+    run(capsys, "recalc", *paths)
+    run(capsys, "check", *paths, "--out", tmp_path / "all.csv")
+    # the same file twice writes the same thing twice
+    run(capsys, "recalc", paths[0], paths[0], "--out", tmp_path / "r.csv")
+
+
+def pv_export(tmp_path: Path, headers: str) -> list[str]:
+    """``pv-compare`` of the update of tests/test_pv_p6.py against an export whose activity A shows 1 h under the
+    first column after the Activity ID and 160 h under the second."""
+    from test_pv_p6 import BASELINE, UPDATE, WED
+
+    (tmp_path / "bl.xer").write_text(xer_text(BASELINE))
+    (tmp_path / "w.xer").write_text(xer_text(UPDATE, data_date=WED))
+    text = f"Activity ID,{headers},Earned Value Labor Units,Schedule % Complete\nA,1,160,0,0\n"
+    (tmp_path / "p6.csv").write_text(text)
+    return ["pv-compare", str(tmp_path / "w.xer"), "--baseline", str(tmp_path / "bl.xer"),
+            "--p6", str(tmp_path / "p6.csv"), "--out", str(tmp_path / "cmp")]  # fmt: skip
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("default", ["Planned Value Labor Units", "Some column"])
+@pytest.mark.parametrize("typed", ["PV real", "pv  REAL"])
+def test_pv_compare_reads_the_column_named_whatever_its_case_and_spaces(capsys, tmp_path, default, typed):
+    command = pv_export(tmp_path, f"{default},PV real")
+    run(capsys, *command, "--column", f"pv_hr={typed}")
+    totals = pd.read_csv(tmp_path / "cmp" / "10_pv_p6_totals.csv").set_index("group")
+    assert totals.loc["all", "pv_p6_hr"] == 160.0
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("default", ["Planned Value Labor Units", "Some column"])
+@pytest.mark.parametrize("item", ["pv_hr=PV reel", "bl_hr=My BLL"])
+def test_pv_compare_refuses_a_column_the_export_does_not_hold(capsys, tmp_path, default, item):
+    command = pv_export(tmp_path, f"{default},PV real")
+    assert stops(*command, "--column", item)
+    said = capsys.readouterr().err
+    field, header = item.split("=")
+    assert f'no column "{header}" for {field}; headers read: Activity ID, ' in said
+    assert not (tmp_path / "cmp").exists()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("option", "value", "refused"),
+    [
+        ("--tolerance", "-0.01", True),
+        ("--tolerance", "0", False),
+        ("--tolerance", "0.01", False),
+        ("--tolerance", "nan", True),
+        ("--tolerance", "inf", True),
+        ("--tolerance", "ten", True),
+        ("--p6-total", "nan", True),
+        ("--p6-total", "inf", True),
+        ("--p6-total", "-5", False),
+        ("--p6-total", "0", False),
+    ],
+)
+def test_pv_compare_takes_hours_that_can_be_compared(capsys, tmp_path, option, value, refused):
+    command = [*pv_export(tmp_path, "Planned Value Labor Units,PV real"), f"{option}={value}"]
+    if refused:
+        assert stops(*command)
+        assert f"argument {option}: " in capsys.readouterr().err
+    else:
+        run(capsys, *command)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("typed", ["Activity ID", "activity id"])
+def test_a_column_typed_exactly_is_read_when_another_differs_by_its_case_only(typed):
+    export = pd.DataFrame(columns=["Activity ID", "activity id"])
+    assert p6_export_header(export, typed) == typed

@@ -13,14 +13,19 @@ import pytest
 from pmxmlkit import activity, baseline, pmxml_bytes
 from test_baseline_choice import _done, _read, _started
 from test_evm_weekly import FRIDAYS, PLAN_1, PLAN_2, PROGRESS, plan, series, tasks_at, two_plans
-from xerkit import snap, todo, xer_text
+from xerkit import FM, SM, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.ev_since_baseline import pace_held
 from xerscope.analysis.against_baseline.evm import baseline_changes, earned_schedule, plan_before
 from xerscope.analysis.readings import baseline_change_text, p6_finish_reading
 from xerscope.analysis.schedule.task_filters import CodeFilter
-from xerscope.analysis.updates.progress import milestone_slips, milestone_trend, milestones_against_baseline
+from xerscope.analysis.updates.progress import (
+    baseline_date_and_gap,
+    milestone_slips,
+    milestone_trend,
+    milestones_against_baseline,
+)
 from xerscope.app.base.session import BL_EACH, BL_PLANNED
 from xerscope.store import SnapshotStore
 from xerscope.viz.charts import build_index_trend
@@ -314,3 +319,46 @@ def test_the_milestone_page_shows_the_baseline(tmp_path, monkeypatch):
     assert not at.exception, [error.value for error in at.exception]
     slips = next(frame.value for frame in at.dataframe if "baseline_wd" in frame.value.columns)
     assert slips["baseline_wd"].tolist() == [-3.0]
+
+
+def _milestones(clndr_id: str = "C8"):
+    """A finish milestone M planned on Friday 6 March 17:00 (16:00 on the seven-day calendar) and a start
+    milestone S whose plan starts on Monday 9 March 08:00; its other date is Friday 13, read by nothing."""
+    end = "2026-03-06 16:00" if clndr_id == "C7D" else "2026-03-06 17:00"
+    finish = todo("M", **FM, clndr_id=clndr_id, early_start_date=end, early_end_date=end)
+    start = todo("S", **SM, early_start_date="2026-03-09 08:00", early_end_date="2026-03-13 17:00")
+    update = snap([finish, start], data_date="2026-03-02 08:00")
+    return update, Baseline.from_snapshot(update)
+
+
+@pytest.mark.parametrize(
+    ("forecast", "gap_wd"),
+    [("2026-03-10 17:00", -2.0), ("2026-03-04 17:00", 2.0), ("2026-03-09 12:00", -0.5), ("2026-03-06 17:00", 0.0)],
+    ids=["two days late, over a weekend", "two days early", "half a day late", "on its date"],
+)
+def test_a_milestone_is_read_against_its_baseline_date_in_working_days_late_negative(forecast, gap_wd):
+    """8-hour days, Monday to Friday: from Friday 17:00 to Tuesday 17:00 are Monday and Tuesday."""
+    update, plan_read = _milestones()
+    planned, gap = baseline_date_and_gap(update, "M", pd.Timestamp(forecast), plan_read)
+    assert planned == pd.Timestamp("2026-03-06 17:00")
+    assert gap == gap_wd and str(gap) == str(gap_wd)  # 0.0, never -0.0
+
+
+def test_the_gap_is_counted_on_the_calendar_of_the_milestone():
+    """Seven days of 8 hours: Saturday, Sunday, Monday and Tuesday are all worked."""
+    update, plan_read = _milestones("C7D")
+    assert baseline_date_and_gap(update, "M", pd.Timestamp("2026-03-10 16:00"), plan_read)[1] == -4.0
+
+
+def test_a_start_milestone_is_read_on_its_start():
+    """From Monday 9 March 08:00 to Tuesday 10 March 08:00 is one working day."""
+    update, plan_read = _milestones()
+    read = baseline_date_and_gap(update, "S", pd.Timestamp("2026-03-10 08:00"), plan_read)
+    assert read == (pd.Timestamp("2026-03-09 08:00"), -1.0)
+
+
+def test_no_date_without_one_in_the_baseline_and_no_gap_without_a_forecast():
+    update, plan_read = _milestones()
+    assert baseline_date_and_gap(update, "M", pd.NaT, plan_read) == (pd.Timestamp("2026-03-06 17:00"), None)
+    without = Baseline.from_snapshot(snap([todo("OTHER")]))
+    assert baseline_date_and_gap(update, "M", pd.Timestamp("2026-03-10 17:00"), without) == (None, None)

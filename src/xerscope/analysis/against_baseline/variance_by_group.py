@@ -37,7 +37,7 @@ def variance_by_group(earned_values: pd.DataFrame, group_of_task: pd.Series, tot
     yet. ``tasks_behind``: the tasks that earned less than planned; ``lowest_float_d``: the lowest of their total
     floats (``total_float_d``, by Activity ID), as hours missing on tasks with float do not move the finish yet;
     ``furthest_behind`` and ``task_name``: the one with the most hours missing. The group is ``work_part``, a column the
-    anonymised exports number: it can name a company.
+    anonymised exports code: it can name a company.
     """
     held = earned_values[earned_values["in_snapshot"]]
     tasks = held.rename(columns={"bl_labor_hr": "bac_hr"})[["task_name", "bac_hr", "pv_hr", "ev_hr"]].assign(

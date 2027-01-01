@@ -31,6 +31,7 @@ from xerscope.analysis.updates.progress import (
     milestone_trend,
     moved_variances,
     plotted_trend,
+    ppc_counts,
     ppc_of_week,
     ppc_series,
     progress_delta,
@@ -506,6 +507,32 @@ def test_ppc_counts_only_commitments_still_in_the_update():
     ]  # fmt: skip
     finishes = c[c["in_update"] & (c["commitment"] == "Finish")]
     assert finishes["kept"].sum() / len(finishes) == 0.5
+
+
+@pytest.mark.oracle("standard")
+def test_ppc_counts_are_the_kept_commitments_over_those_still_in_the_update():
+    """Last Planner PPC: commitments kept / commitments made. Finishes: one kept of two; starts: two kept of
+    three; together 3 of 5. The two rows of a task deleted since count nowhere, kept or not."""
+    rows = [("Finish", True, True), ("Finish", False, True), ("Finish", True, False),
+            ("Start", True, True), ("Start", True, True), ("Start", False, True), ("Start", False, False)]  # fmt: skip
+    counts = ppc_counts(pd.DataFrame(rows, columns=["commitment", "kept", "in_update"]))
+    assert counts == {
+        "finishes_committed": 2,
+        "finishes_kept": 1,
+        "starts_committed": 3,
+        "starts_kept": 2,
+        "committed": 5,
+        "kept": 3,
+        "ppc_start": pytest.approx(200 / 3),
+        "ppc_finish": 50.0,
+        "ppc_week": 60.0,
+    }
+
+
+@pytest.mark.oracle("standard")
+def test_ppc_has_no_percentage_where_nothing_was_committed():
+    counts = ppc_counts(pd.DataFrame([("Finish", True, True)], columns=["commitment", "kept", "in_update"]))
+    assert (counts["ppc_start"], counts["ppc_finish"], counts["ppc_week"]) == (None, 100.0, 100.0)
 
 
 def test_ppc_commits_started_and_not_started_work():

@@ -32,7 +32,7 @@ chacune.
 | Option | Description | Livrée | Testée par le projet |
 |---|---|---|---|
 | A | Le poste de travail d'un planificateur, `uv run xerscope app`, interface de bouclage uniquement | Oui : l'arborescence des sources et [`uv.lock`](../uv.lock) | La suite de tests s'exécute en intégration continue (CI) sur Python 3.11 et 3.14 à chaque poussée (push) sur `main` et à chaque demande de fusion (pull request). Le réglage `address = "localhost"` du paquet maintient l'application sur l'interface de bouclage |
-| B | L'image locale avec [`compose.yaml`](../compose.yaml), publiée sur l'interface de bouclage de l'hôte, sans authentification | Oui | [`tests/test_docker.py`](../tests/test_docker.py) fige la publication sur l'interface de bouclage, l'utilisateur non root, la construction à partir du fichier de verrouillage et le contexte de construction. La tâche (job) de CI `container` construit l'image, la démarre, lit `/_stcore/health` sur le port 8501 et lit un dossier monté |
+| B | L'image locale avec [`compose.yaml`](../compose.yaml), publiée sur l'interface de bouclage de l'hôte, sans authentification | Oui | [`tests/test_docker.py`](../tests/test_docker.py) fige la publication sur l'interface de bouclage, l'utilisateur non root, la construction à partir du fichier de verrouillage et le contexte de construction. La tâche (job) de CI `container` construit l'image, la démarre, lit `/_stcore/health` sur le port 8501, lit un dossier monté et exécute chaque page dans l'image sur les fichiers de démonstration |
 | C | La pile distante [`deploy/compose.yaml`](../deploy/compose.yaml) : Tailscale Funnel et Caddy sur deux nœuds, oauth2-proxy et son magasin de sessions, Pocket ID, l'application | Oui | `tests/test_docker.py` fige l'agencement. La tâche de CI `deploy` exécute la pile sans l'application et sans connexion à un tailnet, derrière un relais TCP, avec des certificats de Pebble, le serveur de test de Let's Encrypt, et vérifie ses réponses ([`tests.yml`](../.github/workflows/tests.yml)). Le workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) connecte un lecteur avec une clé d'accès (passkey) sur la pile entière. Il démarre ensuite seuls les services de l'agencement sur deux machines et vérifie qu'ils n'ont aucune sortie ; aucun test du projet ne couvre votre pare-feu. Aucun test n'exerce Funnel, la politique du tailnet ou le certificat de Let's Encrypt lui-même |
 | D | Un serveur interne derrière votre propre mandataire inverse et votre propre authentification, sans Tailscale | Non | Non |
 
@@ -490,6 +490,7 @@ Le tableau 12 liste les flux de la pile distante.
 | Exécution, une fois par jour, facultatif | L'hôte | `api.certspotter.com` | 443, HTTPS | La vérification des certificats | Les certificats enregistrés pour les deux noms publics |
 | À la demande | `lexicon-init` | Aucune | Aucun | Aucun | `network_mode: none` |
 | Installation, mise à jour | Hôte Docker | `ghcr.io`, ou Docker Hub pour sa copie | 443, HTTPS | `docker compose pull` | Les cinq images. Une connexion est nécessaire tant que les paquets sont privés |
+| Installation, mise à jour | Hôte Docker | Docker Hub | 443, HTTPS | `docker compose pull` | L'image du magasin de sessions (Valkey), quel que soit le registre des cinq autres. Avec `XERSCOPE_SESSIONS_IMAGE` sur un miroir, le flux va vers ce miroir |
 | Installation | Navigateur de l'administrateur | La console d'administration de Tailscale | 443, HTTPS | Administrateur | Politique du tailnet et deux clés d'authentification. Service tiers, non décrit par les fichiers |
 
 Rien n'écoute sur l'hôte dans l'option C : le fichier n'a ni clé `ports:` ni réseau d'hôte.
@@ -1042,9 +1043,10 @@ suivez ces étapes, vers un support qui protège les secrets (chiffré) :
 3. Copiez le dossier du lexique, et sauvegardez le dossier des exports avec vos propres outils. La machine des journaux a
    sa propre sauvegarde.
 
-Pour restaurer, remettez fichiers et dossiers en place, exécutez `sh pki.sh <app-uid>`, puis démarrez la pile. Si un
-volume Tailscale est perdu, ce nœud démarre comme un autre : fixez d'abord sa clé d'authentification sur une clé neuve, et
-retirez l'ancien nœud dans la console.
+Pour restaurer, remettez fichiers et dossiers en place et exécutez `sh pki.sh <app-uid>`. Si un volume Tailscale est
+perdu, ce nœud démarre comme un autre : dans la console, retirez l'ancien nœud d'abord, et fixez la clé
+d'authentification du nœud sur une clé neuve. Tant que l'ancien nœud existe, le nouveau est nommé avec `-1` et garde ce
+nom ([deploy.md](deploy.md) §11, en anglais). Démarrez ensuite la pile.
 
 ### Supprimer l'application
 

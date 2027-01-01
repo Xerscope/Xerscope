@@ -286,13 +286,15 @@ def dcma_09_invalid_dates(context, date_grain: Literal["timestamp", "day"] = "ti
 
 @rule("dcma_10_resources", "%")
 def dcma_10_resources(context) -> RuleOutput:
-    """Tasks with no resource assignment.
+    """Tasks with no dollars or hours assigned.
     Counts: without resources / checked
     Excludes: completed tasks, level of effort, milestones, tasks with no original duration.
 
     DCMA-EA PAM 200.1 §4.10: "all tasks with durations greater than zero have dollars or hours assigned";
-    incomplete tasks without them over incomplete tasks; §4.0 exclusions apply. Cost or hours = a
-    resource assignment or an expense. The test applies to a resource-loaded schedule only: n/a when the
+    incomplete tasks without them over incomplete tasks; §4.0 exclusions apply. Loaded = units or a cost on an
+    assignment or an expense, not the row alone (``has_hours_or_cost``; UNRESOLVED: a material quantity without
+    cost counts, and so does any of planned, actual or remaining). The test applies to a resource-loaded
+    schedule only: n/a when the
     project has no assignment and no budgeted labour hours on its tasks (expenses alone do not load it);
     hours without assignments still fail, with a note on the export. Target 0 %, the pamphlet and Acumen
     giving none
@@ -307,9 +309,15 @@ def dcma_10_resources(context) -> RuleOutput:
         note = "labour hours on tasks but no resource assignment: check the export (TASKRSRC)"
     else:
         note = ""
+    said = {
+        "TASKRSRC": "no quantity nor cost in the export: an assignment counts as loaded",
+        "PROJCOST": "no cost in the export: an expense counts as loaded",
+    }
+    unknown = [said[table] for table in snapshot.options["tables_without_amounts"]]
+    note = "; ".join([note, *unknown] if note else unknown)
     funnel = _open_tasks(context).exclude("no_duration", "PAM 200.1")
     tasks = funnel.rows
-    without_cost = tasks[~(tasks["has_resource"] | tasks["has_expense"])]
+    without_cost = tasks[~tasks["has_hours_or_cost"]]
     return RuleOutput(
         flagged_activities(without_cost), len(without_cost), len(tasks), note=note, checked=tasks, funnel=funnel
     )
@@ -424,15 +432,23 @@ def _baseline_margin(context, last_task) -> Margin:
     return None, end["task_code"], margin, f"{baseline_finish:%Y-%m-%d}", forecast
 
 
+def _total_float_in_project_days(snapshot, activity: pd.Series) -> float:
+    """Late finish minus finish in working days of the project calendar, PAM 200.1 §3.1.2.3; it may differ
+    from the float P6 shows. Without a stored late finish, the stored float over the project's hours per day."""
+    if pd.notna(activity["late_end_date"]):
+        return snapshot.project_working_days(activity["finish"], activity["late_end_date"])
+    return float(activity["total_float_hr_cnt"]) / snapshot.calendar().hours_per_day
+
+
 @rule("dcma_13_cpli", "ratio")
 def dcma_13_cpli(context) -> RuleOutput:
     """Critical Path Length Index = (CPL + TF) / CPL.
 
     DCMA-EA PAM 200.1 §3.1.2.3: CPLI = (CPL + TF) / CPL, TF being the total float of the completion
     milestone ("the amount of days a project can be delayed before delaying the project completion
-    date"). CPL = working days from the status date to the forecast finish, TF = that float, both in working
-    days of the project calendar (PAM and Acumen say days without naming a calendar).
-    P6 writes that float against the Must Finish By date. Without one, the open finish milestone ending
+    date"). CPL = working days from the status date to the forecast finish, TF = late finish minus finish, both
+    in working days of the project calendar (PAM and Acumen say days without naming a calendar).
+    P6 writes that late finish against the Must Finish By date. Without one, the open finish milestone ending
     last is the measured milestone: CPL runs to its forecast finish and TF is its margin to its baseline
     finish (PAM: CPL "until the next program milestone that is being measured", TF "relative to the
     baselined finish date, when constrained") (project calendar; negative when late). Both branches
@@ -462,7 +478,6 @@ def dcma_13_cpli(context) -> RuleOutput:
         if unavailable is not None:
             return unavailable
         margin_note = f"to {code}, margin of {code} to its BL finish {baseline_finish}: {margin:g} wd"
-    calendar = snapshot.calendar()
     length = snapshot.project_working_days(snapshot.data_date, end_finish)
     if length <= 0:
         return RuleOutput(note="critical path length is 0")
@@ -481,9 +496,9 @@ def dcma_13_cpli(context) -> RuleOutput:
         if pd.isna(last_task["total_float_hr_cnt"]):
             code = last_task["task_code"]
             return RuleOutput(note=f"total float missing on {code}: CPLI not computed (a missing float is not 0)")
-        if not calendar.hours_per_day:
+        if not snapshot.calendar().hours_per_day:
             return RuleOutput(note="project calendar has no hours per day: CPLI not computed")
-        total_float = float(last_task["total_float_hr_cnt"]) / calendar.hours_per_day
+        total_float = _total_float_in_project_days(snapshot, last_task)
         note = f"CPL {length:g} wd to {last_task['task_code']}, total float {total_float:g} wd"
     return RuleOutput(value=(length + total_float) / length, note=note)
 

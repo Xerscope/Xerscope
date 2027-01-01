@@ -93,17 +93,17 @@ the calendar.
 | `summary.finish_shift_wd`, `finish_shift_since_first` | forecast finish of the project | project, newer / latest update | test_store_finish_shift_is_on_the_project_calendar, test_finish_shift_since_first_is_on_the_project_calendar |
 | changelog Project rows | status date, forecast finish | project, new update | test_changelog_project_rows_are_on_the_project_calendar |
 | WBS `finish_variance_wd` | a node's finish against its baseline finish (a node has no calendar) | project | test_wbs_finish_variance_is_on_the_project_calendar |
-| DCMA-13 CPL and TF | data date to the measured end (§2.6); TF hours, or the end's margin to its baseline finish | project (`hours_per_day` of the project) | test_dcma_13_length_and_float_are_on_the_project_calendar |
+| DCMA-13 CPL and TF | data date to the measured end (§2.6); TF from the end's finish to its late finish, or to its baseline finish | project | test_dcma_13_length_and_float_are_on_the_project_calendar, test_cpli_reads_the_float_in_days_of_the_project_calendar |
 | changelog Dates rows | an activity's start, finish | activity, new update | test_changelog_date_moves_are_on_the_activity_calendar |
 | Gantt `shift_wd` | an activity's finish against the comparison update | activity, displayed update | test_gantt_finish_shift_is_on_the_activity_calendar |
 | MTA `slip_wd`, `last_week_wd` | a milestone's forecast, start or finish | the milestone's own, latest update | test_milestone_slip_is_on_the_milestone_calendar |
 | Task panel "since first" (`activity_finish_shift`) | the activity's forecast finish | the activity's own, latest update | test_activity_page_slip_is_on_the_activity_calendar |
 | P6-12 variance, DCMA-08 limit, 06A506c windows | an activity's dates and durations | activity (`hours_per_day`) | test_p6_12_variance_is_on_the_activity_calendar, test_dcma_08_limit_is_in_days_of_the_activity_calendar, test_06a506c_windows_are_in_days_of_the_activity_calendar |
 
-The critical path test measures its shift on the delayed activity's calendar (2.6). DCMA-13 takes
-the finish driver's float on the project's `hours_per_day`, and its margin without a Must Finish By
-in project working days (PAM 200.1 §3.1.2.3 gives "days" without a calendar): a convention that does
-not follow the end activity's own calendar.
+The critical path test measures its shift on the delayed activity's calendar (2.6). DCMA-13 counts
+its float (late finish minus finish) and its margin without a Must Finish By in project working days
+(PAM 200.1 §3.1.2.3 gives "days" without a calendar): a convention that does not follow the end
+activity's own calendar.
 
 ### 1.5 Targets and statuses (analysis/quality/standards.py, analysis/quality/checks.py)
 
@@ -135,7 +135,8 @@ Status: `n/a` when the metric needs a baseline and none is loaded, or the value 
 (the note carries the exception); `info` when the target is `info` or the rule reports its value
 for review (`RuleOutput.status`, DCMA-13 on the planned dates baseline); else `pass` if
 `comparator(round(value, 6), threshold)` holds, else `fail`. So `<= 0%` and `<= 0` pass
-only when the numerator is 0.
+only when the numerator is 0. The text of a `%` or a ratio has as many decimals (six at most) as
+it takes to be judged as the value is (`checks.fmt_value`).
 
 ### 1.6 Standard score (analysis/quality/checks.py `standard_score`)
 
@@ -244,11 +245,11 @@ the repository (real schedule), so the tests rebuild each behaviour by hand
 | 06A501a | Missing baseline dates | all activities | no `bl_start` or no `bl_finish` (not in the baseline, or baseline dates blank) | % | <= 5% | 06A501a: X/Y <= 5%, summaries excluded | test_decm_baseline_and_actual_dates |
 | 06A504a | Actual starts changed | activities with an actual start in the earlier update, those deleted since included (UNRESOLVED: in the denominator, not in the numerator); earlier = the latest update whose data date is <= this one − 28 days (`status_period_days`) | present in both updates with an earlier actual start and a different (or now blank) actual start | % | <= 10% | 06A504a: X/Y <= 10%, Y = tasks with an actual start in the previous update, the latest at least one status period (28 days) older (block 10 step 1); dates compared by calendar day. UNRESOLVED: a task deleted since stays in Y and not in X, the sheet does not say | test_decm_actuals_changed_needs_the_previous_update, test_actuals_changed_divides_by_the_activities_dated_in_the_earlier_update, test_actuals_changed_counts_a_removed_date_on_both_sides |
 | 06A504b | Actual finishes changed | same, on actual finish | same | % | <= 10% | 06A504b: X/Y <= 10%, Y = tasks with an actual finish in the previous update, the latest at least one status period (28 days) older (block 10 step 1); dates compared by calendar day. UNRESOLVED: a task deleted since stays in Y and not in X, the sheet does not say | test_decm_actuals_changed_needs_the_previous_update, test_actuals_changed_divides_by_the_activities_dated_in_the_earlier_update |
-| 06A505a | In progress without actual start | `pct_complete > 0` or started (LOE included) | no `act_start_date` | % | <= 5% | 06A505a: X/Y <= 5% | test_decm_baseline_and_actual_dates |
+| 06A505a | In progress, wrong actual dates | `0 < pct_complete < 100` (LOE included); the activity % complete stands in for the sheet's EV percent complete (xerscope's choice) | no `act_start_date`, or an `act_end_date` | % | <= 5% | 06A505a v8.0: X/Y <= 5% (blocks 6 and 9.1) | test_decm_06a505a_counts_wrong_actual_dates_on_work_in_progress, test_decm_06a505a_in_progress_is_above_0_and_below_100_percent |
 | 06A505b | Complete without actual finish | `pct_complete >= 100` or complete | no `act_end_date` | % | <= 5% | 06A505b: X/Y <= 5% | test_decm_100_percent_is_100_percent |
 | 06A506a | Actual dates after the status date | denominator: activities with an actual start (all activities examined) | `act_start_date > data date` or `act_end_date > data date` | % | <= 5% | 06A506a: X/Y <= 5%, Y = tasks with an actual start | test_decm_baseline_and_actual_dates |
 | 06A506b | Forecast dates before the status date | not complete (LOE included) | not started and forecast start <= data date, or forecast finish <= data date (`forecast_before`, `include_data_date = True`) | count | <= 0 | 06A506b: X = 0, forecast on or before the status date (v8.0 block 6; the data date is the status date) | test_decm_06a506b_counts_incomplete_tasks_only; rule: test_invalid_progress_dates |
-| 06A506c | Riding the status date | incomplete, not LOE, present in the latest update whose data date is <= this data date − 28 days | not started in both and `0 <= work_hours(data date → start)` with `hours_to_days(that) <= 3` in both (each on its own data date and calendar); or started in both and `abs(remaining_d now − remaining_d then) <= 2` | % | <= 1% | 06A506c: X/Y <= 1%; start within 3 wd of the status date in both updates, or remaining duration within +/- 2 wd | test_decm_riding_the_status_date, test_decm_riding_the_status_date_started_work |
+| 06A506c | Riding the status date | every incomplete activity of this update (LOE included, and those absent from the earlier one, which cannot ride); earlier = the latest update whose data date is <= this data date − 28 days | not started in both and `0 <= work_hours(data date → start)` with `hours_to_days(that) <= 3` in both (each on its own data date and calendar); or started in both and `abs(remaining_d now − remaining_d then) <= 2` | % | <= 1% | 06A506c: X/Y <= 1%; start within 3 wd of the status date in both updates, or remaining duration within +/- 2 wd | test_decm_riding_the_status_date, test_decm_riding_the_status_date_started_work, test_decm_06a506c_counts_every_incomplete_activity |
 
 ### 2.3 DCMA 14-Point (`standards/dcma.toml`, standard id `DCMA`)
 
@@ -268,7 +269,7 @@ float and duration thresholds in working days of the activity's calendar.
 | DCMA-07 | Negative float | not complete, not LOE, not milestone (PAM 200.1 §4.0, §4.7) | `total_float_d < 0` | count | <= 0 | Reference |
 | DCMA-08 | High duration | not complete, not LOE, not milestone | baseline duration (`bl_duration_hr` / the activity's `hours_per_day`) > 44; n/a without a baseline; an activity absent from the baseline is not flagged (PAM 200.1 §4.8) | % | <= 5% | test_dcma_08_uses_the_baseline_duration_not_the_re_estimated_one, test_large_duration_remaining_vs_original; Reference |
 | DCMA-09 | Invalid dates | not complete, not LOE, not milestone (PAM 200.1 §4.0) | not started and forecast start before the data date, or forecast finish before it, or actual start or finish after it; compared by calendar day (`date_grain = "day"` in dcma.toml; the rule's default `"timestamp"` is P6's reading) | count | <= 0 | test_dcma_09_follows_pam_200_1, test_dcma_09_compares_dates_by_day_p6_by_timestamp, test_invalid_progress_dates; Reference |
-| DCMA-10 | Resources | not complete, not LOE, not milestone, `target_drtn_hr_cnt > 0` | no `TASKRSRC` row and no `PROJCOST` row; n/a when the project has no assignment and no activity with `labor_budget_hr > 0` (labour hours without assignments still fail, with a note) | % | <= 0% (PAM 200.1 §4.10) | test_resource_or_expense, test_dcma_10_is_na_for_a_project_without_resource_assignment, test_dcma_10_labour_hours_without_assignment_still_fail_with_a_note |
+| DCMA-10 | Resources | not complete, not LOE, not milestone, `target_drtn_hr_cnt > 0` | no non-zero quantity or cost (planned, actual or remaining) on a `TASKRSRC` row or a `PROJCOST` row, and no labour or nonlabor units on the task beside such a row; a table without any of these columns counts its rows, with a note; n/a when the project has no assignment and no activity with `labor_budget_hr > 0` (labour hours without assignments still fail, with a note) | % | <= 0% (PAM 200.1 §4.10) | test_resource_or_expense, test_dcma_10_asks_for_dollars_or_hours_not_for_a_row, test_dcma_10_is_na_for_a_project_without_resource_assignment, test_dcma_10_labour_hours_without_assignment_still_fail_with_a_note |
 | DCMA-11 | Missed tasks | not LOE, not milestone; due = `bl_start` and `bl_finish` present and `bl_finish <= data date` by calendar day (`date_grain = "day"`; completed stay in) | `date(finish) > date(bl_finish)`, or `work_hours(bl_finish → finish) > 0` on the activity's calendar (the pamphlet's two readings joined by "or"), finish = actual else forecast | % | <= 5% | test_dcma_11_follows_pam_200_1 (PAM 200.1 §4.11, §4.0), test_missed_tasks_and_late_activities; Reference (xerlock 4, pamphlet 3) |
 | DCMA-12 | Critical path test | see §2.6 | +600 wd (`slip_days`; xerscope's choice, PAM 200.1 §4.12 and DECM 06A401a give none) | pass/fail | pass | test_rules: test_critical_path_test_passes_on_clean_logic, test_critical_path_test_fails_when_a_mandatory_date_absorbs_the_delay and the other `test_critical_path_test_*`; test_reference: test_critical_path_test_delays_the_same_activity_as_xerlock; test_cpm: test_critical_path_test_shift_in_working_days; Reference |
 | DCMA-13 | CPLI | see §2.6 | `(CPL + TF) / CPL` (PAM 200.1 §3.1.2.3; without a Must Finish By date TF = margin of the last open finish milestone to its baseline finish; n/a without a baseline; with the planned dates baseline the value is reported as `info`, not judged: a milestone's planned finish follows its early finish, margin 0, Oracle 47222) | ratio | >= 0.95 | test_cpli_uses_the_finish_float, test_cpli_is_na_without_must_finish_by_or_baseline, test_cpli_without_must_finish_by_uses_the_margin_to_the_baseline_finish_of_the_end_milestone, test_cpli_is_reported_for_review_with_the_planned_dates_baseline, test_calendar_holiday_counts_in_cpl; test_reference: test_cpl_matches_xerlock_hand_calculation; Reference |
@@ -306,8 +307,10 @@ Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-schedul
 (`PROJECT.plan_end_date`): `end` = the finish driver (`populations.finish_driver`), the not
 complete, not LOE activity with the latest `finish` (milestones included; ties: a missing total
 float first, else the least total float, then the lowest Activity ID); `CPL =
-project_working_days(data date, end.finish)`; `TF = end.total_float_hr_cnt / project calendar
-hours_per_day`, n/a when that float is blank (a missing float is not 0). Without a Must Finish
+project_working_days(data date, end.finish)`; `TF =
+project_working_days(end.finish, end.late_end_date)`, negative when the late finish comes first
+(without a stored late finish, `end.total_float_hr_cnt / project calendar hours_per_day`), n/a when
+that float is blank (a missing float is not 0). Without a Must Finish
 By (`_baseline_margin`): `end` = the open, not LOE finish milestone (`TT_FinMile`) with the latest
 `finish` (ties: highest Activity ID); `CPL` as above to its stored finish; `TF =
 project_working_days(end.finish, its bl_finish)`, negative when late; n/a without a baseline,

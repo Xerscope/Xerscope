@@ -72,7 +72,10 @@ of `FLOORS` (`tests/test_p6_heldout.py`) or of a standard TOML (prose fields `na
 `.github/workflows/values.yml` on `opened`, `synchronize`, `reopened` and `edited`) compares the
 pull request with its base, prints the lines to complete, and fails on a missing line and on any
 `FLOORS` value lowered or removed, even when justified. The same line is asked for a measure of
-`tests/fitness_baseline.json` that gets worse (ADR-0012).
+`tests/fitness_baseline.json` that gets worse (ADR-0012), and for a share of
+`tests/mutation_baseline.json` that falls or a module removed from it (ADR-0013). No line lifts a
+raised ceiling of the tests (`CEILINGS`, `MAX_NESTING`, `MAX_UNMARKED`, `MAX_DEBT`, `MAX_LINES`,
+`FOLDER_LIMIT`), one removed, or a docstring added to `LONG`.
 
 **A number changes only with evidence** (CONTRIBUTING.md Rule 3): a change that moves a
 computed value comes with a test that fails before and passes after, and the evidence for the

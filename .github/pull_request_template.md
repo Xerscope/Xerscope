@@ -7,7 +7,7 @@
 <!-- What changes, file by file or rule by rule. Source for any P6 or standard behaviour (Oracle page, DECM metric ID, 14-Point item). -->
 
 <!-- A value moved in tests/golden/standards.json, FLOORS or a standard TOML, or a measure of
-tests/fitness_baseline.json made worse: one line each, as the values workflow prints them
+tests/fitness_baseline.json made worse or a share of tests/mutation_baseline.json lowered: one line each, as the values workflow prints them
 (scripts/check_value_justification.py), e.g.
 FLOORS/H10: 0.96 -> 0.97 — held-out corpus, test_p6_heldout at this commit
 dcma/DCMA-01.target: "<= 5%" -> "<= 4%" — DCMA-EA PAM 200.1 §4.1

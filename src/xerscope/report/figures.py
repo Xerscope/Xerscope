@@ -232,14 +232,18 @@ def renamed_tasks(frame: pd.DataFrame, rename: Callable[[pd.DataFrame], pd.DataF
     return frame.assign(**{column: renamed[column] for column in IDENTITY})
 
 
+def renamed_values(frame: pd.DataFrame, rename: Callable[[pd.DataFrame], pd.DataFrame]) -> pd.DataFrame:
+    """``frame`` with the values of its ``code_value`` column replaced."""
+    return frame.assign(code_value=rename(frame[["code_value"]])["code_value"])
+
+
 def _by_code_renamed(by_code: DelayByCode, rename: Callable[[pd.DataFrame], pd.DataFrame]) -> DelayByCode:
-    """Return the reading by code with its tasks renamed and its values numbered in the order of the table."""
-    numbered = {value: f"Value {number}" for number, value in enumerate(by_code.values["code_value"], 1)}
+    """Return the reading by code with its tasks renamed and its values coded, as in every download."""
     tasks = renamed_tasks(by_code.tasks, rename)
     return replace(
         by_code,
-        values=by_code.values.assign(code_value=by_code.values["code_value"].map(numbered)),
-        tasks=tasks.assign(code_value=tasks["code_value"].map(numbered)),
+        values=renamed_values(by_code.values, rename),
+        tasks=renamed_values(tasks, rename),
     )
 
 

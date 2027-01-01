@@ -72,12 +72,12 @@ Functions under `MIN_NODES = 30` normalised nodes are left out. Standard library
 
 **Docstrings.** ruff selects the pydocstyle rules (`D`) with the `pep257` convention on
 `src/xerscope` (`tests/**` and `scripts/**` ignore `D`). The files not yet at the standard are
-listed in `[tool.ruff.lint.per-file-ignores]`, each with the rules it does not meet (67 files,
-260 (file, rule) pairs); a file leaves the list when brought to the standard, no rule is
+listed in `[tool.ruff.lint.per-file-ignores]`, each with the rules it does not meet (62 files,
+239 (file, rule) pairs); a file leaves the list when brought to the standard, no rule is
 added. `tests/test_docstrings.py` checks what ruff does not: a function or class docstring
 holds at most `MAX_LINES = 12` lines (the 22 longer ones are named in `LONG` and can only
-leave it), the `src/` debt holds docstring rules only, names existing files and stays at or
-under `MAX_DEBT = 267` pairs, and every name a docstring cites between double backquotes and
+leave it), the `src/` debt holds docstring rules only, names existing files and counts
+exactly `MAX_DEBT` pairs, and every name a docstring cites between double backquotes and
 every cited repository path exists.
 
 **Proof of moves.** `scripts/same_code.py <base> [<head>]` reads `src/xerscope` at two

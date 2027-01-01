@@ -35,7 +35,8 @@ Risks to decide with the maintainer, same form:
 - XER-05/06 (`%E` followed by a tab, two trailing tabs on `%F` refuse a valid file).
   Done in 4bed62e (#350): `xer/parser.py`, `tests/test_trailing_tabs.py`.
 - ANALYSIS-10 (06A506a flags rows outside its checked population). Open.
-- TOOLS-05 (anonymiser never searches numeric Activity IDs). Open.
+- TOOLS-05 (anonymiser never searches numeric Activity IDs). Open for the tables; a planner's typed text is searched
+  for them (`Anonymizer.names_in`).
 - TOOLS-11 (a `v*` tag publishes without the pull-request gates). Open.
 - TOOLS-12 (`main()` files every `ValueError` as bad input). Open: `cli.main` still turns any
   `ValueError` or `OSError` into an input message.
@@ -60,8 +61,8 @@ Risks to decide with the maintainer, same form:
    every input of the engine as it was (`cpm.has_same_inputs`) keeps the finish before it
    (`tests/test_forensics.py::test_a_step_that_changes_nothing_is_not_rescheduled`).
 3. **PERF-06 / ANALYSIS-05** DCMA-12 and 06A401a share one 600-day critical path test per update
-   (one `memo` on the snapshot). About −30 s per scored update at scale. S. Open: each rule calls
-   `rules.critical_path_output`, which runs `cpm.critical_path_test` again.
+   (one `memo` on the snapshot). About −30 s per scored update at scale. S. Done: `cpm.critical_path_test`
+   holds one result per delay (`tests/test_audit_edges_cpm.py::test_dcma_12_and_06a401a_share_one_delayed_recalculation`).
 4. **PERF-07** `analysis/updates/changelog.py:56`: `Series.map` instead of `.loc` per change row
    (5.6 s → 1.0 s on 58 000 activities), the rest of `_to_frame` vectorised. S.
    Done: every kind of change is read by column (30 000 synthetic activities, 84 000 changes: 5.9 s → 1.4 s,
