@@ -54,7 +54,7 @@ before touching `analysis/schedule/cpm/` or `xer/calendar/`, and
    with `analysis/schedule/populations/` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
-   and formatted once in `app/base/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown
+   and formatted once in `app/base/column_labels.py` (`COLUMNS`), never renamed in a page; a funnel is shown
    with `app/page/sets.py`; a P6 name comes from `xer/model/`. On a page: the update is picked
    with `state.snapshot_picker` (one choice for the session), figures go through `ui.kpis`
    with their formulas and their fixed help in `analysis/readings.py` (`KPI_FORMULAS`, `KPI_HELP`), a section

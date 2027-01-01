@@ -457,11 +457,11 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
   `__init__`, `debug.expected_finish_forms`, `page.gantt_drawing`, `base.glossary`, `base.reading`,
-  `debug.recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no app module;
+  `debug.recalculation_departures`, `access.id_token`, `base.table_filters`, `base.theme` and `base.column_labels` read no app module;
   `base.code_picker` reads `base.ui`;
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
-  `base.ui` reads `base.glossary`, `base.table_filters` and `base.theme`;
+  `base.ui` reads `base.column_labels`, `base.glossary`, `base.table_filters` and `base.theme`;
   `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines` and `base.session`
   read `base.ui`;
   `base.file_headers` reads `base.session` and `base.ui`;
@@ -527,9 +527,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `worker_count`, `store_of`); imports no Streamlit.
 - **`base/ui.py`:** the shared look (the page header and its context banner are in `page/state.py`): the KPI
   readout (`kpis`; one line per figure, a change of zero drawn neutral), `table` with column filters on long tables
-  (`Settings.table_filter_min_rows`, read by `table`; `base/table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, one column-label dictionary (`task_code` → "Activity ID", dates and units
-  formatted the same everywhere), status colours (red / amber / green reserved for status), the Gantt
+  (`Settings.table_filter_min_rows`, read by `table`; `base/table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, status colours (red / amber / green reserved for status), the Gantt
   component (`GANTT`).
+- **`base/column_labels.py`:** `COLUMNS`, the one column-label dictionary (`task_code` → "Task ID", dates and units
+  formatted the same everywhere); `base/ui.py` reads it.
 - **`base/theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
 - **`base/glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each

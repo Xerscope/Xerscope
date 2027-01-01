@@ -183,6 +183,7 @@ APP = Path(__file__).resolve().parents[1] / "src" / "xerscope" / "app"
 APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
     "base.code_picker": {"base.ui"},
+    "base.column_labels": set(),
     "debug.expected_finish_forms": set(),
     "page.gantt_drawing": set(),
     "base.glossary": set(),
@@ -190,7 +191,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "debug.recalculation_departures": set(),
     "base.table_filters": set(),
     "base.theme": set(),
-    "base.ui": {"base.glossary", "base.table_filters", "base.theme"},
+    "base.ui": {"base.column_labels", "base.glossary", "base.table_filters", "base.theme"},
     "page.explanation_panel": {"base.ui"},
     "page.task_panel": {"base.ui"},
     "page.activity_details": {"base.ui"},
