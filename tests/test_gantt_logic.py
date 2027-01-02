@@ -153,3 +153,42 @@ def test_a_first_drawing_has_the_link_bar_and_no_link(two_updates):
     assert data["isLogicPending"] and data["logicRequest"] == 3 and data["hasLogic"] and not data["isDrivingKnown"]
     assert not data["hasP6Driving"]
     assert not gantt_data(rows)["isLogicPending"]
+
+
+# --- two relationships between the same two tasks, each read on its own ----------------------------------
+#
+# docs/user-guide.md, Driving relationships: "A relationship drives when the date it allows reaches the date of
+# its successor". A from Mon 2 March, B tied to it twice, SS and FF. A 80 h, B 16 h: SS lets B start on 2 March,
+# FF asks B to finish with A, Fri 13 17:00, so B starts Thu 12: FF holds it. A 16 h, B 80 h: B ends Fri 13 and
+# FF asks only Tue 3 17:00: SS holds it.
+
+TWICE = [("A", "B", "SS", 0), ("A", "B", "FF", 0)]
+LONG_A = [todo("A", **hours(80)), todo("B", early_start_date="2026-03-12 08:00", **hours(16))]
+LONG_B = [todo("A", early_end_date="2026-03-03 17:00", **hours(16)), todo("B", **hours(80))]
+
+
+def _lines_of(old, new) -> dict:
+    """Type -> (label, flags, notes) of the lines drawn."""
+    return {link[2]: (link[3], link[5], link[6]) for link in _data(old, new)["links"]}
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("tasks, driving, other", [(LONG_A, "FF", "SS"), (LONG_B, "SS", "FF")])
+def test_only_the_relationship_that_drives_is_drawn_driving(tasks, driving, other):
+    update = snap(tasks, TWICE)
+    flags = {link_type: line[1] for link_type, line in _lines_of(update, update).items()}
+    assert flags == {driving: DRIVING | ON_PATH | P6_DRIVING, other: 0}
+
+
+@pytest.mark.oracle("property")
+def test_a_deleted_pair_keeps_which_of_its_relationships_drove():
+    lines = _lines_of(snap(LONG_A, TWICE), snap(LONG_A, data_date=SECOND))
+    assert {link_type: line[1] for link_type, line in lines.items()} == {"FF": DRIVING, "SS": 0}
+
+
+@pytest.mark.oracle("property")
+def test_each_line_of_a_changed_pair_has_its_own_flags_and_notes():
+    lines = _lines_of(snap(LONG_A, TWICE), snap(LONG_A, [("A", "B", "SS", 0), ("A", "B", "FF", 8)]))
+    assert lines["FF"][0] == "FF, SS → FF+1d, SS"
+    assert lines["FF"][1] & DRIVING and lines["FF"][2] == ["lag (DCMA-03)", "FF, not FS (DCMA-04)"]
+    assert lines["SS"][1] == 0 and lines["SS"][2] == ["SS, not FS (DCMA-04)"]

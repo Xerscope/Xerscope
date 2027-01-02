@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+from xerkit import snap
 
+from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.ev_anomalies import ev_anomalies
+from xerscope.analysis.against_baseline.evm import evm_series_on_own_baselines
+from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")
 
@@ -71,3 +75,44 @@ def test_a_difference_below_the_rounding_of_a_sum_is_no_move():
 
 def test_an_empty_series_gives_an_empty_table():
     assert ev_anomalies(series()).empty
+
+
+def new_plan(*second_week: float) -> list[tuple]:
+    """The anomalies of a week that ends on a new baseline, after 80 h planned, earned and spent."""
+    weeks = series((80, 80, 80), second_week).assign(baseline_changed=[False, True])
+    return [(row.anomaly, row.ac_gain_hr, pd.isna(row.ev_gain_hr)) for row in ev_anomalies(weeks).itertuples()]
+
+
+def test_actual_hours_that_fall_are_told_on_a_new_baseline():
+    """AC is Σ actual hours, the plan does not enter it: 60 - 80 = -20 h. No move of EV is read."""
+    assert new_plan(60, 60, 60) == [("actual hours fell", -20.0, True)]
+
+
+@pytest.mark.parametrize(("earned", "spent"), [(60, 90), (60, 80), (100, 80)])
+def test_on_a_new_baseline_no_rule_reads_the_move_of_the_earned_hours(earned, spent):
+    """Hours spent, or none, with an EV that differs between two plans: nothing to tell."""
+    assert new_plan(60, earned, spent) == []
+
+
+def test_the_rounding_bound_holds_for_actual_hours_on_a_new_baseline():
+    """0.009 h less is rounding, 0.011 h less is a fall."""
+    assert new_plan(60, 60, 80 - 0.009) == []
+    assert [anomaly for anomaly, *_ in new_plan(60, 60, 80 - 0.011)] == ["actual hours fell"]
+
+
+def test_actual_hours_lost_at_a_new_baseline_are_told_in_the_series():
+    """Two updates of one task, AC 40 h then 25 h, the second on a plan moved by a week: -15 h."""
+    task = {"task_code": "A", "status_code": "TK_Active", "complete_pct_type": "CP_Phys", "phys_complete_pct": "50"}
+    task |= {"target_work_qty": "80", "remain_work_qty": "40", "act_start_date": "2026-03-02 08:00"}
+    weeks = [("2026-03-02 08:00", "2026-03-13 17:00"), ("2026-03-09 08:00", "2026-03-20 17:00")]
+    updates, plans = [], []
+    for (start, finish), data_date, actual_hr in zip(
+        weeks, ("2026-03-06 17:00", "2026-03-13 17:00"), ("40", "25"), strict=True
+    ):
+        dated = task | {"target_start_date": start, "target_end_date": finish}
+        updates.append(snap([dated | {"act_work_qty": actual_hr}], data_date=data_date))
+        plans.append(Baseline.from_snapshot(snap([dated], data_date="2026-03-02 08:00")))
+    by_update = {id(update): plan for update, plan in zip(updates, plans, strict=True)}
+    read = evm_series_on_own_baselines(SnapshotStore(updates), lambda update: by_update[id(update)])
+    lost = ev_anomalies(read).query("anomaly == 'actual hours fell'")
+    assert lost["ac_gain_hr"].tolist() == [-15.0]

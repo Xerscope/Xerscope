@@ -77,7 +77,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict, deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, fields, replace
 
 import pandas as pd
@@ -418,6 +418,21 @@ def schedule(
     return _schedule(snapshot, extra_hours, options, base)
 
 
+def early_dates(
+    snapshot: Snapshot, extra_hours: dict[str, float] | None = None, base: Schedule | None = None
+) -> Schedule:
+    """``schedule`` for a reader of the early dates and the finish alone, without the passes behind them.
+
+    The frame holds ``es``, ``ef`` and ``rem_override_hr``: those of ``schedule``, except for a level of
+    effort, whose dates a later pass sets. With an open As Late As Possible activity, whose slide reads the
+    late dates, the whole recalculation runs. Never cached on the snapshot. Raises as ``schedule`` does.
+    """
+    cached = getattr(snapshot, "_xs_schedule", None)
+    if not extra_hours and cached is not None:
+        return cached.copy()
+    return _recalculated(snapshot, extra_hours, None, base, Recalculation.early_result)
+
+
 def driving_on_p6_dates(snapshot: Snapshot) -> pd.DataFrame:
     """Return whether each relationship drives its successor on the dates P6 stored (LINK_COLS), nothing recalculated.
 
@@ -465,11 +480,20 @@ def _schedule(
     base: Schedule | None = None,
     with_links: bool = False,
 ) -> Schedule:
+    return _recalculated(snapshot, extra_hours, options, base, lambda run: run.result(with_links))
+
+
+def _recalculated(
+    snapshot: Snapshot,
+    extra_hours: dict[str, float] | None,
+    options: Options | None,
+    base: Schedule | None,
+    passes: Callable[[Recalculation], Schedule],
+) -> Schedule:
+    """Run ``passes`` on the network of ``snapshot``, a date out of range refused as a ``ScheduleError``."""
     _refuse_unbounded_delays(extra_hours or {})
     try:
-        return Recalculation(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base).result(
-            with_links
-        )
+        return passes(Recalculation(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base))
     except ScheduleError:
         raise
     except (OverflowError, OutOfBoundsDatetime) as exc:  # a date past year 2262 the time axis cannot hold
@@ -2217,6 +2241,19 @@ class Recalculation:
             self.assignment_minutes,
             links=self.driving_links() if with_links else pd.DataFrame(columns=LINK_COLS),
         )
+
+    def early_result(self) -> Schedule:
+        """Return the forward pass alone, or the whole result when an open activity is As Late As Possible."""
+        if any(self.status[code] != "TK_Complete" and self.is_as_late_as_possible(code) for code in self.order):
+            return self.result()
+        self.forward()
+        rows = [
+            (code, self.early_start[code], self.early_finish[code], self.duration_override.get(code, float("nan")) / 60)
+            for code in self.activities.index
+            if code in self.early_start
+        ]
+        frame = pd.DataFrame(rows, columns=["task_code", "es", "ef", "rem_override_hr"]).set_index("task_code")
+        return Schedule(frame, self.finish, self.options, self.warnings, assignment_minutes=self.assignment_minutes)
 
     def _report(self) -> None:
         if (self.snapshot.options.get("sched", {}) or {}).get("enable_multiple_longest_path_calc") == "Y":

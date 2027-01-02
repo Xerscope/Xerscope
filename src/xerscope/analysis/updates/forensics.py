@@ -28,10 +28,11 @@ progress (a crew or a rate changed the same week included) and the others with d
 expected finish with durations, the scheduling options with the calendars. The percent complete is
 carried with progress but is not an input of the recalculation.
 
-``residual_wd`` records the move the steps do not account for (a change the changelog does not
-see): 0 when every step is applied. 3.4.K.4.g: a progress variance larger than the period itself
-is suspect (a revision in the half-step, or work pushed into a non-working stretch);
-``period_wd`` gives the period for that check.
+``residual_wd`` records the move the steps do not account for (an input of the recalculation that
+no step carries moved the finish, whether the changelog lists it or not): 0 when the steps account
+for every change. 3.4.K.4.g: a progress variance larger than the period itself is suspect (a
+revision in the half-step, or work pushed into a non-working stretch); ``period_wd`` gives the
+period for that check.
 
 The reading moves one number, the recalculated finish, so it is worth what the engine is worth on
 the file: ``engine_gap_wd`` compares the recalculated finish of each update with the one P6 stored
@@ -51,9 +52,10 @@ import pandas as pd
 
 from ...store import SnapshotStore
 from ...xer import Snapshot
-from ..schedule.cpm import Schedule, ScheduleError, has_same_inputs, schedule
+from ...xer.calendar import WorkCalendar
+from ..schedule.cpm import START_LIKE, Schedule, ScheduleError, has_same_inputs, schedule
 from ..schedule.populations import has_successor_in_project, without
-from .changelog import changelog
+from .changelog import changelog, with_earlier_calendar_ids
 
 PROGRESS_COLUMNS = [
     "status_code",
@@ -92,6 +94,28 @@ class _Derivation:
     @property
     def deleted(self) -> list[str]:
         return sorted(set(self.old.by_code.index) - set(self.new.by_code.index))
+
+
+def _derivation(old: Snapshot, new: Snapshot) -> _Derivation:
+    """Both updates, the later one's calendars numbered as the earlier one's (``with_earlier_calendar_ids``)."""
+    common = sorted(set(old.by_code.index) & set(new.by_code.index))
+    return _Derivation(old, with_earlier_calendar_ids(old, new), common)
+
+
+def _with_named_calendars(snapshot: Snapshot, derivation: _Derivation) -> Snapshot:
+    """Return ``snapshot`` with the later update's calendars that it names and lacks.
+
+    The engine reads the project's calendar in the place of a missing one. ``snapshot`` itself when it lacks
+    none; the calendars it holds keep their definition until the last step.
+    """
+    named = set(snapshot.tasks["clndr_id"])
+    if "rsrc_clndr_id" in snapshot.assignments:
+        named |= set(snapshot.assignments["rsrc_clndr_id"])
+    later = derivation.new.work_calendars
+    missing = {key: later[key] for key in later.keys() - snapshot.work_calendars.keys() if key in named}
+    if not missing:
+        return snapshot
+    return replace(snapshot, work_calendars=snapshot.work_calendars | dict(sorted(missing.items())))
 
 
 def _with_columns_of_new(tasks: pd.DataFrame, derivation: _Derivation, codes, columns: list[str]) -> pd.DataFrame:
@@ -153,12 +177,13 @@ def _apply_progress(derivation: _Derivation, before: Snapshot) -> Snapshot:
     progressed = _remaining_decreased_on_started(derivation)
     tasks = _with_columns_of_new(tasks, derivation, progressed, ["remain_drtn_hr_cnt"])
     assignments = _with_assignments_of_new(before, derivation, progressed)
-    return replace(before, tasks=tasks, assignments=assignments, data_date=derivation.new.data_date)
+    after = replace(before, tasks=tasks, assignments=assignments, data_date=derivation.new.data_date)
+    return _with_named_calendars(after, derivation)
 
 
 def progressed(old: Snapshot, new: Snapshot) -> Snapshot:
     """Return the half-step update: the plan of ``old`` with ``new``'s progress data, at ``new``'s status date."""
-    return _apply_progress(_Derivation(old, new, sorted(set(old.by_code.index) & set(new.by_code.index))), old)
+    return _apply_progress(_derivation(old, new), old)
 
 
 def _apply_scope(derivation: _Derivation, before: Snapshot) -> Snapshot:
@@ -179,7 +204,8 @@ def _apply_scope(derivation: _Derivation, before: Snapshot) -> Snapshot:
     assignments = before.assignments[~before.assignments["task_code"].isin(deleted)]
     new_assignments = derivation.new.assignments[derivation.new.assignments["task_code"].isin(added)]
     assignments = pd.concat([assignments, new_assignments], ignore_index=True)
-    return replace(before, tasks=tasks, relationships=links, assignments=assignments)
+    after = replace(before, tasks=tasks, relationships=links, assignments=assignments)
+    return _with_named_calendars(after, derivation)
 
 
 def _apply_durations(derivation: _Derivation, before: Snapshot) -> Snapshot:
@@ -192,7 +218,8 @@ def _apply_durations(derivation: _Derivation, before: Snapshot) -> Snapshot:
     tasks = _with_columns_of_new(before.tasks, derivation, derivation.common, DURATION_COLUMNS)
     revised = pd.Index(derivation.common).difference(_remaining_decreased_on_started(derivation))
     tasks = _with_columns_of_new(tasks, derivation, revised, ["remain_drtn_hr_cnt"])
-    return replace(before, tasks=tasks, assignments=_with_assignments_of_new(before, derivation, revised))
+    after = replace(before, tasks=tasks, assignments=_with_assignments_of_new(before, derivation, revised))
+    return _with_named_calendars(after, derivation)
 
 
 def _apply_logic(derivation: _Derivation, before: Snapshot) -> Snapshot:
@@ -224,6 +251,7 @@ def _apply_calendars_and_options(derivation: _Derivation, before: Snapshot) -> S
         tasks=tasks,
         calendars=new.calendars,
         work_calendars=new.work_calendars,
+        project_clndr_id=new.project_clndr_id,
         options=dict(new.options),
         planned_start=new.planned_start,
     )
@@ -351,7 +379,7 @@ def half_step(old: Snapshot, new: Snapshot) -> HalfStep:
     A step that leaves every input of the engine as it was (``has_same_inputs``) keeps the finish before it.
     Raises ``ScheduleError`` when one of the snapshots, or a derived one, cannot be scheduled.
     """
-    derivation = _Derivation(old, new, sorted(set(old.by_code.index) & set(new.by_code.index)))
+    derivation = _derivation(old, new)
     log = changelog(old, new)
     old_schedule, new_schedule = schedule(old), schedule(new)
     old_finish, new_finish = old_schedule.finish, new_schedule.finish
@@ -428,40 +456,71 @@ def _horizon_row(step: str, within: int, beyond: int) -> dict:
 LAST_ACTIVITY = "last task"
 MUST_FINISH_BY = "must finish by"
 MANDATORY_FINISH = "mandatory finish"
+LAST_TASK_CONSTRAINT = "constraint of the last task"
 
 
 def finish_case(snapshot: Snapshot, recomputed: Schedule | None = None) -> tuple[str, pd.Timestamp | None]:
-    """How the finish of ``snapshot`` is held, and the date that holds it.
+    """How the finish of ``snapshot`` is held, and the date that holds it, the cases read in this order.
 
-    The project's finish is its latest early finish (Oracle P6 help, Activity Dates).
-    ``mandatory finish``: an open end point (nothing follows it) carries a Mandatory Finish and its early
-    finish is the project's: the constraint "sets its early and late finish dates equal to the date you
-    specify", "regardless of its effect on network logic" (Oracle P6 help, Mandatory finish constraint), so
-    the date cannot move and the delay shows in the float of what precedes it. It is read first: a Must
-    Finish By does not move an early date. ``must finish by``: the project has one (PROJECT.plan_end_date),
-    the project's late finish (P6 Web Services reference, Project Fields): the early finish still moves and
-    float turns negative past the date. ``last task``: the finish moves freely.
-    A completed activity holds nothing: its finish is its actual finish, which "is not changed by the project
-    scheduler" (Oracle P6 help, Activity dates).
+    The finish is the latest early finish (Oracle P6 help, Activity Dates). ``mandatory finish``: an open end
+    point ending there carries a Mandatory Finish, which sets its dates "regardless of its effect on network
+    logic". ``constraint of the last task``: such a point, not started, sits on a Finish On or After, Finish
+    On, Start On or After or Start On date, which keeps it from coming before. ``must finish by``: the project
+    has one, a late date only, so the finish still moves. ``last task``: it moves freely. Completed work holds
+    nothing (Oracle P6 help, Activity dates). Sources of each case: docs/formulas.md 5.1.
     """
     recomputed = schedule(snapshot) if recomputed is None else recomputed
-    pinned = _mandatory_finish_at_the_end(snapshot, recomputed)
-    if pinned is not None:
-        return MANDATORY_FINISH, pinned
+    last_tasks = _open_end_points_at_the_finish(snapshot, recomputed)
+    pinned = last_tasks.loc[last_tasks["cstr_type"] == "CS_MANDFIN", "cstr_date"]
+    if not pinned.empty:
+        return MANDATORY_FINISH, pinned.max()
+    held = _constraint_dates_holding(snapshot, recomputed, last_tasks)
+    if held:
+        return LAST_TASK_CONSTRAINT, max(held)
     must_finish_by = snapshot.options.get("must_finish_by")
     if must_finish_by is not None:
         return MUST_FINISH_BY, must_finish_by
     return LAST_ACTIVITY, recomputed.finish
 
 
-def _mandatory_finish_at_the_end(snapshot: Snapshot, recomputed: Schedule) -> pd.Timestamp | None:
-    """Return the Mandatory Finish date of an open end point whose early finish is the project's, or None."""
+def _open_end_points_at_the_finish(snapshot: Snapshot, recomputed: Schedule) -> pd.DataFrame:
+    """Return the activities nothing follows, open and not LOE, whose early finish is the project's."""
     activities = without(snapshot.activities, snapshot.data_date, ["loe", "complete"])
-    at_the_end = ~has_successor_in_project(snapshot, activities)
-    mandatory = activities[at_the_end & (activities["cstr_type"] == "CS_MANDFIN")]
-    early_finish = recomputed.frame["ef"].reindex(mandatory["task_code"]).to_numpy()
-    holding = mandatory[early_finish == recomputed.finish]
-    return None if holding.empty else holding["cstr_date"].max()
+    at_the_end = activities[~has_successor_in_project(snapshot, activities)]
+    early_finish = recomputed.frame["ef"].reindex(at_the_end["task_code"]).to_numpy()
+    return at_the_end[early_finish == recomputed.finish]
+
+
+def _constraint_dates_holding(snapshot: Snapshot, recomputed: Schedule, last_tasks: pd.DataFrame) -> list:
+    """Return the dates typed on the unstarted ``last_tasks`` that their early dates sit on.
+
+    Primary or secondary constraint, of a type that bounds the early dates (``cpm.START_LIKE``). The early
+    date sits on the typed one when no working time of the activity's calendar lies between the two, so a
+    date typed on a Saturday holds Monday 08:00.
+    """
+    held = []
+    for activity in last_tasks[~last_tasks["is_started"].astype(bool)].to_dict("records"):
+        held += _dates_sat_on(activity, snapshot, recomputed.frame.loc[activity["task_code"]])
+    return held
+
+
+def _dates_sat_on(activity: dict, snapshot: Snapshot, early: pd.Series) -> list:
+    """Return the dates of the constraints of ``activity`` that its ``early`` dates sit on."""
+    calendar = snapshot.calendar(activity["clndr_id"])
+    held = []
+    for kind, date in (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2")):
+        if _is_sat_on(activity[kind], activity[date], calendar, early):
+            held.append(activity[date])
+    return held
+
+
+def _is_sat_on(cstr_type: str, cstr_date: pd.Timestamp, calendar: WorkCalendar, early: pd.Series) -> bool:
+    """Return True when the constraint bounds an early date and the one in ``early`` sits on the typed one."""
+    side = START_LIKE.get(cstr_type)
+    if side is None or pd.isna(cstr_date):
+        return False
+    early_date = early["es" if side == "start" else "ef"]
+    return calendar.work_hours(cstr_date, early_date) == 0
 
 
 def longest_path_float_d(snapshot: Snapshot, recomputed: Schedule | None = None) -> float | None:

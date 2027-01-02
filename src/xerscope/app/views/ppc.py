@@ -19,7 +19,6 @@ from xerscope.analysis.updates.progress import (
     committed,
     committed_milestones,
     date_variances,
-    kept_count,
     lookahead_of_week,
     lookahead_series,
     moved_variances,
@@ -194,12 +193,13 @@ def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFra
 
 
 def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFrame) -> None:
+    counts = ppc_counts(milestones)
     left, right = st.columns(2, gap="large")
     with left:
         ui.section(
             "Milestones committed",
-            f"Read as the commitments above, out of the PPC counts: {kept_count(milestones)} kept "
-            f"of {len(milestones)}. A start milestone commits its start, a finish milestone its finish.",
+            f"Read as the commitments above, out of the PPC counts: {counts['kept']} kept of {counts['committed']}, "
+            "deleted ones left out. A start milestone commits its start, a finish milestone its finish.",
         )
         if milestones.empty:
             st.caption("No milestone was forecast this week.")
@@ -226,12 +226,12 @@ def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFr
 def show_renumbered(pairs: pd.DataFrame) -> None:
     if pairs.empty:
         return
-    listed = ", ".join(f"{ui.md_text(a)} → {ui.md_text(b)}" for a, b in pairs.itertuples(index=False))
     ui.notices(
         [
             ui.Notice(
                 f"{counted(len(pairs), 'Task ID')} changed since last week: their commitments leave the PPC.",
-                f"Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. {listed}",
+                "Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. "
+                + ui.renumbering_listed(pairs),
             )
         ]
     )

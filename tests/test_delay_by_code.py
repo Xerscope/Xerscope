@@ -14,7 +14,9 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from xerkit import SM, active, done, hours, labour_assignment, snap, todo, xer_text
 
-from xerscope.analysis.updates.delay_by_code import NO_VALUE, delay_by_code
+from xerscope.analysis.schedule.cpm import Recalculation, ScheduleError, early_dates, schedule
+from xerscope.analysis.updates.delay_by_code import NO_VALUE, delay_by_code, own_delays
+from xerscope.analysis.updates.forensics import progressed
 
 TWO_WEEKS_LATER = "2026-03-16 08:00"
 M_CIV_E_ELEC = [("M", "Discipline", "CIV"), ("E", "Discipline", "ELEC")]
@@ -215,19 +217,20 @@ def planned_days(durations, links, start_delays, overruns) -> tuple[dict[str, in
         bounds = [0]
         for predecessor, successor, kind, lag in links:
             if successor == code:
-                bounds.append((finishes if kind == "FS" else starts)[predecessor] + lag)
+                allowed = (finishes if kind in ("FS", "FF") else starts)[predecessor] + lag
+                bounds.append(allowed - duration if kind in ("FF", "SF") else allowed)  # the finish it asks for
         starts[code] = max(0, max(bounds) + start_delays.get(code, 0))
         finishes[code] = starts[code] + duration + overruns.get(code, 0)
     return starts, finishes
 
 
-def drawn_network(seed: int):
+def drawn_network(seed: int, kinds: tuple[str, ...] = ("FS", "SS")):
     """Durations, links, injected delays and code value of a small random network."""
     draw = random.Random(seed)
     codes = [f"A{i}" for i in range(draw.randint(3, 7))]
     durations = {code: draw.randint(2, 8) for code in codes}
     pairs = [(before, after) for i, after in enumerate(codes) for before in codes[:i] if draw.random() < 0.45]
-    links = [(before, after, draw.choice(["FS", "SS"]), draw.choice([0, 0, 1, 2])) for before, after in pairs]
+    links = [(before, after, draw.choice(kinds), draw.choice([0, 0, 1, 2])) for before, after in pairs]
     start_delays = {code: draw.randint(1, 4) for code in codes if draw.random() < 0.3}
     overruns = {code: draw.choice([-1, 1, 2, 3]) for code in codes if draw.random() < 0.3}
     values = {code: draw.choice(["CIV", "ELEC"]) for code in codes}
@@ -238,7 +241,20 @@ def drawn_network(seed: int):
 @pytest.mark.parametrize("seed", range(60))
 def test_injected_delays_are_found_again(seed):
     """Every activity runs with its injected delays, to the end: each value's shift is the forward pass's."""
-    durations, links, start_delays, overruns, values = drawn_network(seed)
+    assert_injected_delays_are_found(drawn_network(seed))
+
+
+ALL_KINDS = ("FS", "SS", "FF", "SF")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("seed", range(60, 100))
+def test_injected_delays_are_found_again_behind_every_type_of_link(seed):
+    assert_injected_delays_are_found(drawn_network(seed, ALL_KINDS))
+
+
+def assert_injected_delays_are_found(network) -> None:
+    durations, links, start_delays, overruns, values = network
     starts, finishes = planned_days(durations, links, start_delays, overruns)
     actual = [
         done(
@@ -284,3 +300,165 @@ def test_the_page_reads_the_slip_by_the_code_picked(tmp_path, monkeypatch):
     assert table.set_index("code_value")["alone_wd"].to_dict() == {"CIV": -8.0, "ELEC": -6.0}
     figures = {metric.label: metric.value for metric in app.metric}
     assert figures["Overlap between values"] == "+6.0 wd" and figures["Not attributed"] == "+0.0 wd"
+
+
+# --- work held by its finish --------------------------------------------------------------------------
+#
+# M (CIV) 80 h and E (ELEC) 40 h, E tied to M finish to finish: M runs Mon 2 to Fri 13 March, E Mon 9 to
+# Fri 13. Read on Thursday 12, M on plan with 16 h left.
+
+FINISH_TOGETHER = [("M", "E", "FF", 0)]
+THURSDAY = "2026-03-12 08:00"
+M_ON_PLAN = under_way("M", "02", 80, 16)
+
+
+def read_on_thursday(e_later: dict, links=FINISH_TOGETHER, m_later: dict = M_ON_PLAN, plan=None, more=()):
+    plan = plan or [todo("M", **hours(80)), todo("E", **hours(40))]
+    old = snap([*plan, *more], links, codes=M_CIV_E_ELEC)
+    new = snap([m_later, e_later, *more], links, codes=M_CIV_E_ELEC, data_date=THURSDAY)
+    return delay_by_code(old, new, "Discipline")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "start, remaining_hr, slip_wd, moves",
+    [
+        ("09", 24, -1.0, (0.0, -1.0)),  # 24 h from Thu 12 end Mon 16: a day over
+        ("11", 32, -2.0, (-2.0, 0.0)),  # 32 h end Tue 17: two days late
+        ("10", 32, -2.0, (-1.0, -1.0)),  # a day late and a day over
+        ("11", 16, 0.0, (-2.0, 2.0)),  # two days late, two recovered: ends Fri 13
+    ],
+    ids=["overrun", "late start", "both", "recovered"],
+)
+def test_a_delay_behind_a_finish_to_finish_link_is_its_own(start, remaining_hr, slip_wd, moves):
+    result = read_on_thursday(under_way("E", start, 40, remaining_hr))
+    assert own_moves(result) == {"E": moves} and alone(result) == {"ELEC": slip_wd}
+    assert (result.slip_wd, result.together_wd, result.unattributed_wd) == (slip_wd, slip_wd, 0.0)
+
+
+@pytest.mark.oracle("property")
+def test_the_successor_of_work_held_by_its_finish_is_not_charged_for_it():
+    links = [*FINISH_TOGETHER, ("E", "Z", "FS", 0)]
+    result = read_on_thursday(under_way("E", "09", 40, 24), links, more=[todo("Z", **hours(40))])
+    assert own_moves(result) == {"E": (0.0, -1.0)} and alone(result) == {"ELEC": -1.0}
+    assert result.unattributed_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_a_late_predecessor_is_charged_for_the_finish_it_holds():
+    result = read_on_thursday(under_way("E", "09", 40, 24), m_later=under_way("M", "02", 80, 24))
+    assert own_moves(result) == {"M": (0.0, -1.0)} and alone(result) == {"CIV": -1.0}
+
+
+@pytest.mark.oracle("property")
+def test_a_start_to_start_link_of_the_same_plan_gives_the_same_reading():
+    result = read_on_thursday(under_way("E", "09", 40, 24), [("M", "E", "SS", 40)])
+    assert own_moves(result) == {"E": (0.0, -1.0)} and alone(result) == {"ELEC": -1.0}
+
+
+@pytest.mark.oracle("property")
+def test_a_finish_link_between_two_calendars():
+    """E, 50 h on 08:00-18:00, planned to end with M on Fri 13 17:00; started Mon 9 with 30 h left it ends
+    Mon 16 18:00: 1 h then 10 h of its 10 h days."""
+    plan = [todo("M", **hours(80)), todo("E", clndr_id="C10", **hours(50))]
+    later = under_way("E", "09", 50, 30) | {"clndr_id": "C10"}
+    result = read_on_thursday(later, plan=plan)
+    assert own_moves(result) == {"E": (-0.1, -1.0)} and result.unattributed_wd == 0.0
+
+
+# M 80 h, E 40 h, E ends 40 h after M (FF with lag): E planned Mon 16 to Fri 20 March. E is complete out of
+# sequence on Wed 11 while M is open: under Retained Logic the lag still holds the finish (docs/cpm.md).
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("remaining_hr, slip_wd", [(16, 0.0), (24, -1.0)], ids=["on plan", "a day late"])
+@pytest.mark.parametrize("lag_hr", [8, 40])
+def test_work_complete_ahead_of_its_open_predecessor_keeps_the_lag(lag_hr, remaining_hr, slip_wd):
+    e_done = finished("E", "05", "11", 40)
+    m_later = under_way("M", "02", 80, remaining_hr)
+    result = read_on_thursday(e_done, [("M", "E", "FF", lag_hr)], m_later=m_later)
+    assert (result.slip_wd, result.together_wd, result.unattributed_wd) == (slip_wd, slip_wd, 0.0)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("lag_hr", [0, 8, 40])
+def test_the_successor_of_work_complete_after_it_is_not_charged(lag_hr):
+    """F, tied finish to finish to E and complete on Wed 11 too, passes on what M still imposes on E."""
+    links = [("M", "E", "FF", 40), ("E", "F", "FF", lag_hr), ("F", "G", "FS", 0)]
+    plan = [todo(code, **hours(duration)) for code, duration in (("M", 80), ("E", 40), ("F", 40), ("G", 40))]
+    old = snap(plan, links, codes=M_CIV_E_ELEC)
+    later = [M_ON_PLAN, finished("E", "05", "11", 40), finished("F", "05", "11", 40), plan[3]]
+    result = delay_by_code(old, snap(later, links, codes=M_CIV_E_ELEC, data_date=THURSDAY), "Discipline")
+    charged_late = set(result.tasks.loc[result.tasks["start_move_d"] < 0, "task_code"])
+    assert "G" not in charged_late and result.unattributed_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_work_complete_ahead_under_progress_override_frees_the_finish():
+    """Without Retained Logic complete work passes nothing on: the lag of M no longer holds the finish."""
+    override = {"sched_progress_override": "Y", "sched_retained_logic": "N"}
+    links = [("M", "E", "FF", 40)]
+    old = snap([todo("M", **hours(80)), todo("E", **hours(40))], links, codes=M_CIV_E_ELEC, sched=override)
+    later = [M_ON_PLAN, finished("E", "05", "11", 40)]
+    new = snap(later, links, codes=M_CIV_E_ELEC, sched=override, data_date=THURSDAY)
+    result = delay_by_code(old, new, "Discipline")
+    assert (result.slip_wd, result.together_wd, result.unattributed_wd) == (5.0, 5.0, 0.0)
+
+
+# --- the replays compute early dates only --------------------------------------------------------------
+
+
+def chain_of_late_work():
+    """Three 40 h activities in a chain, each a day longer than planned: one replay per own delay."""
+    links = [("A", "B", "FS", 0), ("B", "C", "FS", 0)]
+    old = snap([todo(code, **hours(40)) for code in "ABC"], links)
+    later = [finished("A", "02", "09", 40), finished("B", "10", "17", 40), finished("C", "18", "25", 40)]
+    return old, snap(later, links, data_date="2026-03-30 08:00")
+
+
+@pytest.mark.oracle("property")
+def test_the_search_of_own_delays_runs_no_backward_pass(monkeypatch):
+    """Own delays are read on early dates alone: the backward pass of each replay would be read by nobody."""
+    old, new = chain_of_late_work()
+    half = progressed(old, new)
+    schedule(old), schedule(half)  # the two updates are fully scheduled, outside the count
+    calls, backward = [], Recalculation.backward
+    monkeypatch.setattr(Recalculation, "backward", lambda self: calls.append(backward(self)))
+    assert own_delays(old, half).duration_hr == {"A": 8.0, "B": 8.0, "C": 8.0}
+    assert calls == []
+
+
+def drawn_plan(seed: int, alap: bool = False):
+    """The plan of ``drawn_network`` and the hours it delays; ``alap``: its first activity As Late As Possible."""
+    durations, links, _, overruns, _ = drawn_network(seed)
+    tasks = [todo(code, **hours(days * 8)) for code, days in durations.items()]
+    if alap:
+        tasks[0]["cstr_type"] = "CS_ALAP"
+    in_hours = [(before, after, kind, lag * 8) for before, after, kind, lag in links]
+    return snap(tasks, in_hours), {code: days * 8.0 for code, days in overruns.items()}
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("alap", [False, True])
+@pytest.mark.parametrize("seed", range(10))
+def test_early_dates_are_those_of_a_full_recalculation(seed, alap):
+    plan, extra_hours = drawn_plan(seed, alap)
+    early = early_dates(plan, extra_hours, base=early_dates(plan))
+    full = schedule(plan, extra_hours, base=schedule(plan))
+    columns = ["es", "ef", "rem_override_hr"]
+    pd.testing.assert_frame_equal(early.frame[columns], full.frame[columns])
+    assert early.finish == full.finish
+
+
+@pytest.mark.oracle("property")
+def test_early_dates_are_not_held_as_the_recalculation_of_the_update():
+    plan, _ = drawn_plan(0)
+    early_dates(plan)
+    assert schedule(plan).frame[["ls", "lf", "tf_hr"]].notna().all().all()
+
+
+@pytest.mark.oracle("property")
+def test_early_dates_refuse_a_logic_loop():
+    loop = snap([todo("A"), todo("B")], [("A", "B", "FS", 0), ("B", "A", "FS", 0)])
+    with pytest.raises(ScheduleError):
+        early_dates(loop)

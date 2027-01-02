@@ -34,6 +34,7 @@ from xerscope.analysis.against_baseline.evm import (
     weekly_gains,
     window_weeks,
 )
+from xerscope.analysis.schedule.task_filters import CodeFilter
 from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")
@@ -110,6 +111,45 @@ def test_the_four_weeks_window_starts_at_the_last_update_at_least_28_days_before
     assert moving_window(gains, pd.Timestamp(FRIDAYS[3])) is None
 
 
+def one_plan_closing_on(status_date: str, first: int = 0) -> pd.DataFrame:
+    """``weekly_gains`` of the updates U``first`` to U5 on plan 1, U5 carrying ``status_date``."""
+    store, _ = series([PLAN_1] * 6)
+    closing = snap(tasks_at(PLAN_1, PROGRESS[5]), data_date=status_date)
+    baseline = plan(PLAN_1)
+    return weekly_gains(SnapshotStore([*list(store)[first:5], closing]), lambda update: baseline)
+
+
+@pytest.mark.parametrize("status_date", ["2026-03-27 00:00", "2026-03-27 08:00", "2026-03-27 17:00"])
+def test_the_four_weeks_are_counted_in_calendar_days_whatever_the_hour(status_date):
+    """02-27 to 03-27 is 1 + 27 = 28 days: the window opens at U1. Earned 140 - 20 = 120 h, planned
+    160 - 40 = 120 h (the plan ends on 03-20). U1 to U5 alone are four weeks too."""
+    for first in (0, 1):
+        window = moving_window(one_plan_closing_on(status_date, first), pd.Timestamp(status_date))
+        assert (window["window_start"], window["weeks"]) == (pd.Timestamp(FRIDAYS[1]), 4)
+        assert (window["ev_gain_hr"], window["pv_gain_hr"]) == (120.0, 120.0)
+
+
+@pytest.mark.parametrize(("status_date", "opening", "weeks"), [("2026-03-26 23:59", 0, 5), ("2026-03-28 00:00", 1, 4)])
+def test_an_update_27_calendar_days_before_is_too_recent_to_open_the_window(status_date, opening, weeks):
+    """From U1, 02-27: 27 days to 03-26, so the window opens at U0; 29 days to 03-28."""
+    window = moving_window(one_plan_closing_on(status_date), pd.Timestamp(status_date))
+    assert (window["window_start"], window["weeks"]) == (pd.Timestamp(FRIDAYS[opening]), weeks)
+
+
+def test_a_later_update_of_the_same_day_is_not_in_the_window():
+    """Two updates on 03-27, at 08:00 and 17:00: the window of the first stops at it."""
+    gains = one_plan_closing_on("2026-03-27 08:00")
+    later = gains.iloc[[-1]].assign(data_date=pd.Timestamp("2026-03-27 17:00"), week_start=gains["data_date"].iloc[-1])
+    window = moving_window(pd.concat([gains, later]), pd.Timestamp("2026-03-27 08:00"))
+    assert window["weeks"] == 4
+
+
+def test_a_series_of_one_update_has_no_window():
+    store, baseline_for = series([PLAN_1] * 6)
+    gains = weekly_gains(SnapshotStore([store[0]]), baseline_for)
+    assert moving_window(gains, pd.Timestamp(FRIDAYS[0])) is None
+
+
 def test_a_window_is_weighted_by_the_planned_hours_not_the_mean_of_the_weekly_spi():
     """Weeks planned 500, 500, 500, 20 h and earned 400, 400, 400, 60 h: the weekly SPI are 0.8, 0.8, 0.8
     and 3.0, mean 1.35; the window reads 1 260 / 1 520 = 0.829."""
@@ -171,6 +211,23 @@ def test_the_ratios_of_a_window_and_of_every_week_since_the_first_update():
     assert gain_ratio(None, "ev_gain_hr", "pv_gain_hr") is None
     assert gain_ratio(pd.Series({"ev_gain_hr": 5.0, "pv_gain_hr": 0.0}), "ev_gain_hr", "pv_gain_hr") is None
     assert gain_ratio(moving_window(gains, pd.Timestamp(FRIDAYS[4])), "es_gain_min", "at_gain_min") is None
+
+
+@pytest.mark.parametrize(("update", "weeks", "weeks_read"), [(5, 5, 4), (4, 4, 3), (1, 1, 0)])
+def test_the_weeks_read_since_the_first_update_are_counted(update, weeks, weeks_read):
+    """W1 opens on U0, before the plan starts: it has no ES and is loaded, not read."""
+    store, baseline_for = two_plans()
+    since_first = gains_since_first(weekly_gains(store, baseline_for), pd.Timestamp(FRIDAYS[update]))
+    assert (since_first["weeks"], since_first["weeks_read"]) == (weeks, weeks_read)
+
+
+def test_weeks_opening_without_a_baseline_are_loaded_and_not_read():
+    """A baseline for U4 and U5 only: of the five weeks, the one U4 opens is read."""
+    store, baseline_for = two_plans()
+    named = [store[4], store[5]]
+    gains = weekly_gains(store, lambda update: baseline_for(update) if update in named else None)
+    since_first = gains_since_first(gains, pd.Timestamp(FRIDAYS[5]))
+    assert (since_first["weeks"], since_first["weeks_read"]) == (5, 1)
 
 
 def test_the_spi_over_four_weeks_of_each_update():
@@ -327,3 +384,70 @@ def test_a_finish_reported_late_takes_back_the_time_and_the_week_has_no_pace():
     assert weeks["es_gain_min"].iloc[0] / DAY_MIN == 2.5
     assert weeks["at_gain_min"].iloc[0] / DAY_MIN == -2.0
     assert gain_ratio(weeks.iloc[0], "es_gain_min", "at_gain_min") is None
+
+
+ABC_DATES = dict(zip("ABC", [(f"2026-03-{d:02} 08:00", f"2026-03-{d + 4:02} 17:00") for d in (2, 9, 16)], strict=True))
+OPENING, CLOSING = "2026-03-13 17:00", "2026-03-20 17:00"
+
+
+def abc(percents: dict[str, int], codes: str = "ABC") -> list[dict]:
+    """The tasks of ``codes``, A, B and C of 40 h planned in the weeks of 2, 9 and 16 March, at ``percents``."""
+    tasks = [planned(code, *ABC_DATES[code]) for code in codes]
+    return [progressed(t, percents[t["task_code"]]) if percents.get(t["task_code"]) else t for t in tasks]
+
+
+def week_gains(opening: list[dict], closing: list[dict], plan_tasks: list[dict] | None = None, **options) -> list:
+    """EV, PV (hours), ES and AT (working days) gained from 13 to 20 March on one plan of A, B and C."""
+    baseline = Baseline.from_snapshot(snap(plan_tasks or abc({}), data_date="2026-03-02 08:00"))
+    codes = options.pop("codes", {})
+    store = SnapshotStore(
+        [
+            snap(opening, data_date=OPENING, **({"codes": codes[OPENING]} if codes else {})),
+            snap(closing, data_date=CLOSING, **({"codes": codes[CLOSING]} if codes else {})),
+        ]
+    )
+    week = weekly_gains(store, lambda update: baseline, **options).iloc[0]
+    return [week["ev_gain_hr"], week["pv_gain_hr"], week["es_gain_min"] / DAY_MIN, week["at_gain_min"] / DAY_MIN]
+
+
+@pytest.mark.parametrize(
+    ("opening", "closing", "expected"),
+    [
+        # A, late and never started, is deleted and nobody works. On B and C: EV 40 at both ends, PV 40 to 80.
+        # At the opening the 40 h earned are those planned by the status date: no plan time is gained.
+        (abc({"B": 100}), abc({"B": 100}, "BC"), [0.0, 40.0, 0.0, 5.0]),
+        # A, done, is deleted while B goes from 50 to 100 %. On B and C: EV 20 to 40, PV 40 to 80; the plan
+        # reached moves from Wednesday 11 March at noon to the end of week 2: 2.5 days.
+        (abc({"A": 100, "B": 50}), abc({"B": 100}, "BC"), [20.0, 40.0, 2.5, 5.0]),
+    ],
+)
+def test_a_task_deleted_in_the_week_is_in_neither_end(opening, closing, expected):
+    """The week reads as if the plan and the updates had never held A."""
+    assert week_gains(opening, closing) == expected
+    without_a = [task for task in opening if task["task_code"] != "A"]
+    assert week_gains(without_a, closing, abc({}, "BC")) == expected
+
+
+def test_a_task_recoded_in_the_week_is_in_neither_end_of_a_filtered_week():
+    """A leaves "CIV" for "MEC" during the week: on B and C, as when A is deleted."""
+    before = [(code, "Lot", "CIV") for code in "ABC"]
+    after = [("A", "Lot", "MEC"), ("B", "Lot", "CIV"), ("C", "Lot", "CIV")]
+    update = abc({"B": 100})
+    gains = week_gains(update, update, codes={OPENING: before, CLOSING: after}, code_filter=CodeFilter("Lot", ("CIV",)))
+    assert gains == [0.0, 40.0, 0.0, 5.0]
+
+
+def test_a_renumbered_task_is_the_same_task_at_both_ends_of_the_week():
+    """A becomes A9, the tasks linked by GUID. With B from 50 to 100 %: EV 60 to 80, PV 80 to 120. With B
+    deleted instead and C at 50 %: on A and C, EV 40 to 60, PV 40 to 80."""
+    plan_tasks = [{**task, "guid": f"guid-{task['task_code']}"} for task in abc({})]
+
+    def update(percents: dict[str, int], codes: str = "ABC", new_code: str = "A") -> list[dict]:
+        tasks = [{**task, "guid": f"guid-{task['task_code']}"} for task in abc(percents, codes)]
+        return [{**task, "task_code": new_code} if task["task_code"] == "A" else task for task in tasks]
+
+    opening = update({"A": 100, "B": 50})
+    kept = week_gains(opening, update({"A": 100, "B": 100}, new_code="A9"), plan_tasks, link_by_guid=True)
+    assert kept[:2] == [20.0, 40.0]
+    deleted = week_gains(opening, update({"A": 100, "C": 50}, "AC", "A9"), plan_tasks, link_by_guid=True)
+    assert deleted[:2] == [20.0, 40.0]

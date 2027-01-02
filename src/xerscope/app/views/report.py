@@ -26,12 +26,30 @@ from xerscope.xer import Snapshot
 
 TEXT_CHARS = 20_000  # the longest text a field of the report takes, about seven printed pages
 DRAFTS = "report_draft"  # session key: period -> the layout being edited, with the planner's texts
+DRAFTS_OF = "report_draft_of"  # the project code those drafts were written on
+DRAFTS_ASIDE = "report_drafts_aside"  # project code -> the drafts of a project not loaded now
 PERIOD = "report_period"  # the period shown: each keeps its own draft
 PERIOD_KEPT = "report_period_kept"  # the same, kept when the page is left
 SCOPE = "report"  # the widgets that edit the draft: they start afresh when its sections move
 FIELDS = ("shown", "title", "text")
 CHANGES_SHOWN = 20  # changes listed at once, each with its field
 WORDS_NAMED = 5  # words of the schedule a refused text is told to change
+
+
+def show_drafts_of(project: str) -> None:
+    """Hold in ``DRAFTS`` the drafts of ``project`` only, the others put aside.
+
+    A text written on one project must not print in the report of another, whose anonymous export does not know
+    its names.
+    """
+    written_on = st.session_state.setdefault(DRAFTS_OF, project)
+    if written_on == project:
+        return
+    aside = st.session_state.setdefault(DRAFTS_ASIDE, {})
+    aside[written_on] = st.session_state.get(DRAFTS, {})
+    st.session_state[DRAFTS] = aside.pop(project, {})
+    st.session_state[DRAFTS_OF] = project
+    ui.start_afresh(SCOPE)
 
 
 def period() -> str:
@@ -456,6 +474,7 @@ def read_period(store: SnapshotStore, span: Span, code_type: str | None) -> AnyF
 
 
 store = require_store()
+show_drafts_of(store[len(store) - 1].project_code)  # the latest update's: next week's file keeps the drafts
 top = st.container()
 if len(store) < 2:
     with top:

@@ -34,25 +34,32 @@ def drawn_links(rows: list[dict], links: pd.DataFrame) -> list[list]:
     return drawn
 
 
-def _flags(link) -> int:
-    """Return the bits of a link; a deleted one drove in the update before, whose P6 dates are not read here."""
+def _flags(link, link_type: str) -> int:
+    """Return the bits of one relationship of a pair.
+
+    A deleted one drove in the update before, whose P6 dates are not read here. A relationship is of the
+    longest path when its pair is and it drives.
+    """
+    driving_before, driving, p6_driving = link.by_type[link_type]
     if link.kind == "deleted":
-        return DRIVING * (link.driving_before is True) + ON_PATH * bool(link.on_path)
-    is_p6_driving = link.driving_on_p6_dates is True
-    return DRIVING * (link.driving is True) + ON_PATH * bool(link.on_path) + P6_DRIVING * is_p6_driving
+        return DRIVING * bool(driving_before) + ON_PATH * bool(link.on_path)
+    on_path = bool(link.on_path) and bool(driving)
+    return DRIVING * bool(driving) + ON_PATH * on_path + P6_DRIVING * bool(p6_driving)
 
 
 def _lines(link) -> list[list]:
     """Return ``[type, label, change, flags, notes]`` for each relationship of one pair."""
     change = link.kind
-    flags = _flags(link)
     labels = (link.after or link.before).split(", ")
     if change == "changed":  # the pair changed as a whole: said once, on its first line
         said = [f"{link.before} → {link.after}"] + [""] * (len(labels) - 1)
     else:
         said = labels
-    notes = [] if change in ("", "deleted") else dcma_notes(link.after)
-    return [[label[:2], text, change, flags, notes] for label, text in zip(labels, said, strict=True)]
+    lines = []
+    for label, text in zip(labels, said, strict=True):
+        notes = [] if change in ("", "deleted") else dcma_notes(label)
+        lines.append([label[:2], text, change, _flags(link, label[:2]), notes])
+    return lines
 
 
 def dcma_notes(label: str) -> list[str]:

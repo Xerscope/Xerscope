@@ -37,15 +37,18 @@ const drivingText = (driving) => {
     : "Not driving: another relationship, a constraint or the status date sets the successor's dates.";
 };
 const relationshipHelp = (link) => {
-  const type = (link.label.match(/(FS|SS|FF|SF)(?!.*(FS|SS|FF|SF))/) || [""])[0];
-  const lines = [`${link.from} → ${link.to}`, RELATIONSHIPS[type] || ""];
+  // types: [type, driving] of each relationship of the pair; tied twice, each says whether it drives
+  const tiedTwice = link.types.length > 1;
+  const sentences = link.types.flatMap(([type, driving]) =>
+    tiedTwice ? [RELATIONSHIPS[type], drivingText(driving)] : [RELATIONSHIPS[type]]);
+  const lines = [`${link.from} → ${link.to}`, ...sentences];
   if (/[+-]\d/.test(link.label)) {
     lines.push("With a lag (+) or a lead (−): time added to, or taken from, the relationship. DCMA 14-Point: no lead, lags on at most 5 % of the relationships.");
   }
   if (link.state === "changed") lines.push("Type or lag changed since the update compared with: before → after.");
   if (link.state === "added") lines.push("Added since the update compared with.");
   if (link.state === "deleted") lines.push("Deleted since the update compared with.");
-  lines.push(drivingText(link.driving));
+  if (!tiedTwice) lines.push(drivingText(link.driving));
   if (link.drivingChange) lines.push("Since the update compared with: " + link.drivingChange + ".");
   return lines.filter(Boolean).join("\n");
 };

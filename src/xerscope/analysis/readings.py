@@ -137,7 +137,8 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     },
     "Forecast finish (all updates)": {
         LIPKE: "IEAC(t) long form, AT + (PD − ES) / PF(t), from the plan's start",
-        XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded",
+        XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks since the first update loaded that open on a baseline whose "
+        "plan has started",
     },
     "Forecast finish (plan's pace)": {LIPKE: "IEAC(t) long form with PF(t) = 1: AT + (PD − ES), from the plan's start"},
     "Forecast finish (P6)": {P6: "Latest Finish of the project's activities, as P6 last scheduled them"},
@@ -154,7 +155,10 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         XS: "(ES − ES at the baseline) / (AT − AT at the baseline): the same differences read in plan time"
     },
     "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks since the last update dated 28 days before or more"},
-    "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
+    "Pace (all updates)": {
+        XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks since the first update loaded that open on a baseline whose "
+        "plan has started"
+    },
     "TSPI (planned finish)": {LIPKE: "TSPI = (PD − ES) / (TD − AT), the total duration wanted TD = PD"},
     "ESmin": {
         ES_MIN_MAX: "MIN(ES_i + s_i) over the activities with PC_i in [0, 1), ES_i = SD_i + PC_i × d_i (3, 4): "
@@ -234,7 +238,8 @@ KPI_HELP: dict[str, str] = {
     ),
     "Pace (4 weeks)": "Plan time gained / time elapsed over the same weeks: 1.00 = the plan's pace.",
     "Pace (all updates)": (
-        "The same over every week read since the first update loaded: steadier, slower to show a change."
+        "The same over every week read since the first update loaded: steadier, slower to show a change. A week "
+        "that opens without a baseline, or before the plan starts, is not read: the count is under the cards."
     ),
     "Planned finish": "The last planned finish of the baseline.",
     "Forecast finish (P6)": (
@@ -250,16 +255,19 @@ KPI_HELP: dict[str, str] = {
         "lot from week to week: read it with the one below."
     ),
     "Forecast finish (all updates)": (
-        "The same at the pace of every week read since the first update loaded: steadier, slower to show a change."
+        "The same at the pace of every week read since the first update loaded: steadier, slower to show a change. "
+        "The count of weeks read is under the cards."
     ),
     "Forecast finish (plan's pace)": (
         "The same if what is left goes exactly as planned: the time gap of today is kept, neither caught "
         "up nor made worse. An earlier finish needs a pace above 1.00."
     ),
     "TSPI (planned finish)": (
-        "The pace needed from now on to end on the planned finish, to set against the paces above. Up to "
-        "1.00 the date holds; from 1.00 to 1.10 it can be caught up; above 1.10 it rarely is (Lipke). "
-        "Empty once the planned finish is passed."
+        "The pace needed from now on to end on the planned finish, to set against the paces above. Lipke: up to "
+        "1.00 the duration is achievable; up to 1.10 recovery may be possible; above, it is rarely caught up. He "
+        "tested 1.10 on 25 projects from 20 % complete on; up to 1.10 without reserve, only three projects could "
+        "be checked, none late. It counts hours, not the critical path: read it with P6's finish. Empty once the "
+        "planned finish is passed."
     ),
     "ESmin": "The most delayed path: the lowest baseline position, float added, of the tasks below 100 %.",
     "ESmax": "The most advanced path: the highest baseline position of the tasks above 0 %.",
@@ -358,7 +366,8 @@ SECTION_CAPTIONS: dict[str, str] = {
     # forensics
     "Step by step": (
         "The earlier update rescheduled with this update's changes applied one kind at a time, in this "
-        "order; each bar is what that kind did to the finish."
+        "order; each bar is the move of the finish when that kind is added after the ones before it. In another "
+        "order the bars of the revisions can differ."
     ),
     "Slip by task code": (
         "Which discipline, contractor or area left the plan, and what each did to the finish on its own: "
@@ -366,7 +375,7 @@ SECTION_CAPTIONS: dict[str, str] = {
     ),
     "Every update": (
         "Each update read against the one before it. A finish shown that holds still while the finish "
-        "before replanning keeps slipping is a delay absorbed by replanning."
+        "before replanning stays later than it is a delay absorbed by replanning."
     ),
     # health
     "Results": (
@@ -605,8 +614,8 @@ READINGS: dict[str, Reading] = {
             "calendar, later = negative (`SnapshotStore.summary`, `finish_shift_wd`)."
         ),
         conclude=(
-            'a finish that holds while the half-step "finish before replanning" slips (Delay analysis) is a delay '
-            "absorbed by replanning."
+            'a finish that holds while the half-step "finish before replanning" stays later than it (Delay '
+            "analysis) is a delay absorbed by replanning."
         ),
         source="xerscope (`SnapshotStore.summary`, docs/formulas.md §4 Finish shift); P6 Latest Early Finish.",
     ),
@@ -651,12 +660,14 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "the earlier update is rescheduled with this update's changes one kind at a time "
-            "(analysis/updates/forensics.py); each bar is what that kind did to the finish."
+            "(analysis/updates/forensics.py); each bar is the move of the finish when that kind is added after the "
+            "ones before it. In another order the bars of the revisions can differ; the slip due to progress, applied "
+            "first, does not, nor the total of the revisions when nothing is left unexplained (residual 0)."
         ),
         conclude=(
             "a progress bar deeper than the period (warning `HalfStep.is_slip_beyond_period`) points to a revision "
-            "hidden in the half-step or to a non-working stretch; a residual (`HalfStep.residual_wd`) means a change "
-            "the changelog does not list moved the finish."
+            "hidden in the half-step or to a non-working stretch; a residual (`HalfStep.residual_wd`) means an input "
+            "of the recalculation that no step carries moved the finish, whether the changelog lists it or not."
         ),
         source="AACE RP 29R-03 MIP 3.4 (observational, dynamic, contemporaneous, half-step; docs/formulas.md §5.1).",
     ),
@@ -665,10 +676,14 @@ READINGS: dict[str, Reading] = {
             'x = status date, y = date; two lines: "Finish shown" (the recalculated finish of each update) and '
             "\"Finish before replanning\" (where the previous update's plan lands with this update's progress alone)."
         ),
-        meaning="the gap between them, week after week, is the delay the replanning absorbs.",
+        meaning=(
+            "the gap of a week is what that week's replanning did: before replanning later than shown, a delay "
+            "absorbed; earlier, a delay the replanning added."
+        ),
         conclude=(
-            'a flat "Finish shown" over a rising "Finish before replanning" is a schedule being re-planned to hold '
-            "its date; read the series table for the wd of slip and replanning."
+            'a "Finish shown" that holds while "Finish before replanning" stays later than it, week after week, is '
+            "a date held by replanning, even when both lines are flat. For the two totals, add up slip_wd and "
+            "replanning_wd in the series table: the last gap is one week only."
         ),
         source="AACE RP 29R-03 MIP 3.4; docs/formulas.md §5.1.",
     ),
@@ -933,7 +948,8 @@ READINGS: dict[str, Reading] = {
     ),
     "forensics_series": Reading(
         how=(
-            "One row per update: finish held by (last activity, Must Finish By, Mandatory Finish), finish shown, "
+            "One row per update: finish held by (last activity, constraint of the last task, Must Finish By, "
+            "Mandatory Finish), finish shown, "
             "finish before replanning, slip, replanning, residual, period (wd), recalculated vs file (wd), longest "
             "path float (d), matched / added / deleted, note."
         ),
@@ -1046,7 +1062,8 @@ READINGS: dict[str, Reading] = {
     "ev_anomalies": Reading(
         how=(
             "One row per anomaly of an update: what does not add up, then the hours earned and spent since the "
-            "previous update (ev_gain_hr, ac_gain_hr); the first update is read from the start of the project."
+            "previous update (ev_gain_hr, ac_gain_hr); the first update is read from the start of the project, and "
+            "ev_gain_hr is blank where the baseline changed."
         ),
         meaning=(
             "hours that fall were corrected or lost; hours earned without any spent, or the reverse, are progress "
@@ -1244,7 +1261,7 @@ READINGS: dict[str, Reading] = {
 }
 
 
-TSPI_HOLDS, TSPI_CATCH_UP = 1.00, 1.10  # Lipke: up to 1.00 the date holds; above 1.10 it is rarely caught up
+TSPI_ACHIEVABLE, TSPI_CATCH_UP = 1.00, 1.10  # Lipke: achievable up to 1.00, recovery may be possible up to 1.10
 
 
 SHORT_PACE_DAYS = 28  # the window of the recent pace (``evm.moving_window``)
@@ -1260,19 +1277,22 @@ def schedule_reading(
     plan_finish: str,
     tspi: float | None,
     against_p6: str = "",
+    p6_days_after_plan: int | None = None,
 ) -> str:
     """Put the Earned Schedule figures of an update into one paragraph, in the order a reader asks.
 
     Where the project stands, at what pace, whether it ends on the planned finish. Dates come formatted; a
     figure missing leaves its sentence out. ``against_p6`` (``p6_finish_reading``) takes the place of the
     finishes at the recent and overall paces: one finish at a pace in the text, the others on their cards.
-    The only judgement is Lipke's TSPI band, which the TSPI help cites.
+    ``p6_days_after_plan``: calendar days from the planned finish to P6's, said beside the TSPI when above 0: the
+    TSPI counts hours and can suffice while P6 ends later. The only judgement is Lipke's TSPI band.
     """
     sentences = [
         _standing(gap_d, plan_reached),
         _pace(pace_4w, pace_all),
         against_p6 or _forecasts(finish_4w, finish_all),
         _tspi(tspi, plan_finish),
+        _p6_past_plan(p6_days_after_plan) if tspi is not None else "",
     ]
     return " ".join(sentence for sentence in sentences if sentence)
 
@@ -1365,10 +1385,10 @@ def _tspi(tspi: float | None, plan_finish: str) -> str:
     """Read the pace the planned finish needs on Lipke's band; empty once the planned finish is passed."""
     if tspi is None:
         return ""
-    if tspi <= TSPI_HOLDS:
-        verdict = "the date holds"
+    if tspi <= TSPI_ACHIEVABLE:
+        verdict = "achievable (Lipke)"
     elif tspi <= TSPI_CATCH_UP:
-        verdict = "it can be caught up"
+        verdict = "recovery may be possible (Lipke)"
     else:
         verdict = "it is rarely caught up (Lipke)"
     return f"Ending on the planned finish ({plan_finish}) needs a pace of {tspi:.2f}: {verdict}."
@@ -1414,3 +1434,18 @@ def _path(name: str, position_wd: float | None, task: str, finish: str, missing:
     if not finish:
         return f"{standing}, at or past the plan finish: it forecasts no finish."
     return f"{standing}: if what is left goes as planned, the plan ends on {finish}."
+
+
+def calendar_days_after(date: pd.Timestamp | None, reference: pd.Timestamp | None) -> int | None:
+    """Calendar days from ``reference`` to ``date``, the hours left out; None when either is missing."""
+    if date is None or reference is None or pd.isna(date) or pd.isna(reference):
+        return None
+    return (date.normalize() - reference.normalize()).days
+
+
+def _p6_past_plan(days: int | None) -> str:
+    """Say by how many calendar days P6's finish falls after the planned one; empty when it does not."""
+    if days is None or days <= 0:
+        return ""
+    unit = "calendar day" if days == 1 else "calendar days"
+    return f"P6's own schedule ends {days} {unit} after it."

@@ -16,6 +16,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Changelog: expected finish, suspend and resume dates, external dates, remaining units, units per hour, lag,
+  "drives dates" flag and resource calendar of an assignment, project calendar and planned start are compared: they
+  move the finish. The counts of changes grow where these differ. A fall of the remaining units of started work is
+  progress and has no row.
+- Changelog and Delay analysis: a warning lists the tasks whose Task ID changed between the two updates, read as
+  deleted and added.
 - Audit and PPC & progress: a step of the population, picked in its table, opens the tasks it left in the Gantt.
 - Gantt: **Add their sequence** draws the tasks linked to those shown and highlights them; **Back to …** returns to the
   page they came from, on the same standard, check or week.
@@ -56,6 +62,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- Delay analysis: the help says that a delay absorbed every week can draw two flat lines, that the columns of the
+  series are to be added up, and that the split between kinds of change depends on the order they are applied in.
+- Earned value: the TSPI is told in Lipke's words (achievable, recovery may be possible) instead of "the date
+  holds", with the calendar days by which P6's schedule ends after the planned finish; the help says it does not
+  read the critical path.
+- Earned value: Pace (all updates) and its forecast finish say how many of the weeks loaded they read. With a
+  baseline picked for the latest update only, that can be one.
+- Delay analysis: the slip by task code is computed faster on a large schedule; no figure changes.
 - Remote stack, sessions (OWASP ASVS 5.0.0 7.4.1): oauth2-proxy keeps the sessions on the server, in a new service
   `sessions` (Valkey 9.2.2, in memory, TLS 1.3): signing out, with the button or by the address, ends every copy of the
   session cookie. Its pages other than the sign-in's answer 404, matched on the address as sent, and none gives the
@@ -110,6 +124,31 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Report: the texts typed for one project are not shown in the report of another loaded in the same session, where
+  they printed, names included, even with Anonymous exports on.
+- PPC: a committed milestone deleted since is no longer counted as missed under "Milestones committed"; the count
+  leaves deleted ones out, as the PPC does for tasks.
+- Gantt: the level of effort tasks a check sends are drawn although Hide LOE is on. The button of DECM 06A210a,
+  which lists level of effort tasks only, opened a chart with none of them.
+- Audit: a standard uploaded again under the same id is audited with its own settings. The form kept those of the
+  first file, and drew an Audit result nobody had asked for.
+- Earned value: actual hours that fall are told on an update read on a new baseline too; the actual hours do not
+  depend on the baseline.
+- Earned value: a task deleted during a week, or moved to another value of the task code picked, no longer changes
+  the pace of that week: both ends count the same tasks.
+- Earned value: the window of SPI (4 weeks), Pace (4 weeks) and its forecast finish counts calendar days. A status
+  date at 00:00 after a series at 08:00 no longer adds a fifth week, or blanks the figures.
+- Delay analysis, slip by task code: a delay on a task held by a finish-to-finish or start-to-finish relationship is
+  charged to that task, no longer to its successor nor left out.
+- Gantt and Trace Logic: when two tasks are tied twice, only the relationship that drives is drawn and said driving.
+- Changelog: calendars are matched by name. A file exported from another P6 database no longer reads as a calendar
+  change on every task, and a calendar change hidden by two exchanged ids is listed.
+- Delay analysis: another project calendar is applied at the calendars step, where it left a residual; a residual is
+  explained as an input no step carries, listed in the changelog or not.
+- Delay analysis: when a constraint of the last task sets the finish, the page says so instead of saying that the
+  finish moves freely.
+- Delay analysis: work added on a new calendar is scheduled on it from the step that brings it; its days no longer
+  show partly at the calendars step.
 - Ask the schedule: a branch, a code or a resource whose name begins with a small word such as "Phase", "Lot",
   "Partie" or "A" is found ("critical phase 2"), and an Activity ID such as A-1000, written as in the file, keeps
   that task alone. "à 5 jours" is not the branch or code "A-5".

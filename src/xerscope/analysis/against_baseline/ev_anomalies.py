@@ -16,21 +16,23 @@ ANOMALY_COLUMNS = ["data_date", "anomaly", "ev_gain_hr", "ac_gain_hr"]
 
 
 def _moves(series: pd.DataFrame, column: str) -> pd.Series:
-    """Return what each update adds to ``column``, missing where the plan changed."""
+    """Return what each update adds to ``column``, the first from the start of the project."""
     moves = series[column].diff()
     moves.iloc[:1] = series[column].iloc[:1]
-    is_same_plan = pd.Series(False, index=series.index)  # one baseline for the whole series
-    return moves.mask(series.get("baseline_changed", is_same_plan).astype(bool))
+    return moves
 
 
 def ev_anomalies(series: pd.DataFrame) -> pd.DataFrame:
     """Return the anomalies of ``evm.evm_series``, one row each, by update.
 
     What is wrong (``anomaly``) and the hours earned and spent since the previous update. The first update is read
-    from the start of the project. An update read on another plan than the one before it (``baseline_changed``,
-    ``evm.evm_series_on_own_baselines``) has no move to read: the difference is between two plans.
+    from the start of the project. On an update read on another plan than the one before it (``baseline_changed``,
+    ``evm.evm_series_on_own_baselines``) the earned hours have no move to read: the difference is between two
+    plans. The actual hours do: they are summed over every activity, whatever the plan.
     """
-    earned_hr, actual_hr = _moves(series, "ev_hr"), _moves(series, "ac_hr")
+    is_same_plan = pd.Series(False, index=series.index)  # one baseline for the whole series
+    changed = series.get("baseline_changed", is_same_plan).astype(bool)
+    earned_hr, actual_hr = _moves(series, "ev_hr").mask(changed), _moves(series, "ac_hr")
     has_earned, has_spent = earned_hr > TOLERANCE_HR, actual_hr > TOLERANCE_HR
     lost_earned, lost_actual = earned_hr < -TOLERANCE_HR, actual_hr < -TOLERANCE_HR
     # a cumulative state, not a move of the week: told at the update it begins at
@@ -40,7 +42,7 @@ def ev_anomalies(series: pd.DataFrame) -> pd.DataFrame:
         "actual hours fell": lost_actual,
         "earned hours fell": lost_earned,
         "earned hours without actual hours": has_earned & ~has_spent & ~lost_actual,
-        "actual hours without earned hours": has_spent & ~has_earned & ~lost_earned,
+        "actual hours without earned hours": earned_hr.notna() & has_spent & ~has_earned & ~lost_earned,
         "earned hours without planned hours": begins_unplanned,
     }
     moves = pd.DataFrame({"data_date": series["data_date"], "ev_gain_hr": earned_hr, "ac_gain_hr": actual_hr})

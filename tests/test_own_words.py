@@ -130,10 +130,10 @@ def logs(raws):
 
 
 @pytest.mark.oracle("property")
-def test_the_two_updates_hold_every_kind_of_change_of_the_list(logs):
+def test_the_two_updates_hold_every_kind_of_change_of_the_list(logs, inputs_log):
     """Both ways: no change the changelog writes is out of the list, none of the list is out of the changelog."""
     plain, _ = logs
-    assert set(plain["change"]) == set(own_words.CHANGES)
+    assert set(plain["change"]) | set(inputs_log["change"]) == set(own_words.CHANGES)
     assert set(plain["category"]) == set(own_words.CHANGELOG)
 
 
@@ -246,6 +246,7 @@ def test_the_list_is_the_one_of_the_modules_that_write_the_words():
     assert (forensics.AS_SCHEDULED, *forensics.STEP_NAMES) == own_words.STEPS
     assert own_words.FINISH_CASES == (
         forensics.LAST_ACTIVITY,
+        forensics.LAST_TASK_CONSTRAINT,
         forensics.MUST_FINISH_BY,
         forensics.MANDATORY_FINISH,
     )
@@ -270,6 +271,56 @@ def test_every_word_written_out_in_the_changelog_is_in_the_list():
         arguments = [call.args[position] for call in calls if len(call.args) > position]
         written = {node.value for node in arguments if isinstance(node, ast.Constant)}
         assert written - words == set()
+
+
+# one value per input of the recalculation the changelog lists, on one task and its assignment
+ENGINE_INPUTS = (
+    "expect_end_date",
+    "suspend_date",
+    "resume_date",
+    "external_early_start_date",
+    "external_late_end_date",
+)
+
+
+def _inputs_update(date: str, calendar: str, assignment: dict):
+    """One task with each date input set to ``date``, one assignment, and the calendars of the resource and project."""
+    calendars = [
+        _calendar(MON_FRI_8H) | {"clndr_id": key, "clndr_name": name} for key, name in (("20", "12"), ("30", "yes"))
+    ]
+    resource = RESOURCES[0] | {"clndr_id": calendar}
+    columns = dict.fromkeys(ENGINE_INPUTS, date) | {"task_type": "TT_Rsrc", "clndr_id": "20"}
+    text = xer_text(
+        [todo("A", **columns)],
+        calendars=calendars,
+        resources=[resource],
+        assign=[labour_assignment("A", "R1", 40) | assignment],
+        project={"clndr_id": calendar, "plan_start_date": date},
+        data_date="2026-03-02 08:00",
+    )
+    return build_snapshot(parse_text(text, source="w.xer"))
+
+
+@pytest.fixture(scope="module")
+def inputs_log():
+    later = {"remain_qty": "80", "remain_qty_per_hr": "0.5", "relag_drtn_hr_cnt": "8", "rollup_dates_flag": "N"}
+    log = changelog(_inputs_update("2026-03-09 08:00", "20", {}), _inputs_update("2026-03-16 08:00", "30", later))
+    return log[log["category"] != "Project"]
+
+
+@pytest.mark.oracle("property")
+def test_the_rows_of_what_the_recalculation_reads_keep_their_words_and_no_calendar_name(inputs_log):
+    """The two calendars are named "12" and "yes": a number and a word the other rows of an assignment may hold."""
+    rows = inputs_log
+    changes = rows["change"].tolist()
+    assert len(changes) == len(ENGINE_INPUTS) + 7  # five of the assignment, the project calendar and planned start
+    assert own_words.own_cells("change", rows) == changes
+    named = rows["change"].isin(["resource calendar changed", "project calendar changed"])
+    for column in ("before", "after"):
+        assert own_words.own_cells(column, rows) == rows[column].mask(named, "").tolist()
+    on_assignment = rows["field"].str.startswith("assignment ")  # the field names the resource
+    assert own_words.own_cells("field", rows) == rows["field"].mask(on_assignment, "").tolist()
+    assert Anonymizer().frame(rows)["change"].tolist() == changes  # through the download itself
 
 
 # --- every download of the app ----------------------------------------------------------------------------------------

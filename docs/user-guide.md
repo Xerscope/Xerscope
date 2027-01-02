@@ -157,7 +157,7 @@ repeated in a project, the first `TASK` row is kept and a warning names the othe
 left out with their relationships, assignments and expenses.
 
 An activity renumbered between two files therefore counts as one deleted and one new activity;
-the changelog and the percent plan complete (PPC) figures note it. For a baseline you can change
+the Changelog, Delay analysis and percent plan complete (PPC) pages say so. For a baseline you can change
 that with **Link renumbered tasks by GUID**. When it is selected, an update activity that
 carries a baseline activity's `TASK.guid` under a new Activity ID is measured against that
 baseline activity. The checkbox is cleared by default, and has no effect with a baseline read
@@ -531,7 +531,8 @@ steps on the **Audit** page:
    example**.
 4. To try other settings, change **Rule parameters** or **Target** under **Settings for this
    audit**. The cards **Audit** and **Audit status** show the result beside the standard's own;
-   **Reset** goes back to the standard's values. The changes stay on this page.
+   **Reset** goes back to the standard's values. The changes stay on this page, and are dropped when
+   the standard is uploaded again with the check written otherwise.
 5. To make a setting permanent, open **Settings: how to change this check for good** and copy
    the `[[metric]]` block into a standard of your own.
 
@@ -584,6 +585,9 @@ updates, follow these steps on the **Changelog** page:
 To compare two files on the command line, older first, run the `changelog` command. It prints
 the number of changes of each kind, then `written changelog.csv (60 changes)`.
 
+A warning names the tasks whose Task ID changed between the two updates: the list reads each as
+deleted and added.
+
 ```bash
 uv run xerscope changelog data/sample/PRJ-ALPHA_2026-10-12.xer data/sample/PRJ-ALPHA_2026-10-19.xer --out changelog.csv
 ```
@@ -597,20 +601,26 @@ RP 29R-03 MIP 3.4, contemporaneous split (half-stepped update analysis). For the
 steps on the **Delay analysis** page:
 
 1. In **Update**, choose an update after the first one.
-2. Read the caption **Finish held by** (the last task, Must Finish By or a mandatory finish).
+2. Read the caption **Finish held by** (the last task, a constraint of the last task, Must Finish By or a mandatory
+   finish).
    Then read the cards: **Finish before replanning** with the week's slip, **Finish shown**,
    **Longest path float** and **Tasks matched**.
 3. In the **Step by step** section, read what each kind of change did to the finish: progress,
-   scope, durations, logic, constraints, then calendars and options.
+   scope, durations, logic, constraints, then calendars and options. Each bar is the move of the
+   finish when that kind is added after the ones before it; in another order the bars of the
+   revisions can differ.
 4. In the **Longest path** section, read which activities stayed on the longest path, entered it
    or left it, and the week's commitments on that path.
 5. In the **Slip by task code** section, pick an activity code, such as a discipline or a
    contractor, to read the slip due to progress by value of that code.
 6. In the **Every update** section, click **Compute the series on the N updates**, then read the
    series: a finish shown that holds still while the
-   finish before replanning keeps slipping is a delay absorbed by replanning.
+   finish before replanning stays later than it is a delay absorbed by replanning, even when both
+   lines are flat. Add up the slip and the replanning columns for the totals.
 
 If the page says that the recalculated finish is not P6's, read the shifts as indications only.
+If it warns that a Task ID changed, the task's work leaves at the progress step and comes back at
+the scope step: read the two together.
 
 ### Follow earned value
 
@@ -713,6 +723,9 @@ and opens at the address of the app followed by `/report`. The command `xerscope
 5. Write under each section. For a month, **Changes to explain** has one field per change: say why it was made.
 6. Select **Build the report**, then **Download the report (HTML)**. Print it to PDF from the browser.
 
+Your texts belong to the project of the files read: with another project loaded, its report starts without them,
+and they are back when the first is read again. A project is known by the code of its latest update.
+
 Nothing is kept when the page is closed: use **Save my draft (.toml)** to continue later. The layout file and the
 thresholds are in [docs/report.md](report.md).
 
@@ -743,7 +756,8 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    loaded update.
 2. To focus on a branch, open **Filters** and choose it in **WBS**; the chart and the figures follow. Narrow
    the rows there with **Status**, **Float** and **Search**. Turn off **Logic links** to read the bars alone,
-   and **Hide LOE** to show level of effort activities.
+   and **Hide LOE** to show level of effort activities. Level of effort activities that another page
+   sent to the Gantt are drawn even with **Hide LOE** on.
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest path;
    a hatched bar is complete; a red frame is a negative total float. The figure after a bar is its
    finish variance against the update compared with, in working days, negative when later. Three
@@ -837,6 +851,8 @@ Wednesday, A does not drive it.
 
 - Several relationships can drive one task, and a driving one is not always critical. The chain of driving
   relationships that sets the project finish is the longest path.
+- Two tasks tied twice (SS and FF) have two relationships, each read on its own: one may drive and
+  the other not.
 - Finished work drives nothing. A Mandatory constraint that overrides a relationship keeps it from driving.
 - P6 does not write its own Driving flag in an XER. **Driving (P6 dates)** applies the rule to the dates P6
   stored, without any recalculation. **Driving (recalculated)** applies it to the dates xerscope recalculates;

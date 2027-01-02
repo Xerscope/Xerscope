@@ -405,6 +405,15 @@ def restricted(baseline: Baseline, task_codes: Collection[str]) -> Baseline:
     )
 
 
+def held_by_both(
+    first: Baseline, first_codes: Collection[str], second: Baseline, second_codes: Collection[str]
+) -> tuple[Baseline, Baseline]:
+    """Two readings of one baseline (``relinked``, same rows), each with only the tasks ``first_codes`` holds under
+    its ID in ``first`` and ``second_codes`` under its ID in ``second``: what both ends of a week are measured on."""
+    is_held = first.frame.index.isin(first_codes) & second.frame.index.isin(second_codes)
+    return restricted(first, first.frame.index[is_held]), restricted(second, second.frame.index[is_held])
+
+
 def relinked(baseline: Baseline, snapshot: Snapshot) -> Baseline:
     """``baseline`` with each task ``snapshot`` renumbered (``renumbered``) under its new Activity ID, as
     P6 has it when the renumbering was carried to the baseline: its frame, its assignment costs and the

@@ -1296,7 +1296,7 @@ Table 15. Rows of the changelog
 | Project | forecast finish | always | −(working days from the old to the new forecast finish), same calendar (wd) |
 | Project | activities, relationships | always | new count − old count |
 | Scope | added, deleted | Activity ID only in the later update, only in the earlier one | none |
-| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type` or `clndr_id` differs | none |
+| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type` or the calendar differs (calendars matched by name when one calendar of each file holds it, else by `clndr_id`) | none |
 | Durations | original duration changed | `target_drtn_hr_cnt` differs, hours compared | `original_d` after − old hours / `hours_per_day` after (wd of the activity's calendar in the later update) |
 | Durations | remaining duration increased | `remain_drtn_hr_cnt` higher, and not complete in the later update | the same on the remaining duration (wd) |
 | Durations | remaining duration cut | `remain_drtn_hr_cnt` lower, and not started in the later update | the same on the remaining duration (wd) |
@@ -1311,7 +1311,15 @@ Table 15. Rows of the changelog
 | Resources | resource assigned, resource removed, budgeted units changed | per activity of both updates and resource: `TASKRSRC.target_qty` summed appears, disappears, or differs once the difference is rounded to 0.01 | the difference of units, for the last one |
 | Relationships | added, deleted | the pair of predecessor and successor is only in the later update, only in the earlier one | none |
 | Relationships | type changed, lag changed | the pair is in both with another set of types; with the same types and another lag in hours | none |
-| Calendars | working time changed | a calendar of both updates whose hours per day, week or dated exceptions differ | none |
+| Calendars | working time changed | a calendar matched in both updates whose hours per day, week or dated exceptions differ | none |
+| Durations | expected finish changed | `expect_end_date` differs, not complete in the later update | none |
+| Progress | suspend date, resume date changed | `suspend_date`, `resume_date` differ | none |
+| Progress | external early start, external late finish changed | the external date differs, not complete in the later update | none |
+| Resources | remaining units per hour, assignment lag, assignment drives dates changed | per activity of both updates, not complete in the later one, and resource: `remain_qty_per_hr`, `relag_drtn_hr_cnt` or `rollup_dates_flag` differ | none |
+| Resources | resource calendar changed | the same, on Resource Dependent work: the resource's calendar differs, by name | none |
+| Resources | remaining units changed | the same: `TASKRSRC.remain_qty` summed differs, by another amount than the budgeted units; a decrease on work started in the later update is progress and is not listed | the difference of units |
+| Calendars | project calendar changed | the project's default calendar differs, calendars matched by name | none |
+| Options | project planned start changed | the planned start differs and is after the data date in either update | none |
 | Options | scheduling option changed | a scheduling option or the Must Finish By differs; blank and absent are equal | none |
 
 ### Counts of changes
@@ -1382,12 +1390,12 @@ Table 16. Steps of the half-step reading
 
 | Step | Carried from the later update | Changelog rows counted |
 |---|---|---|
-| progress | the data date; status, actual dates, suspend and resume dates, `phys_complete_pct`, the external date bounds; the remaining duration of the activities started in the later update whose remaining duration decreased, with their resource assignments | Progress |
-| scope | the activities added, with the relationships and assignments that reach them; the activities deleted, taken out with theirs; the activity types | Scope; Tasks, type changed |
-| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other remaining duration that changed, the resource assignments of the other activities | Durations, Resources |
+| progress | the data date; status, actual dates, suspend and resume dates, `phys_complete_pct`, the external date bounds; the remaining duration of the activities started in the later update whose remaining duration decreased, with their resource assignments and the calendars those name that the earlier update lacks | Progress |
+| scope | the activities added, with the relationships and assignments that reach them; the activities deleted, taken out with theirs; the activity types; the calendars the added rows name that the earlier update lacks | Scope; Tasks, type changed |
+| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other remaining duration that changed, the resource assignments of the other activities, and the calendars of their resources that the plan lacks | Durations, Resources |
 | logic | every relationship of the later update | Relationships |
 | constraints | the constraint types and dates, and the Must Finish By of the project | Constraints |
-| calendars and options | `clndr_id`, the calendar definitions, the scheduling options, the planned start | Calendars, Options; Tasks, calendar changed |
+| calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options; Tasks, calendar changed |
 
 ### Shift of each step, slip and replanning
 
@@ -1420,7 +1428,8 @@ Table 16. Steps of the half-step reading
   **Every update**.
 - **Formula**: `residual_wd` = −(working days from the finish after the last step to the
   recalculated finish of the later update). `period_wd` = working days from the earlier to the
-  later data date. Both are on the project calendar of the later update. The slip is beyond the
+  later data date. Both are on the project calendar of the later update. A residual is the move
+  of an input of the recalculation that no step carries, whether the changelog lists it or not. The slip is beyond the
   period when `slip_wd` is below −`period_wd` − 0.005.
 - **Funnel**: the two updates of the week; no population is cut. The demo reads a residual of
   0.0 wd and a period of 7.0 wd.
@@ -1453,15 +1462,18 @@ Table 16. Steps of the half-step reading
 - **Shown**: **Delay analysis** page, caption **Finish held by**, and the table of
   **Every update**.
 - **Formula**: `mandatory finish` when an end point carries a Mandatory Finish as its primary
-  constraint and its recalculated early finish is the project's; else `must finish by` when the
-  project has one; else `last task`. `held_by` is the constraint date, the Must Finish By, or the
-  recalculated finish.
+  constraint and its recalculated early finish is the project's; else `constraint of the last
+  task` when such a point, not started, sits on the date of a Finish On or After, Finish On, Start
+  On or After or Start On it carries (primary or secondary; no working time of its calendar between
+  the date and its early finish, or early start); else `must finish by` when the project has one;
+  else `last task`. `held_by` is the constraint date, the Must Finish By, or the recalculated
+  finish.
 - **Funnel**: activities (30) → not level of effort, not complete (22) → without a successor in
   the project → with a Mandatory Finish → early finish equal to the project finish (0). The demo
   reads `last task`.
 - **Target and status**: none.
 - **Needs**: one update.
-- **Source**: Oracle P6 help for the three cases; xerscope for the order in which they are read.
+- **Source**: Oracle P6 help for the four cases; xerscope for the order in which they are read.
 - **Code**: `analysis/updates/forensics.py`, `finish_case`.
 - **Deeper reading**: Formulas 5.1.
 
@@ -1890,12 +1902,14 @@ flowchart TD
 
 - **Identifier**: `weekly_gains` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`,
   `baseline_changed`); `moving_window`; `gain_ratio`; cards **Pace (4 weeks)** and **Pace (all updates)**.
-- **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**.
+- **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**; under the pace cards, how many of the weeks loaded **Pace (all updates)**
+  reads.
 - **Formula**: a week is a pair of consecutive updates. Its gains are EV, PV, ES and AT of the
   closing update minus those of the opening update, both read on the baseline of the opening
-  update; AT gained is the time between the two instants AT is read at, so a week opened after
-  completion gains none and has no pace. The window holds the weeks from the latest update dated at least 28 days before the data
-  date. Pace (4 weeks) = Σ ES gained /
+  update and on its tasks that both updates hold and the task code keeps in both (a task deleted or
+  recoded in the week is in neither end); AT gained is the time between the two instants AT is read at, so a week opened after
+  completion gains none and has no pace. The window holds the weeks from the latest update dated at least 28 calendar days before the data
+  date (days compared, not hours). Pace (4 weeks) = Σ ES gained /
   Σ AT gained over the window. Pace (all updates) is the same ratio over every week that holds the
   four gains.
 - **Funnel**: updates (8) → consecutive pairs: weeks (7) → from the update of 2026-09-21: window
@@ -2087,7 +2101,8 @@ flowchart TD
 - **Identifier**: `committed_milestones`; `unplanned_work`.
 - **Shown**: **PPC & progress** page, sections **Milestones committed** and **Unplanned work**.
 - **Formula**: a start milestone commits its Start and a finish milestone its Finish, read as the
-  commitments of the other activities; they are listed and stay out of the PPC counts. Unplanned
+  commitments of the other activities; they are listed and stay out of the PPC counts. Their own
+  count of kept milestones leaves out one deleted since, as the PPC does. Unplanned
   work is the activities of W that are not in W−1, not milestone and not level of effort, with an
   actual start on or before the data date of W.
 - **Funnel**: activities of W−1 (30) → milestone (4) → due by the data date of W (0);

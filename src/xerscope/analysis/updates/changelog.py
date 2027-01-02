@@ -13,7 +13,10 @@ is the working days elapsed between the two updates.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
+from itertools import count
 from typing import NamedTuple
 
 import numpy as np
@@ -89,7 +92,93 @@ def _rows_where(is_changed: pd.Series, *columns: pd.Series) -> Iterator[tuple]:
     return zip(is_changed.index[is_changed], *(column[is_changed].tolist() for column in columns), strict=True)
 
 
+# --- calendars of two updates ----------------------------------------------------------------------
+#
+# ``clndr_id`` is P6's internal key: it holds within one database, so an export of another database, or of a
+# plan imported again, carries the same calendars under other numbers. Updates join on what the planner reads
+# (docs/adr/0003), here the calendar's name: before two updates are compared, the later one is written on the
+# earlier one's numbers.
+
+
+def _ids_by_name(snapshot: Snapshot) -> dict[str, str]:
+    """Id of each calendar whose name is not blank and no other calendar of the file holds."""
+    calendars = snapshot.work_calendars
+    held = Counter(calendar.name for calendar in calendars.values())
+    return {calendar.name: key for key, calendar in calendars.items() if calendar.name and held[calendar.name] == 1}
+
+
+def _referenced_ids(snapshot: Snapshot) -> set[str]:
+    """Calendar ids the activities, the resources' assignments and the project name."""
+    ids = set(snapshot.tasks["clndr_id"].astype(str)) | {snapshot.project_clndr_id}
+    if "rsrc_clndr_id" in snapshot.assignments:
+        ids |= set(snapshot.assignments["rsrc_clndr_id"].astype(str))
+    return ids - {""}
+
+
+def _matched_numbers(old: Snapshot, new: Snapshot) -> dict[str, str]:
+    """Id in ``old`` of each calendar id of ``new`` that names a calendar of ``old``.
+
+    Matched by name, when one calendar of each file holds it; else by id, among the calendars the names did
+    not match.
+    """
+    old_names, new_names = _ids_by_name(old), _ids_by_name(new)
+    numbers = {new_names[name]: old_names[name] for name in old_names.keys() & new_names.keys()}
+    matched = set(numbers.values())
+    for key in new.work_calendars.keys() - numbers.keys():
+        if key in old.work_calendars and key not in matched:
+            numbers[key] = key
+    return numbers
+
+
+def _left_over_numbers(old: Snapshot, new: Snapshot, matched: dict[str, str]) -> dict[str, str]:
+    """Number of each calendar id of ``new`` that ``matched`` leaves out.
+
+    Such a calendar is new: it keeps its id unless ``old`` or a match uses it.
+    """
+    taken = set(matched.values()) | set(old.work_calendars)
+    left_over = sorted((set(new.work_calendars) | _referenced_ids(new)) - matched.keys())
+    free = (str(number) for number in count(1) if str(number) not in taken | set(left_over))
+    return {key: next(free) if key in taken else key for key in left_over}
+
+
+def _new_numbers(old: Snapshot, new: Snapshot) -> dict[str, str]:
+    """Number each calendar id of ``new`` must take, where it is not its own."""
+    matched = _matched_numbers(old, new)
+    numbers = matched | _left_over_numbers(old, new, matched)
+    return {key: number for key, number in numbers.items() if key != number}
+
+
+def with_earlier_calendar_ids(old: Snapshot, new: Snapshot) -> Snapshot:
+    """Return ``new`` with its calendars numbered as in ``old``; ``new`` itself when they already are."""
+    numbers = _new_numbers(old, new)
+    if not numbers:
+        return new
+    tasks = new.tasks.assign(clndr_id=new.tasks["clndr_id"].replace(numbers))
+    assignments = new.assignments
+    if "rsrc_clndr_id" in assignments:
+        assignments = assignments.assign(rsrc_clndr_id=assignments["rsrc_clndr_id"].replace(numbers))
+    calendars = new.calendars
+    if "clndr_id" in calendars:
+        calendars = calendars.assign(clndr_id=calendars["clndr_id"].astype(str).replace(numbers))
+    work_calendars = {
+        numbers.get(key, key): replace(calendar, clndr_id=numbers.get(key, key))
+        for key, calendar in new.work_calendars.items()
+    }
+    return replace(
+        new,
+        tasks=tasks,
+        assignments=assignments,
+        calendars=calendars,
+        work_calendars=work_calendars,
+        project_clndr_id=numbers.get(new.project_clndr_id, new.project_clndr_id),
+    )
+
+
+# --- the changelog -----------------------------------------------------------------------------------
+
+
 def changelog(old: Snapshot, new: Snapshot) -> pd.DataFrame:
+    new = with_earlier_calendar_ids(old, new)  # calendars are matched by name, not by P6's internal id
     previous_all = old.by_code
     current_all = new.by_code
     common = sorted(set(previous_all.index) & set(current_all.index))
@@ -104,6 +193,9 @@ def changelog(old: Snapshot, new: Snapshot) -> pd.DataFrame:
         + _constraint_changes(previous, current)
         + _budget_changes(previous, current)
         + _assignment_changes(old, new, previous_all, current_all)
+        + _date_input_changes(previous, current)
+        + _assignment_input_changes(old, new, previous, current)
+        + _project_input_changes(old, new)
         + _relationship_changes(old, new)
         + _calendar_definition_changes(old, new)
         + _option_changes(old, new)
@@ -294,6 +386,18 @@ def _budget_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
     ]
 
 
+def _resource_labels(assignments: pd.DataFrame) -> pd.Series:
+    """Return the name each assignment is listed under: the resource's, or "role <name>"."""
+    who = assignments["rsrc_short_name"].fillna(assignments["rsrc_name"]).fillna(assignments["rsrc_id"]).astype(str)
+    role_name = "role " + assignments["rsrc_name"].fillna(assignments["role_id"]).astype(str)
+    return who.where(assignments["rsrc_type"] != "role", role_name)
+
+
+def _assignment_change(change, task_code, who, before, after, delta=None):
+    unit = "units" if delta is not None else ""
+    return _change("Resources", change, task_code, f"assignment {who}", before, after, delta, unit)
+
+
 def _assignment_changes(old: Snapshot, new: Snapshot, previous_all: pd.DataFrame, current_all: pd.DataFrame) -> list:
     """Resource assignments added / removed, and budgeted units changed, per activity and resource."""
 
@@ -301,14 +405,8 @@ def _assignment_changes(old: Snapshot, new: Snapshot, previous_all: pd.DataFrame
         assignments = snapshot.assignments
         if assignments.empty:
             return {}
-        who = assignments["rsrc_short_name"].fillna(assignments["rsrc_name"]).fillna(assignments["rsrc_id"]).astype(str)
-        role_name = "role " + assignments["rsrc_name"].fillna(assignments["role_id"]).astype(str)
-        who = who.where(assignments["rsrc_type"] != "role", role_name)
+        who = _resource_labels(assignments)
         return assignments["target_qty"].fillna(0.0).groupby([assignments["task_code"], who]).sum().to_dict()
-
-    def assignment_change(change, task_code, who, before, after, delta=None):
-        unit = "units" if delta is not None else ""
-        return _change("Resources", change, task_code, f"assignment {who}", before, after, delta, unit)
 
     old_units, new_units = units(old), units(new)
     changes = []
@@ -316,19 +414,152 @@ def _assignment_changes(old: Snapshot, new: Snapshot, previous_all: pd.DataFrame
     both = set(previous_all.index) & set(current_all.index)
     for code, who in sorted(set(new_units) - set(old_units)):
         if code in both:
-            changes.append(assignment_change("resource assigned", code, who, None, new_units[code, who]))
+            changes.append(_assignment_change("resource assigned", code, who, None, new_units[code, who]))
     for code, who in sorted(set(old_units) - set(new_units)):
         if code in both:
-            changes.append(assignment_change("resource removed", code, who, old_units[code, who], None))
+            changes.append(_assignment_change("resource removed", code, who, old_units[code, who], None))
     for key in sorted(set(old_units) & set(new_units)):
         delta = round(new_units[key] - old_units[key], 2)
         if delta:
             # key is a (task_code, resource) pair, the keys of ``units``: *key fills task_code and who
             changes.append(
-                assignment_change(  # type: ignore[call-arg]
+                _assignment_change(  # type: ignore[call-arg]
                     "budgeted units changed", *key, old_units[key], new_units[key], delta
                 )
             )
+    return changes
+
+
+# --- what the recalculation reads and no row above holds ------------------------------------------------
+
+
+# (category, change, column, field, only while open): the dates of an activity the recalculation reads
+DATE_INPUTS = [
+    ("Durations", "expected finish changed", "expect_end_date", "expected finish", True),
+    ("Progress", "suspend date changed", "suspend_date", "suspend date", False),
+    ("Progress", "resume date changed", "resume_date", "resume date", False),
+    ("Progress", "external early start changed", "external_early_start_date", "external early start", True),
+    ("Progress", "external late finish changed", "external_late_end_date", "external late finish", True),
+]
+
+
+def _date_input_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
+    changes = []
+    is_open = ~current["is_complete"].astype(bool)
+    for category, change, column, field, only_while_open in DATE_INPUTS:
+        is_changed = _differs(previous[column], current[column])
+        if only_while_open:
+            is_changed &= is_open
+        for code, before, after in _rows_where(is_changed, previous[column], current[column]):
+            changes.append(_change(category, change, code, field, before, after))
+    return changes
+
+
+# what the recalculation reads of an assignment, in the order of a row of _assignment_rows after its key
+ASSIGNMENT_INPUTS = ("rate", "lag_hr", "drives", "calendar", "remaining", "budget")
+
+
+def _assignment_rows(snapshot: Snapshot) -> list[tuple]:
+    """Return one row per assignment: Task ID, resource, then the ``ASSIGNMENT_INPUTS``."""
+    assignments = snapshot.assignments
+    if assignments.empty:
+        return []
+    calendar_names = {key: calendar.name for key, calendar in snapshot.work_calendars.items()}
+    values = pd.DataFrame(
+        {
+            "task_code": assignments["task_code"],
+            "who": _resource_labels(assignments),
+            "rate": assignments["remain_qty_per_hr"].astype(float).fillna(0.0),
+            "lag_hr": assignments["relag_drtn_hr_cnt"].astype(float).fillna(0.0),
+            "drives": assignments["driving"].map({True: "yes", False: "no"}),
+            "calendar": assignments["rsrc_clndr_id"].map(calendar_names).fillna(""),
+            "remaining": assignments["remain_qty"].astype(float).fillna(0.0),
+            "budget": assignments["target_qty"].astype(float).fillna(0.0),
+        }
+    ).dropna(subset=["task_code", "who"])
+    return list(values[["task_code", "who", *ASSIGNMENT_INPUTS]].itertuples(index=False, name=None))
+
+
+def _inputs_of(rows: list[tuple], keys: set[tuple[str, str]]) -> dict[tuple[str, str], dict[str, list]]:
+    """Return the values of ``rows`` per (Task ID, resource) of ``keys``, several for a resource assigned twice."""
+    inputs: dict[tuple[str, str], dict[str, list]] = {}
+    for code, who, *values in rows:
+        if (code, who) not in keys:
+            continue
+        lists = inputs.setdefault((code, who), {name: [] for name in ASSIGNMENT_INPUTS})
+        for name, value in zip(ASSIGNMENT_INPUTS, values, strict=True):
+            lists[name].append(value)
+    return inputs
+
+
+def _listed(values: list) -> str:
+    return ", ".join(_format_value(value) for value in sorted(values))
+
+
+def _assignment_input_changes(old: Snapshot, new: Snapshot, previous: pd.DataFrame, current: pd.DataFrame) -> list:
+    """Rows for the units per hour, lag, "drives dates" flag, resource calendar and remaining units of the
+    assignments held by a task of both updates, not complete in the later one.
+    """
+    open_codes = set(current.index[~current["is_complete"].astype(bool)])
+    old_rows, new_rows = _assignment_rows(old), _assignment_rows(new)
+    # most assignments do not move in a week: only those with a row the other update lacks are compared
+    was_held, is_held = Counter(old_rows), Counter(new_rows)
+    differing = (was_held - is_held) + (is_held - was_held)
+    moved = {(code, who) for code, who, *_ in differing if code in open_codes}
+    before, after = _inputs_of(old_rows, moved), _inputs_of(new_rows, moved)
+    is_started = _by_task_code(current, "is_started")
+    task_type = _by_task_code(current, "task_type")
+    changes = []
+    for code, who in sorted(set(before) & set(after)):
+        was, now = before[code, who], after[code, who]
+        changes += _value_changes(code, who, was, now, task_type[code])
+        changes += _remaining_units_changes(code, who, was, now, is_started[code])
+    return changes
+
+
+def _value_changes(code: str, who: str, was: dict, now: dict, task_type: str) -> list:
+    """Rows for the values of one assignment that differ; its calendar is read on Resource Dependent work only."""
+    compared = [
+        ("remaining units per hour changed", "rate"),
+        ("assignment lag changed", "lag_hr"),
+        ("assignment drives dates changed", "drives"),
+    ]
+    if task_type == "TT_Rsrc":
+        compared.append(("resource calendar changed", "calendar"))
+    return [
+        _assignment_change(change, code, who, _listed(was[name]), _listed(now[name]))
+        for change, name in compared
+        if sorted(was[name]) != sorted(now[name])
+    ]
+
+
+def _remaining_units_changes(code: str, who: str, was: dict, now: dict, is_started: bool) -> list:
+    """The row of the remaining units, none when they fell on started work (that is progress) or changed as
+    much as the budgeted units, which have their row."""
+    delta = round(sum(now["remaining"]) - sum(was["remaining"]), 2)
+    is_progress = is_started and delta < 0
+    if not delta or is_progress or delta == round(sum(now["budget"]) - sum(was["budget"]), 2):
+        return []
+    sums = sum(was["remaining"]), sum(now["remaining"])
+    return [_assignment_change("remaining units changed", code, who, *sums, delta)]
+
+
+def _is_planned_start_read(snapshot: Snapshot) -> bool:
+    """Tell whether the planned start bounds the remaining work: it is after the status date."""
+    if snapshot.planned_start is None:
+        return False
+    return snapshot.data_date is None or snapshot.planned_start > snapshot.data_date
+
+
+def _project_input_changes(old: Snapshot, new: Snapshot) -> list:
+    changes = []
+    if old.project_clndr_id != new.project_clndr_id:
+        names = old.calendar().name, new.calendar().name
+        changes.append(_change("Calendars", "project calendar changed", "", "project calendar", *names))
+    is_read = _is_planned_start_read(old) or _is_planned_start_read(new)
+    if is_read and old.planned_start != new.planned_start:
+        dates = old.planned_start, new.planned_start
+        changes.append(_change("Options", "project planned start changed", "", "planned start", *dates))
     return changes
 
 

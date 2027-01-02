@@ -187,8 +187,8 @@ Activity ID est répété dans un projet, la première ligne `TASK` est conserv�
 nomme les autres, qui sont écartées avec leurs relations, leurs affectations et leurs dépenses.
 
 Une activité renumérotée entre deux fichiers compte donc pour une activité supprimée et une activité
-nouvelle. Le journal des modifications et les chiffres de Percent Plan Complete (PPC, pourcentage du
-plan réalisé) le signalent. Pour une Baseline, vous pouvez changer ce comportement avec
+nouvelle. Les pages du journal des modifications, de l'analyse des retards et du Percent Plan Complete (PPC,
+pourcentage du plan réalisé) le signalent. Pour une Baseline, vous pouvez changer ce comportement avec
 **Link renumbered tasks by GUID** (Lier par GUID les tâches renumérotées). Quand cette case est
 cochée, une activité de la mise à jour qui porte le `TASK.guid` d'une activité de la Baseline sous
 un nouvel Activity ID est mesurée par rapport à cette activité de la Baseline. La case est décochée
@@ -616,7 +616,8 @@ l'application. Procédez comme suit sur la page **Audit** :
    **Target** (Cible) sous **Settings for this audit** (Réglages de cet audit). Les cartes **Audit**
    et **Audit status** (Statut de l'audit) affichent le résultat à côté de celui du standard.
    **Reset** (Réinitialiser) revient aux valeurs du standard. Les modifications restent sur cette
-   page.
+   page ; elles sont abandonnées quand le standard est importé de
+   nouveau avec le contrôle écrit autrement.
 5. Pour rendre un réglage permanent, ouvrez **Settings: how to change this check for good**
    (Réglages : comment modifier ce contrôle durablement) et copiez le bloc `[[metric]]` dans votre
    propre standard.
@@ -675,6 +676,9 @@ Pour comparer deux fichiers sur la ligne de commande, le plus ancien en premier,
 commande `changelog`. Elle affiche le nombre de modifications de chaque type, puis
 `written changelog.csv (60 changes)`.
 
+Un avertissement nomme les activités dont l'Activity ID a changé entre les deux mises à jour : la
+liste lit chacune comme supprimée et ajoutée.
+
 ```bash
 uv run xerscope changelog data/sample/PRJ-ALPHA_2026-10-12.xer data/sample/PRJ-ALPHA_2026-10-19.xer --out changelog.csv
 ```
@@ -689,13 +693,15 @@ méthode, consultez
 Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
 
 1. Dans **Update**, choisissez une mise à jour postérieure à la première.
-2. Lisez la légende **Finish held by** (Fin tenue par) : la dernière activité, Must Finish By ou une
-   contrainte Mandatory Finish (fin obligatoire). Puis lisez les cartes :
+2. Lisez la légende **Finish held by** (Fin tenue par) : la dernière activité, une contrainte de la
+   dernière activité, Must Finish By ou une contrainte Mandatory Finish (fin obligatoire). Puis lisez les cartes :
    **Finish before replanning** (Fin avant replanification) avec le glissement de la semaine,
    **Finish shown** (Fin affichée), **Longest path float** (Float du Longest Path) et
    **Tasks matched** (Tâches rapprochées).
 3. Dans la section **Step by step** (Étape par étape), lisez l'effet de chaque type de modification
    sur la fin : avancement, périmètre, durées, logique, contraintes, puis calendriers et options.
+   Chaque barre est le déplacement de la fin quand ce type est ajouté après les précédents ; dans un
+   autre ordre, les barres des révisions peuvent changer.
 4. Dans la section **Longest path**, lisez quelles activités sont restées sur le Longest Path, y
    sont entrées ou en sont sorties, ainsi que les engagements de la semaine sur ce chemin.
 5. Dans la section **Slip by task code** (Glissement par code de tâche), choisissez un code
@@ -703,11 +709,13 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    l'avancement par valeur de ce code.
 6. Dans la section **Every update** (Chaque mise à jour), cliquez sur
    **Compute the series on the N updates** (Calculer la série), puis lisez la série : une fin affichée qui ne
-   bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par la
-   replanification.
+   bouge pas alors que la fin avant replanification reste plus tardive est un retard absorbé par la
+   replanification, même quand les deux courbes sont plates. Additionnez les colonnes de glissement et de
+   replanification pour les totaux.
 
 Si la page dit que la fin recalculée n'est pas celle de P6 (« The recalculated finish is not P6's »), ne
-lisez les déplacements qu'à titre indicatif.
+lisez les déplacements qu'à titre indicatif. Si elle avertit qu'un Activity ID a changé, le travail de
+l'activité sort à l'étape de l'avancement et revient à celle du périmètre : lisez les deux ensemble.
 
 ### Suivre la valeur acquise
 
@@ -825,6 +833,9 @@ l'application suivie de `/report`. La commande `xerscope report` est inchangée.
 6. Cliquez sur **Build the report**, puis sur **Download the report (HTML)**. Imprimez-le en PDF depuis le
    navigateur.
 
+Vos textes appartiennent au projet des fichiers lus : avec un autre projet chargé, son rapport commence sans eux,
+et ils reviennent quand le premier est relu. Un projet est reconnu au code de sa dernière mise à jour.
+
 Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
 de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
 
@@ -861,6 +872,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    graphique et les chiffres suivent. Restreignez-y les lignes avec **Status** (Statut), **Float** et
    **Search**. Désactivez **Logic links** (Liens logiques) pour ne lire que les barres, et **Hide LOE**
    (Masquer les LOE) pour afficher les activités Level of Effort.
+   Les activités Level of Effort qu'une autre page a envoyées au Gantt sont tracées même avec
+   **Hide LOE** activé.
 3. Lisez les barres : la partie pleine est le travail réalisé ; un filet ambre sous une barre marque
    le Longest Path ; une barre hachurée est terminée ; un cadre rouge signale un Total Float
    négatif. Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en
@@ -973,6 +986,8 @@ pas.
 
 - Plusieurs liens peuvent diriger une même tâche, et un lien directeur n'est pas toujours critique. La chaîne de
   liens directeurs qui fixe la fin du projet est le Longest Path.
+- Deux activités liées deux fois (SS et FF) ont deux liens, chacun lu à part : l'un peut diriger et
+  l'autre non.
 - Un travail terminé ne dirige rien. Une contrainte Mandatory qui l'emporte sur un lien l'empêche de diriger.
 - P6 n'écrit pas son propre indicateur Driving dans un XER. **Driving (P6 dates)** (Directeurs, dates P6)
   applique la règle aux dates enregistrées par P6, sans aucun recalcul. **Driving (recalculated)** (Directeurs,
