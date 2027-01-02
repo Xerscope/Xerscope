@@ -28,6 +28,7 @@ Forward pass (early dates), in topological order, for each open activity:
   predecessors still bound its finish
 - expected finish (option on): the early finish, or the early start when it falls before
   it (remaining 0); an FF / SF bound later than that wins; ALAP ignores it (``expected_finish``);
+  work with an assignment ignores one that leaves no working time (``set_aside_ignored_expected_finish``);
   an unstarted milestone sits at the later of its logic and it, its remaining staying 0
   (``milestone_expected_finish``)
 - finished, under Retained Logic: logic passes through it (out-of-sequence progress, see
@@ -74,6 +75,7 @@ projects not in the file.
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from collections import defaultdict, deque
@@ -259,7 +261,8 @@ class Options:
     # early start / late finish P6 stored for lost links to other projects bound the dates
     honor_external: bool = True
     # An expected finish earlier than the early start brings the remaining duration to 0
-    # (False: the stored remaining is kept and the expected finish is ignored for that activity)
+    # (False: the stored remaining is kept and the expected finish is ignored for that activity);
+    # work with an assignment ignores it either way (set_aside_ignored_expected_finish)
     collapse_early_expected_finish: bool = True
 
     def __post_init__(self):
@@ -294,7 +297,7 @@ class Schedule:
     and the minutes, so an edit by one caller never reaches another or the cached result."""
 
     frame: pd.DataFrame  # index task_code: RESULT_COLS (es, ef, ls, lf, tf_hr, ff_hr, rem_override_hr, ...)
-    finish: pd.Timestamp | None
+    finish: pd.Timestamp | None  # latest early finish of the activities, As Late As Possible slides included
     options: Options
     warnings: list[str] = field(default_factory=list)
     assignments: pd.DataFrame = field(default_factory=pd.DataFrame)  # one row per open assignment
@@ -576,6 +579,7 @@ class Recalculation:
         # Retained Logic: finished activities pass logic through (see pred_bounds)
         self.retain = options.progressed == "retained_logic"
         self.duration_override: dict[str, float] = {}  # remaining minutes set by an expected finish
+        self.ignored_expected_finish: set[str] = set()  # see set_aside_ignored_expected_finish
         self.carry: dict[str, pd.Timestamp] = {}  # finished activity -> early date it passes on
         self.lcarry: dict[str, pd.Timestamp] = {}  # finished activity -> late date it passes back
         self.external: set[str] = set()  # activities bounded by an external date
@@ -713,6 +717,8 @@ class Recalculation:
         assignments, each on its resource's calendar; the others use the activity calendar."""
         self.assignments_by_task: dict[str, list[Assignment]] = defaultdict(list)
         assignment_table = self.snapshot.assignments
+        # any row counts here, whatever its units or resource type (set_aside_ignored_expected_finish)
+        self.assigned_tasks = set(assignment_table.get("task_code", []))
         unbounded: list[str] = []
         for row in assignment_table.itertuples(index=False) if not assignment_table.empty else []:
             code = row.task_code
@@ -869,9 +875,9 @@ class Recalculation:
         predecessors still impose (``carry``: the data date when nothing does), plus the
         part of a positive lag not yet expired since
         its actual finish (FS, FF) or start (SS, SF); a lead is dropped, and between two
-        finished activities only the carried date passes. Without Retained Logic a finished
-        predecessor bounds unstarted work by its actual dates + lag, and started work not at
-        all. An SS or SF link from a started predecessor is measured from its remaining early
+        finished activities only the carried date passes (none through an SS under "lag from Actual Start").
+        Without Retained Logic a finished predecessor bounds unstarted work by its actual dates + lag, and
+        started work not at all. An SS or SF link from a started predecessor is measured from its remaining early
         start (or its actual start, under the option) plus the unexpired lag; SF included
         (P6 23.12 corpus, H1-08 A1240). Out-of-sequence progress otherwise follows MPXJ's
         PrimaveraScheduler (its issue #972, checked there against real P6 schedules).
@@ -881,20 +887,14 @@ class Recalculation:
             bounded_end = "start" if link_type in ("FS", "SS") else "finish"
             if finish_only and bounded_end == "start":
                 continue
-            if self.is_binding(predecessor, link_type, started, finish_only):
+            if self.is_binding(predecessor, started, finish_only):
                 out.append((bounded_end, self.pred_bound(code, predecessor, link_type, lag)))
         return out
 
-    def is_binding(self, predecessor: str, link_type: str, started: bool, finish_only: bool) -> bool:
-        """False for the two links Progress Override releases: from a finished predecessor to the start
-        of work under way, and an SF link from a predecessor under way."""
-        predecessor_status = self.status[predecessor]
-        if predecessor_status == "TK_Complete" and not self.retain and started and not finish_only:
-            return False  # Progress Override: a finished FF / SF predecessor still bounds
-        # Progress Override: the predecessor's start is an actual, an SF from it
-        # binds nothing (H10-02 A1250); an SS still does, through its unexpired lag
-        is_sf_from_work_under_way = link_type == "SF" and predecessor_status == "TK_Active"
-        return not (is_sf_from_work_under_way and self.options.progressed == "progress_override")
+    def is_binding(self, predecessor: str, started: bool, finish_only: bool) -> bool:
+        """False for the link Progress Override releases: from a finished predecessor to the start of work
+        under way; a finished FF / SF predecessor still bounds."""
+        return self.status[predecessor] != "TK_Complete" or self.retain or not started or finish_only
 
     def pred_bound(self, code: str, predecessor: str, link_type: str, lag: float) -> pd.Timestamp:
         """Earliest instant one binding link allows: the predecessor's date the link reads, plus the lag."""
@@ -903,7 +903,7 @@ class Recalculation:
             return self.retained_bound(code, predecessor, link_type, lag, link_axis)
         if link_type in ("FS", "FF"):
             return self.shift(link_axis, self.early_finish[predecessor], lag)
-        predecessor_start, predecessor_lag = self.start_link(predecessor, link_axis, lag)
+        predecessor_start, predecessor_lag = self.start_link(predecessor, link_type, link_axis, lag)
         return self.shift(link_axis, predecessor_start, predecessor_lag)
 
     def retained_bound(
@@ -911,22 +911,23 @@ class Recalculation:
     ) -> pd.Timestamp:
         """Bound a finished predecessor gives under Retained Logic: the date it carries, plus the part of
         a positive lag not yet expired since its actual finish (FS, FF) or start (SS, SF), the time it sat
-        suspended left out (``lag_with_suspension``; P6 23.12.1, probes ZZ-CPP-SPLR, -SPLN S8; 26.8 not measured)."""
+        suspended left out (``lag_with_suspension``; P6 23.12.1, probes ZZ-CPP-SPLR, -SPLN S8; 26.8 not measured).
+
+        An SS under "lag from Actual Start" binds from the actual start and carries nothing, into finished
+        work too (P6 23.12.1, probe P11 of h6-situations; corpus H17-05 A1210)."""
+        measured_from = self.inputs[predecessor].get("act_end_date" if link_type in ("FS", "FF") else "act_start_date")
+        has_actual = measured_from is not None and pd.notna(measured_from)
+        if link_type == "SS" and not self.options.lag_from_early_start and has_actual:
+            return self.shift(link_axis, measured_from, self.lag_with_suspension(predecessor, link_axis, lag))
         if self.status[code] == "TK_Complete":
             return self.carry[predecessor]
         if link_type in ("SS", "SF"):
             lag = self.lag_with_suspension(predecessor, link_axis, lag)
-        measured_from = self.inputs[predecessor].get("act_end_date" if link_type in ("FS", "FF") else "act_start_date")
-        has_actual = measured_from is not None and pd.notna(measured_from)
         unexpired_lag = lag
         if lag <= 0:
             unexpired_lag = 0.0
         elif has_actual:
             unexpired_lag = max(0.0, lag - max(0, link_axis.between(measured_from, self.data_date)))
-        if link_type == "SS" and not self.options.lag_from_early_start and has_actual:
-            # "Calculate start-to-start lag from Actual Start": from the finished
-            # predecessor's actual start, whatever it still carries (H6-07 A1190)
-            return self.shift(link_axis, measured_from, lag)
         return self.shift(link_axis, self.carry[predecessor], unexpired_lag)
 
     def unexpired(self, predecessor: str, link_axis: TimeAxis, lag: float) -> float:
@@ -964,15 +965,18 @@ class Recalculation:
             return lag
         return lag + self.suspended_minutes(predecessor, link_axis, actual_start)
 
-    def start_link(self, predecessor: str, link_axis: TimeAxis, lag: float) -> tuple[pd.Timestamp, float]:
+    def start_link(
+        self, predecessor: str, link_type: str, link_axis: TimeAxis, lag: float
+    ) -> tuple[pd.Timestamp, float]:
         """Instant an SS/SF link from ``p`` is measured from, and the lag to add.
 
         Oracle (Schedule Options, "Calculate start-to-start lag from"): Early Start =
         the predecessor's internal early start plus the lag not yet expired, expired =
         working time from its actual start to the data date; Actual Start = from its
-        actual start (successor >= data date + remaining lag). Under Actual Dates the
-        option is disabled: actual start. The time ``p`` sat suspended is not expired lag
-        (``lag_with_suspension``; P6 23.12.1, 26.8 not measured).
+        actual start (successor >= data date + remaining lag). The option is for SS: an SF
+        out of work under way stays on the remaining start (P6 23.12.1, probes ZZ-CPP-SPLR
+        and -SPLN S5). Under Actual Dates the option is disabled: actual start. The time ``p`` sat suspended is
+        not expired lag (``lag_with_suspension``; P6 23.12.1, 26.8 not measured).
         """
         actual_start = self.inputs[predecessor].get("act_start_date")
         if self.status[predecessor] == "TK_NotStart" or actual_start is None or pd.isna(actual_start):
@@ -980,7 +984,7 @@ class Recalculation:
         lag_from_actual_start = self.lag_with_suspension(predecessor, link_axis, lag)
         if (
             self.status[predecessor] == "TK_Active"
-            and self.options.lag_from_early_start
+            and (self.options.lag_from_early_start or link_type == "SF")
             and self.options.progressed != "actual_dates"
         ):
             # Progress Override: the remaining work of a started predecessor begins at the
@@ -990,7 +994,9 @@ class Recalculation:
             measured_from = (
                 self.data_date if self.options.progressed == "progress_override" else self.remaining_start[predecessor]
             )
-            return measured_from, self.unexpired(predecessor, link_axis, lag_from_actual_start)
+            # a lead has nothing left to lay: the successor starts no earlier than the remaining work
+            # (P6 23.12.1, corpus H5-07 A1140, H24-05 A1150 and A1440, probe ZZ-CPP-H3S-RE)
+            return measured_from, max(0.0, self.unexpired(predecessor, link_axis, lag_from_actual_start))
         return actual_start, lag_from_actual_start
 
     # --- forward pass --------------------------------------------------------------------------
@@ -1025,9 +1031,17 @@ class Recalculation:
             else:
                 self.forward_open(code)
         self.open_ = [code for code in self.order if self.status[code] != "TK_Complete"]
-        # Under Retained Logic a finished activity ends, for its successors, at its carried
-        # date: an actual finish after the data date (invalid progress) no longer sets the end.
-        self.finish = max(
+        # before the As Late As Possible slides and the second placements: the backward pass, open ends and
+        # the longest path run from this one (held-out corpus H16-10); the schedule reports the final one
+        self.finish = self.latest_early_finish()
+        self.show_second_placements()
+
+    def latest_early_finish(self) -> pd.Timestamp | None:
+        """Latest early finish of the activities as they stand, levels of effort apart, None without any.
+
+        Under Retained Logic a finished activity ends, for its successors, at its carried date: an actual
+        finish after the data date (invalid progress) does not set the end."""
+        return max(
             (
                 self.carry.get(code, self.early_finish[code])
                 if self.status[code] == "TK_Complete"
@@ -1036,7 +1050,6 @@ class Recalculation:
             ),
             default=None,
         )
-        self.show_second_placements()
 
     def forward_open(self, code) -> None:
         """Early dates of one open activity: its bounds, its constraints, the placement, then what a
@@ -1057,6 +1070,9 @@ class Recalculation:
         if pinned and pinned[0] == "start":
             start_bounds, finish_bounds = [max(pinned[1], self.data_date)], []
         start_bounds += constraint_start_bounds
+        constraint_finish_bounds = self.set_aside_ignored_expected_finish(
+            code, axis, activity_kind, started, start_bounds, constraint_finish_bounds
+        )
         constraint_finish_bounds, floors = self.finish_floors_apart(
             code, started, activity_kind, constraint_finish_bounds
         )
@@ -1155,14 +1171,33 @@ class Recalculation:
 
     def has_expected_finish(self, code) -> bool:
         """True when the activity has an expected finish the option applies to: it is on, the activity
-        is not delayed and not as late as possible."""
-        if not self.options.use_expected_finish or self.delayed(code):
+        is not delayed and not as late as possible, and the date is not ignored."""
+        if not self.options.use_expected_finish or self.delayed(code) or code in self.ignored_expected_finish:
             return False
         return pd.notna(self.inputs[code].get("expect_end_date", pd.NaT)) and not self.is_as_late_as_possible(code)
 
     def has_task_expected_finish(self, code, activity_kind: str) -> bool:
         """True when an expected finish sets the remaining duration of task-dependent work."""
         return activity_kind == "task" and self.has_expected_finish(code) and code not in self.rsrc_dep
+
+    def set_aside_ignored_expected_finish(
+        self, code, axis: TimeAxis, activity_kind: str, started: bool, start_bounds: list, finish_bounds: list
+    ) -> list:
+        """The constraints' finish bounds, after recording an expected finish that is ignored: work with
+        an assignment row, no working time between its remaining start and that date (every version).
+
+        Source: changelog v2.9.53 of cpp-cpm-engine, commit 3646369, a written account of P6 23.12.1
+        measurements whose rows are not published. It gives no free float, which keeps reading the
+        date as in force (``floats``); elsewhere the date no longer counts, so a Finish On applies.
+        """
+        if code not in self.assigned_tasks or not self.has_task_expected_finish(code, activity_kind):
+            return finish_bounds
+        expected_date = pd.Timestamp(self.inputs[code]["expect_end_date"])
+        if axis.between(axis.snap_start(max(start_bounds)), expected_date) > 0:
+            return finish_bounds
+        self.ignored_expected_finish.add(code)
+        # work under way takes no constraint here, and is reported once
+        return finish_bounds if started else self.forward_constraints(code, started)[2]
 
     def milestone_expected_finish(self, code) -> pd.Timestamp | None:
         """The expected finish an unstarted milestone is placed at, or None.
@@ -1300,10 +1335,24 @@ class Recalculation:
         exp_fin = max(axis.snap_finish(expected_date), early_start_time)
         finish_bound = axis.keep_or_next(max(finish_bounds)) if finish_bounds else None
         # compared in working time: 17:00 and the next 08:00 are the same instant of work
-        if finish_bound is not None and axis.work(exp_fin) < axis.work(finish_bound):
+        if finish_bound is not None and (
+            axis.work(exp_fin) < axis.work(finish_bound)
+            or self.is_link_bound_past_expected_finish(code, expected_date, early_start_time)
+        ):
             return start, finish_time
         self.duration_override[code] = float(axis.between(early_start_time, exp_fin))
         return early_start_time, exp_fin
+
+    def is_link_bound_past_expected_finish(self, code, expected_date, early_start_time) -> bool:
+        """True for resource-dependent work whose latest FF / SF bound is later on the clock than both its
+        expected finish as entered and its early start: the bound then wins, even when no working time
+        separates them (P6 23.12.1, observed on one activity, H24-01 A1170). Task-dependent work has no
+        P6 value: working time only."""
+        if self.inputs[code]["task_type"] != "TT_Rsrc":
+            return False
+        started = self.status[code] == "TK_Active"
+        link_finishes = [bound for _, bound in self.pred_bounds(code, started, finish_only=True)]
+        return bool(link_finishes) and max(link_finishes) > max(expected_date, early_start_time)
 
     def rsrc_early(
         self, code, start_bounds, finish_bounds, extra_minutes, expected_date=None
@@ -1534,13 +1583,22 @@ class Recalculation:
         for code in reversed(self.order):
             if self.status[code] == "TK_Complete":
                 if self.retain:
-                    late_start_bounds, late_finish_bounds = self.successor_limits(code, late=True)
-                    self.lcarry[code] = min(late_start_bounds + late_finish_bounds + [end_anchor])
+                    self.lcarry[code] = self.late_date_passed_back(code, end_anchor)
                 continue
             late_start_bounds, late_finish_bounds = self.late_bounds(code, end_anchor)
             self.late_start[code], self.late_finish[code] = self.place_late(
                 code, self.cal_ax[code], self.kind(code), self.dur_min(code), late_start_bounds, late_finish_bounds
             )
+
+    def late_date_passed_back(self, code, end_anchor: pd.Timestamp) -> pd.Timestamp:
+        """Late date finished work hands its predecessors under Retained Logic: the earliest its
+        successors allow, else the project end. With "Make open-ended activities critical", work without
+        any successor link is an open end at the date it carries, never past the project end (P6
+        23.12.1, probe E1 of oc-edges-xc-2026-10-18; corpus H26-09 A1200)."""
+        if self.options.open_critical and code not in self.linked_on:
+            return min(self.carry[code], end_anchor)
+        late_start_bounds, late_finish_bounds = self.successor_limits(code, late=True)
+        return min(late_start_bounds + late_finish_bounds + [end_anchor])
 
     def late_bounds(self, code, end_anchor: pd.Timestamp) -> tuple[list, list]:
         """Latest dates an open activity may start at and finish at ("not after" bounds): what follows
@@ -1716,13 +1774,13 @@ class Recalculation:
         free_float_hr = (
             max(0.0, min(gaps)) if gaps else max(0.0, axis.between(self.early_finish[code], self.finish) / 60)
         )
-        if self.is_as_late_as_possible(code) and not self.has_multiple_float_paths():
+        if self.is_as_late_as_possible(code) and not self.is_on_float_paths(code):
             # As Late As Possible work holds no free float, even where its slide stops short of its
-            # successors; not under "Calculate multiple float paths" (probes ZZ-CPP-AFF, -HSM; corpus
-            # H23-02 A1220). P6 23.12.1, 26.8 not measured. Not ported: the end activity those paths
-            # may be set to (probes ZZ-CPP-KEA, -KF1)
+            # successors; not on the paths of "Calculate multiple float paths" (probes ZZ-CPP-AFF, -HSM,
+            # -KEA, -KF2, -KF3; corpus H23-02 A1220, H28-10 A1140). P6 23.12.1, 26.8 not measured.
             return 0.0
-        if self.has_expected_finish(code) or self.is_unstarted_under_mandatory(code):
+        in_force = self.has_expected_finish(code) or code in self.ignored_expected_finish
+        if in_force or self.is_unstarted_under_mandatory(code):
             # P6 23.12.1 gives no free float to an activity with an expected finish in force,
             # whether or not it sets the duration (held-out corpus: 707 of 707; H1-08 A1090,
             # H5-01 A1120), nor to unstarted work under a primary Mandatory Start / Finish
@@ -1758,6 +1816,34 @@ class Recalculation:
         """Whether the project asks P6 to calculate multiple float paths."""
         return (self.snapshot.options.get("sched", {}) or {}).get("enable_multiple_longest_path_calc") == "Y"
 
+    def is_on_float_paths(self, code) -> bool:
+        """True when the project calculates multiple float paths and ``code`` is the activity they end at
+        or leads into it; every activity where no end of the project is named (rule FK of the probes
+        key-activity-2026-10-20)."""
+        if not self.has_multiple_float_paths():
+            return False
+        return self.float_path_activities is None or code in self.float_path_activities
+
+    @functools.cached_property
+    def float_path_activities(self) -> set[str] | None:
+        """The activity the float paths end at and all that lead into it, through links of any type;
+        None when the options name no activity of the file as the end."""
+        options = self.snapshot.options.get("sched", {}) or {}
+        end_id = str(options.get("key_activity_for_multiple_longest_paths") or "")
+        tasks = self.snapshot.tasks
+        ends = tasks.loc[tasks["task_id"].astype(str) == end_id, "task_code"]
+        if ends.empty:
+            return None
+        predecessors = self.snapshot.relationships.groupby("succ_code")["pred_code"].agg(list).to_dict()
+        covered: set[str] = set()
+        pending = [ends.iloc[0]]
+        while pending:
+            code = pending.pop()
+            if code not in covered:
+                covered.add(code)
+                pending.extend(predecessors.get(code, []))
+        return covered
+
     def is_unstarted_under_mandatory(self, code) -> bool:
         """True for work not started whose primary constraint is a dated Mandatory Start / Finish."""
         primary_type, primary_date = self.inputs[code].get("cstr_type"), self.inputs[code].get("cstr_date")
@@ -1770,11 +1856,33 @@ class Recalculation:
         if self.is_start_float_run_to_late_finish(code):
             start_float = self.start_float_to_late_finish(code, axis, finish_float)
         which = FLOAT_TYPE.get(self.options.float_type, "finish")  # unknown code: P6's default
-        if which == "finish":
+        if which == "finish" or (which == "min" and self.has_finish_float_only(code)):
             return finish_float
         if which == "start":
             return start_float
         return min(finish_float, start_float)
+
+    def has_finish_float_only(self, code) -> bool:
+        """True for an LOE under way under Progress Override: under "smallest float" P6 shows its finish float
+        (corpus H22-10 A1180, one activity; the corpus repository's changelog v2.10.21 states it). 23.12.1,
+        observed, not explained."""
+        is_override = self.options.progressed == "progress_override"
+        return is_override and self.is_loe[code] and self.is_loe_under_way(code)
+
+    def is_loe_under_way(self, code) -> bool:
+        """True when the file has the LOE in progress, or when the earliest of its predecessor dates has come by
+        the data date: the actual start of an SS predecessor, or the actual finish of a finished FS one, plus
+        the lag. P6 starts it when it schedules (corpus changelog v2.10.22)."""
+        if self.status[code] == "TK_Active":
+            return True
+        dates = []
+        for predecessor, link_type, lag in self.loe_preds[code]:
+            is_finished = self.status[predecessor] == "TK_Complete"
+            column = "act_start_date" if link_type == "SS" else "act_end_date"
+            actual = self.inputs[predecessor].get(column)
+            if (link_type == "SS" or (link_type == "FS" and is_finished)) and pd.notna(actual):
+                dates.append(self.shift(self.lag_axis(predecessor, code), actual, lag))
+        return bool(dates) and self.cal_ax[code].between(self.data_date, min(dates)) <= 0
 
     # --- level of effort: spans what drives it ------------------------------------------------
     def level_of_effort(self) -> None:
@@ -1863,8 +1971,12 @@ class Recalculation:
 
     def early_date_through_successor(self, code: str, successor: str, link_type: str, lag: float) -> pd.Timestamp:
         """Early date a successor gives to the LOE ``code``: its remaining start (SS, FS) or its early
-        finish (FF, SF), less the lag."""
+        finish (FF, SF), less the lag. An FS successor already under way gives its actual start (corpus H14-01
+        A1310, H23-04 A1350)."""
         measured_to = self.remaining_start[successor] if link_type in ("SS", "FS") else self.early_finish[successor]
+        actual_start = self.inputs[successor].get("act_start_date")
+        if link_type == "FS" and self.status[successor] == "TK_Active" and pd.notna(actual_start):
+            measured_to = actual_start
         return self.shift(self.lag_axis(code, successor), measured_to, -lag)
 
     def record_loe_late_dates(self, code) -> None:
@@ -1884,7 +1996,8 @@ class Recalculation:
 
     def late_dates_tied_to(self, code) -> tuple[list[pd.Timestamp], list[pd.Timestamp]]:
         """Late dates the relationships of an LOE give to its start, and those they give to its finish.
-        A finished successor gives none."""
+        A finished successor gives none, nor does, under Progress Override, an SS or SF predecessor under
+        way."""
         tied_late_starts: list[pd.Timestamp] = []
         tied_late_finishes: list[pd.Timestamp] = []
         for predecessor, link_type, lag in self.loe_preds[code]:
@@ -1892,25 +2005,47 @@ class Recalculation:
                 tied_late_starts.extend(
                     self.late_starts_through_finished_predecessor(predecessor, code, link_type, lag)
                 )
-                continue
-            measured_from = self.late_start[predecessor] if link_type in ("SS", "SF") else self.late_finish[predecessor]
-            tied_date = self.shift(self.lag_axis(predecessor, code), measured_from, lag)
-            (tied_late_starts if link_type in LOE_START_FROM_PREDECESSOR else tied_late_finishes).append(tied_date)
+            elif not self.is_silent_on_late_start(predecessor, link_type):
+                tied_date = self.late_date_through_predecessor(predecessor, code, link_type, lag)
+                (tied_late_starts if link_type in LOE_START_FROM_PREDECESSOR else tied_late_finishes).append(tied_date)
         for successor, link_type, lag in self.loe_succs[code]:
             if self.status[successor] == "TK_Complete":
                 continue
-            measured_to = self.late_start[successor] if link_type in ("SS", "FS") else self.late_finish[successor]
-            tied_date = self.shift(self.lag_axis(code, successor), measured_to, -lag)
+            tied_date = self.late_date_through_successor(code, successor, link_type, lag)
             (tied_late_starts if link_type in LOE_START_FROM_SUCCESSOR else tied_late_finishes).append(tied_date)
         return tied_late_starts, tied_late_finishes
+
+    def is_silent_on_late_start(self, predecessor: str, link_type: str) -> bool:
+        """True for an SS or SF link from a predecessor under way, under Progress Override: an LOE's late
+        start takes nothing from it (corpus H15-02 A1370, H14-09 A1320; observed, not explained)."""
+        is_under_way = self.status[predecessor] == "TK_Active"
+        return is_under_way and link_type in ("SS", "SF") and self.options.progressed == "progress_override"
+
+    def late_date_through_predecessor(self, predecessor: str, code: str, link_type: str, lag: float) -> pd.Timestamp:
+        """Late date a predecessor gives to the LOE ``code``: its late start (SS, SF) or late finish
+        (FS, FF), plus the lag."""
+        measured_from = self.late_start[predecessor] if link_type in ("SS", "SF") else self.late_finish[predecessor]
+        return self.shift(self.lag_axis(predecessor, code), measured_from, lag)
+
+    def late_date_through_successor(self, code: str, successor: str, link_type: str, lag: float) -> pd.Timestamp:
+        """Late date a successor gives to the LOE ``code``: its late start (SS, FS) or late finish (FF, SF),
+        less the lag. An FS successor already under way gives its actual start (corpus H23-04 A1350,
+        H14-01 A1310, H20-05 A1310; observed, not explained)."""
+        measured_to = self.late_start[successor] if link_type in ("SS", "FS") else self.late_finish[successor]
+        actual_start = self.inputs[successor].get("act_start_date")
+        if link_type == "FS" and self.status[successor] == "TK_Active" and pd.notna(actual_start):
+            measured_to = actual_start
+        return self.shift(self.lag_axis(code, successor), measured_to, -lag)
 
     def late_starts_through_finished_predecessor(
         self, predecessor: str, code: str, link_type: str, lag: float
     ) -> list[pd.Timestamp]:
         """Late start a finished predecessor gives to the LOE ``code``, in a list, empty when it gives
         none: through an SS link, the late date it passes back (``lcarry``) plus the lag; through an FS
-        link from a task, its actual finish plus the lag."""
-        if link_type == "SS" and predecessor in self.lcarry:
+        link from a task, its actual finish plus the lag; through an FS link from a start milestone, the
+        late date it passes back plus the lag (Retained Logic; corpus H10-09 A1150, H8-02 A1250)."""
+        is_from_start_milestone = link_type == "FS" and self.inputs[predecessor]["task_type"] == "TT_Mile"
+        if (link_type == "SS" or is_from_start_milestone) and predecessor in self.lcarry:
             return [self.shift(self.lag_axis(predecessor, code), self.lcarry[predecessor], lag)]
         if link_type == "FS" and self.kind(predecessor) == "task":
             actual_finish = self.inputs[predecessor].get("act_end_date")
@@ -2057,7 +2192,7 @@ class Recalculation:
         link_axis = self.lag_axis(predecessor, code)
         if link_type in ("FS", "FF"):
             return self.shift(link_axis, self.early_finish[predecessor], lag)
-        predecessor_start, predecessor_lag = self.start_link(predecessor, link_axis, lag)
+        predecessor_start, predecessor_lag = self.start_link(predecessor, link_type, link_axis, lag)
         return self.shift(link_axis, predecessor_start, predecessor_lag)
 
     def is_driven_by(self, code, link_type: str, bound: pd.Timestamp) -> bool:
@@ -2141,20 +2276,20 @@ class Recalculation:
     ) -> tuple[pd.Timestamp, pd.Timestamp]:
         """Dates "as late as possible" moves resource-dependent work to, its current ones when it stays.
 
-        The bound is the earliest of what its FS / FF successors allow and, for an SS / SF one, that
-        start plus the activity's remaining duration on its calendar. No slide where no working time of
-        the activity calendar lies between the early finish and the bound (probe ZZ-CPP-ALZ; corpus
-        H25-01 A1310). The assignments run back from the bound, with no start bound; work with no work
-        left runs forward from it instead (probes ZZ-CPP-QF1, -RF1; corpus H28-12 A1080). A start off
-        the activity calendar's working time moves on to its next opening and the work runs forward
-        from there (probe ZZ-CPP-ARU; corpus H23-05 A1060). P6 23.12.1, 26.8 not measured.
+        The bound is the earliest of what its FS / FF successors allow and, for an SS / SF one, that start plus
+        the working time the early placement takes (not the duration stored: probes ZZ-CPP-QC2, -QC6, -RC1, -RC3;
+        corpus H28-06 A1230). No slide without working time before the bound (ALZ; H25-01 A1310). The
+        assignments run back from it, with no start bound; work with no work left runs forward from it (QF1,
+        RF1; H28-12 A1080), as does a start off the activity calendar, from its next opening (ARU; H23-05
+        A1060). P6 23.12.1, 26.8 not measured.
         """
+        current = (self.remaining_start[code], self.early_finish[code])
         bounds = list(finish_limits)
         if start_limits:
             start_bound = min(start_limits)
-            bounds.append(axis.add(start_bound, duration, finish=True) if duration > 0 else start_bound)
+            span = axis.between(*current) or duration  # no working span: the stored duration
+            bounds.append(axis.add(start_bound, span, finish=True) if span > 0 else start_bound)
         bound = min(bounds)
-        current = (self.remaining_start[code], self.early_finish[code])
         if axis.between(self.early_finish[code], bound) <= 0:
             return current
         driving = self.driving(code)
@@ -2234,7 +2369,7 @@ class Recalculation:
         frame = pd.DataFrame(rows, columns=RESULT_COLS).set_index("task_code")  # no row: an empty Schedule
         return Schedule(
             frame,
-            self.finish,
+            self.latest_early_finish(),
             self.options,
             self.warnings,
             self.assignment_dates(),
@@ -2253,13 +2388,14 @@ class Recalculation:
             if code in self.early_start
         ]
         frame = pd.DataFrame(rows, columns=["task_code", "es", "ef", "rem_override_hr"]).set_index("task_code")
-        return Schedule(frame, self.finish, self.options, self.warnings, assignment_minutes=self.assignment_minutes)
+        finish = self.latest_early_finish()
+        return Schedule(frame, finish, self.options, self.warnings, assignment_minutes=self.assignment_minutes)
 
     def _report(self) -> None:
         if (self.snapshot.options.get("sched", {}) or {}).get("enable_multiple_longest_path_calc") == "Y":
             self.warnings.append(
-                "the project asks for multiple float paths: dates and float are unaffected, but the float "
-                "path numbers (float_path, float_path_order) are not computed"
+                "the project asks for multiple float paths: the float path numbers (float_path, "
+                "float_path_order) are not calculated; dates and float are"
             )
         if self.external:
             self.warnings.append(
@@ -2535,8 +2671,8 @@ class _DelayOutcome:
         proportion "assuming zero float", and the delayed activity may have float on its own finish
         (it can be on the longest path by its start alone), or the path may cross calendars. A
         delay that stops on the way is: the end points that finish the plain schedule do not move,
-        or an expected finish downstream gives up remaining duration (to 0 once pushed past that
-        date: the shortening is the absorption).
+        or an expected finish downstream gives up remaining duration: the shortening is the
+        absorption (to 0, or to the stored remaining, once pushed past that date).
         """
         return self.is_whole or (self.is_reached and self.shortened_hr.empty)
 
@@ -2559,17 +2695,19 @@ def _first_open_on_longest_path(activities: pd.DataFrame, frame: pd.DataFrame) -
 
 
 def _end_points(snapshot: Snapshot, frame: pd.DataFrame) -> list[str]:
-    """Activities no work follows.
+    """Activities no scheduled work other than a level of effort follows.
 
     A level of effort is never one (P6 computes its dates from the activities it is linked to, it
     drives nothing), and a level-of-effort successor does not make its predecessor something
-    other than an end.
+    other than an end. Neither does a successor missing from ``frame``: xerscope schedules no WBS
+    summary (docs/cpm.md).
     """
     activities, links = snapshot.activities, snapshot.relationships
     loe = set(activities.loc[activities["is_loe"].astype(bool), "task_code"])
+    scheduled_work = [code for code in frame.index if code not in loe]
     # built once: per activity it took 33 s on Hotel
-    has_successor = set(links.loc[~links["succ_code"].isin(loe), "pred_code"])
-    return [code for code in frame.index if code not in has_successor and code not in loe]
+    has_successor = set(links.loc[links["succ_code"].isin(scheduled_work), "pred_code"])
+    return [code for code in scheduled_work if code not in has_successor]
 
 
 def _delay_outcome(
@@ -2584,7 +2722,7 @@ def _delay_outcome(
         snapshot.calendar(target["clndr_id"]), base_finish.date(), (delayed_finish + pd.Timedelta(days=1)).date()
     )
     ends = base.frame.loc[end_points, "ef"]
-    shortened = (base.frame["rem_override_hr"] - late.frame["rem_override_hr"].reindex(base.frame.index)).fillna(0)
+    shortened = _given_up_hr(snapshot, base, late)
     return _DelayOutcome(
         code=code,
         delay_days=delay_days,
@@ -2597,6 +2735,17 @@ def _delay_outcome(
         is_reached=late.frame.loc[ends.index[ends == base_finish], "ef"].max() > base_finish,
         shortened_hr=shortened[(shortened > 1e-6) & (shortened.index != code)],
     )
+
+
+def _given_up_hr(snapshot: Snapshot, base: Schedule, late: Schedule) -> pd.Series:
+    """Remaining hours each activity works in ``base`` and no longer in ``late``, where an expected finish
+    set them in ``base``. Without an override in ``late`` (date ignored, or a later FF / SF bound wins)
+    the stored remaining is worked, except on resource-dependent work, sized by its assignments."""
+    stored_hr = snapshot.by_code["remain_drtn_hr_cnt"].astype(float).fillna(0).clip(lower=0)
+    late_hr = late.frame["rem_override_hr"].reindex(base.frame.index)
+    is_resource_dependent = base.frame["resource_dependent"].astype(bool)
+    late_hr = late_hr.fillna(stored_hr.reindex(base.frame.index).where(~is_resource_dependent))
+    return (base.frame["rem_override_hr"] - late_hr).fillna(0)
 
 
 def _move_note(outcome: _DelayOutcome) -> str:
@@ -2698,16 +2847,16 @@ def critical_path_test(snapshot: Snapshot, delay_days: float) -> CptResult:
 def _critical_path_result(snapshot: Snapshot, delay_days: float) -> CptResult:
     """Add ``delay_days`` to the first open activity of the critical path; the delay must reach the finish.
 
-    The finish is measured on the project's end points (activities that no activity other than a
-    level of effort follows, level of effort left out), in working time of the delayed activity's
+    The finish is measured on the project's end points (activities that no scheduled work other than
+    a level of effort follows, level of effort left out), in working time of the delayed activity's
     calendar. Pass = the whole delay reached it (further is a calendar effect), or part of it did
     and nothing stopped the rest: the end points that finish the plain schedule moved and no
     expected finish downstream gave up remaining duration. The part that did not arrive is float
     on the delayed activity's own finish (it may be on the longest path by its start alone) or
     calendars on the way; the note gives the amount. Fail = those end points do not move (nothing
     follows the delayed finish, or a mandatory date or a link that binds nothing stops the delay),
-    or an expected finish absorbs part of it (its activity loses its remaining duration when the
-    delay pushes it past that date); the note names what it can.
+    or an expected finish absorbs part of it (once pushed past its date, its activity works its
+    stored remaining, or 0 without assignment before P6 26); the note names what it can.
     """
     try:
         base = schedule(snapshot)

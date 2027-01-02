@@ -303,7 +303,10 @@ activity's own finish moved (a date that holds it in place leaves both moves at 
 gives both readings (hand case:
 a week off in the delayed activity's calendar between its finish and the project's reads +595 wd for a
 +600 delay that fully reached the finish). The other activities keep their expected finishes, so an expected finish downstream absorbs the slip (its activity's
-remaining duration is cut, to 0 once pushed past that date, as P6 does with the option on): the test
+remaining duration is cut; once pushed past that date it is 0 on work without assignment in a file exported
+before P6 26, and the stored remaining otherwise, assigned work included; a later FF / SF bound that takes
+over from the date also leaves the stored remaining; a shortening of resource-dependent work, which lasts what
+its assignments give, is not measured): the test
 fails and names it with the working days absorbed, as it names a mandatory date. The pamphlet's second criterion, "completion date shows
 negative total float", adds no pass: with a Must Finish By the float of the end is `MFB - EF_end`,
 which falls by exactly what the finish moves (+16 h to -64 h for a +80 h slip), and a Mandatory Finish

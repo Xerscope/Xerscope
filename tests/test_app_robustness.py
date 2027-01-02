@@ -1,6 +1,7 @@
 """The app under inputs that change between reruns or come from a crafted file: no page crashes,
 and what it shows stays true to the files read."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,17 @@ def app(sample_dir, monkeypatch):
 
 def _ok(at):
     assert not at.exception, [e.value for e in at.exception]
+
+
+@pytest.mark.oracle("property")
+def test_a_page_run_again_adds_nothing_to_the_import_path(app):
+    """Streamlit runs the script at each interaction, in one process for all the sessions: an entry
+    added per run slows every later import and is never freed."""
+    before = list(sys.path)
+    app.run()
+    app.run()
+    _ok(app)
+    assert sys.path == before
 
 
 def test_export_offers_a_new_extract_once_a_baseline_file_is_chosen(app, sample_dir):

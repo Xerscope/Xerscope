@@ -124,6 +124,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- App: a page run no longer adds an entry to Python's import path. The list grew at each interaction, for every
+  session, until the app was restarted, and slowed the imports that followed.
 - Report: the texts typed for one project are not shown in the report of another loaded in the same session, where
   they printed, names included, even with Anonymous exports on.
 - PPC: a committed milestone deleted since is no longer counted as missed under "Milestones committed"; the count
@@ -207,6 +209,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   fell back to the page (WCAG 2.2 SC 3.2.2).
 - Trace Logic: a relationship whose driving flag is not known (an update that cannot be scheduled, a level of effort's
   relationship) says so. It was written "not driving: another relationship sets the dates".
+- An expected finish that leaves no working time after the remaining start no longer empties an
+  activity that has a resource assignment: its remaining duration is kept. Source: a published
+  written account of P6 23.12.1 measurements (cpp-cpm-engine changelog v2.9.53), rows not
+  published; not a P6 reading of this project.
+- DCMA-12 critical path test: an expected finish downstream that the delayed schedule no longer
+  applies counts as absorbing the slip it had given, in place of passing unseen: pushed past it (on
+  assigned work or in an export of P6 26 and later), or overtaken by a later FF / SF bound (with or
+  without assignment, every version). Resource-dependent work is not concerned.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.
@@ -307,6 +317,33 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   starts, else the new one is named with `-1` and the public address is lost until it is renamed.
 - IT deployment guides: the flow matrix of option C lists the pull of the session store's image from Docker Hub.
 - User guides: which baseline of a P6 XML export `check`, `report` and `pv-compare` read with `--baseline`.
+- The critical path test (DCMA-12, 06A401a) no longer stops with an error, nor reads the finish too early, when the
+  last activities are followed only by a WBS summary.
+- A lead (negative SS or SF lag) out of work under way no longer starts its successor before the remaining work,
+  where the lag is counted from the Early Start (SS), and for an SF link: P6 Professional 23.12.1 and MPXJ start it
+  at the predecessor's remaining start. An SS lag from the Actual Start and Actual Dates are unchanged. In Delay by
+  code, an early start behind such an SS link, or an early finish behind such an SF link, can now be read under
+  another value (docs/formulas.md 5.4).
+- An SF link out of work under way no longer follows the option "Calculate start-to-start lag from", and on
+  resource-dependent work a link that holds the finish past the expected finish wins even when only non-working
+  time separates them, as in P6 Professional 23.12.1.
+- Under Progress Override, an SF link out of work under way bounds the finish of its successor again, from the
+  data date plus the lag not yet elapsed, as P6 Professional 23.12.1 does.
+- With start-to-start lag calculated from the Actual Start, two finished activities in a row no longer hand an
+  earlier activity's date to what follows, as in P6 Professional 23.12.1.
+- Resource-dependent work As Late As Possible no longer slides past a start-to-start successor when its stored
+  duration is longer than the time its resources take.
+- In projects that calculate multiple float paths up to a chosen activity, As Late As Possible work outside those
+  paths shows no free float, as in P6 Professional 23.12.1.
+- With "Make open-ended activities critical" and Retained Logic, work that precedes a finished activity without
+  successor has the total float of P6 Professional 23.12.1: that activity counts as an open end.
+- The dates and total float of a level of effort tied to work under way are those of P6 Professional 23.12.1:
+  an FS successor already started counts from its actual start; under Progress Override a predecessor under way
+  gives no late start.
+- A level of effort behind a finished start milestone, or under way with "smallest float" under Progress
+  Override, has the late start and total float of P6 Professional 23.12.1.
+- The recalculated project finish is the latest early finish of the activities, As Late As Possible work
+  included: Integrity and the delay pages no longer show a gap with P6 on a schedule whose dates all agree.
 
 ### Security
 

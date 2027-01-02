@@ -841,8 +841,8 @@ The critical path test proceeds in this order:
    added to the remaining duration, the expected finish of the delayed activity is dropped, and the
    update is recalculated again.
 5. The finish is the latest early finish of the end points, before and after. An end point is an
-   activity of the recalculation that no activity other than a level of effort follows; a level of
-   effort is never one.
+   activity of the recalculation that no scheduled work other than a level of effort follows; a WBS
+   summary is not scheduled. A level of effort is never one.
 6. The shift is the working hours between the two finishes on the delayed activity's calendar.
 7. The test passes when the shift is at least the delay, or when the finish moved at least as far
    as the delayed activity's own finish did. It also passes when part of the delay arrived, the end
@@ -1179,7 +1179,8 @@ flowchart TD
   calendar and each lag on the calendar the scheduling options designate. The total float `tf_hr`
   is the working hours of the activity's calendar from early finish to late finish, or the start
   float, or the smaller of the two, as the option **Compute Total Float as** says. The project
-  finish is the latest early finish. `longest_path` flags the activities not complete whose early
+  finish shown is the latest early finish once every date is final; the backward pass and
+  `longest_path` run from the latest early finish before the As Late As Possible slides. `longest_path` flags the activities not complete whose early
   finish is the project finish, then every activity reached from them going back through the
   driving relationships. When only milestones finish the project, an activity with no working
   minute of its calendar between its early finish and the project finish starts the trace too. A

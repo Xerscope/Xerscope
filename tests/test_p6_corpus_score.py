@@ -13,6 +13,7 @@ early one and every float is 0 h.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -91,3 +92,23 @@ def test_a_wbs_summary_activity_is_left_out_by_name(tmp_path):
     assert "W" not in set(score["task_code"])
     assert len(score) == 18
     assert score["agree"].all()
+
+
+@pytest.mark.parametrize(
+    ("record", "end_id"),
+    [({"float_path_end": "B"}, "2"), ({"float_path_end": None}, ""), ({}, "77")],
+    ids=["an activity code", "none held", "not recorded"],
+)
+def test_the_end_of_the_float_paths_p6_held_is_laid_over_the_case(tmp_path, record, end_id):
+    """The options of the file name an id of another database (77): P6's record replaces it with the id of the
+    activity it held, or empties it; a record that says nothing leaves it."""
+    from xerscope.verify.p6_corpus import _apply_p6_import
+    from xerscope.xer import read_xer
+
+    path = tmp_path / "case.xer"
+    tasks = [todo("A", **hours(8)), todo("B", **hours(8))]
+    path.write_text(xer_text(tasks, sched={"key_activity_for_multiple_longest_paths": "77"}), encoding="cp1252")
+    (tmp_path / "case.json").write_text(json.dumps(record), encoding="utf-8")
+    raw = read_xer(path)
+    _apply_p6_import(raw, tmp_path / "case.json")
+    assert list(raw.tables["SCHEDOPTIONS"]["key_activity_for_multiple_longest_paths"]) == [end_id]

@@ -245,9 +245,15 @@ les éléments suivants :
 - As Late As Possible (au plus tard), Level of Effort (niveau d'effort), les extrémités ouvertes,
   Must Finish By et le Longest Path (chemin le plus long).
 
-Une règle dépend de la version de P6 qui a exporté le fichier. Une date Expected Finish antérieure
-au début au plus tôt ramène la durée restante à 0 pour un export d'une version inférieure à 26. À
-partir de la version 26, la durée restante enregistrée est conservée.
+Une règle dépend de la version de P6 qui a exporté le fichier. Sur une activité sans affectation de
+ressource, une date Expected Finish antérieure au début au plus tôt ramène la durée restante à 0
+pour un export d'une version inférieure à 26. À partir de la version 26, la durée restante
+enregistrée est conservée. Sur une activité avec une affectation de ressource, une date Expected
+Finish qui ne laisse aucun temps ouvré après le début restant est ignorée dans toutes les versions
+et la durée restante est conservée. Cette dernière règle repose sur un compte rendu écrit et publié de mesures sur P6 23.12.1
+dont les données ne sont pas publiées, et non sur un relevé P6 fait pour xerscope. Pour la
+confirmer, calculer dans P6 une activité avec affectation et une sans, chacune avec une date
+Expected Finish antérieure à la Data Date.
 
 La comparaison porte sur chaque activité qui n'est ni terminée ni de type Level of Effort. Pour
 chacune, elle lit les dates au plus tôt et au plus tard enregistrées, le Total Float (marge totale)
@@ -1701,7 +1707,7 @@ les travaux ouverts dans [docs/backlog.md](backlog.md) (en anglais).
 ### Ce que xerscope ne modélise pas
 
 Le recalcul ne modélise ni le nivellement des ressources, ni les Multiple Float Paths (chemins de
-Float multiples ; les dates et le Float ne sont pas affectés, mais les numéros de Float Path ne sont
+Float multiples ; les dates et le Float sont calculés, mais les numéros de Float Path ne sont
 pas calculés), ni les relations vers des projets qui ne sont pas dans le fichier. Un fichier qui les
 utilise peut présenter des différences qui ne sont pas des erreurs du fichier. `recalc` et la page
 **Debug** avertissent quand un fichier semble nivelé. Une période de travail qui franchit minuit ne
@@ -1709,7 +1715,7 @@ compte aucun travail, avec une note.
 
 Que le résultat soit égal à celui de P6, le code ne le prouve pas. Cette égalité est mesurée par
 rapport à des plannings calculés par P6 Professional 23.12.1, avec un plancher par jeu de référence
-que les tests imposent. Le plancher le plus bas est de 99,0 % des valeurs enregistrées reproduites.
+que les tests imposent. Le plancher le plus bas est de 99,9 % des valeurs enregistrées reproduites.
 Pour les conventions qu'aucun fichier de référence ne tranche, consultez
 [docs/cpm.md](cpm.md#conventions-no-reference-file-settles) (en anglais).
 

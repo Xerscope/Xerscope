@@ -326,9 +326,9 @@ not complete, not LOE, not milestone activities on the recalculated longest path
 `remaining_start` (ties: lowest `task_code`); none → fail. Delay = `slip_days × hours_per_day`
 of that activity (600 wd in dcma.toml and decm.toml), added to its remaining duration (its
 expected finish dropped, `schedule(extra_hours=..., base=...)`); the schedule is recalculated.
-Finish = max early finish over the end points (activities no non-LOE activity follows, LOE left
-out), before and after. Shift = working hours between the two finishes on the delayed activity's
-calendar. Pass when the whole delay arrived (`shift >= delay − 1e-6 h`, or the finish moved at
+Finish = max early finish over the end points (activities no scheduled work other than a level of
+effort follows; a WBS summary is not scheduled; LOE left out), before and after. Shift = working
+hours between the two finishes on the delayed activity's calendar. Pass when the whole delay arrived (`shift >= delay − 1e-6 h`, or the finish moved at
 least as many calendar days as the delayed activity's own finish, that own finish having moved),
 or when part of it arrived with
 nothing stopping the rest (the end points that finish the plain schedule moved and no expected
@@ -851,6 +851,10 @@ Limits:
 - On a project complete before the status date, the recalculated finish of the half-step is the status
   date, so the days between the last actual finish and it are not attributed.
 - A lead is counted on the calendar of the link's lag: with two calendars a gain can be off by their difference.
+- An early start behind an SS link out of work under way, its lag counted from the Early Start, or an early finish
+  behind an SF link out of work under way, cannot always be put back: a lead lays at most the lag not yet elapsed
+  (docs/cpm.md). What is left is read as a shorter duration of the same activity, and what follows can be read as
+  early by itself, so the gain of its value is understated or goes to the value of the follower.
 - The engine's own limits (5.1, `engine_gap_wd`) apply. No P6 output exists for this reading.
 
 Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-start late and early,

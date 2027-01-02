@@ -51,24 +51,27 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 ## CPM: where the engine still differs from P6 23.12
 
 Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.9 %
-identical (79 differ).
+identical (12 differ).
 
 - [ ] **Inferred day of 17 to 23 h**: a calendar without a work week gets one period from 08:00 of `day_hr_cnt`
       hours, cut at midnight, so 17 to 23 h/day give 16 h. No source says how P6 lays such a day out.
-- [ ] **Resource-dependent work**: 99.8 % of its 12,858 values (`cpm.py rsrc_early`,
-      `place_late`, `analysis/schedule/resource_placement.py`). What differs lies mostly in H30 and H29,
-      early dates and total float (H24-01 A1170, started, Retained Logic, FT_Min; H26-09 A1200).
-- [ ] **Task-dependent work**: 99.9 % of its 41,868 values; the differences gather in H24
-      (H24-01 A1110, H24-05 A1150 and A1440), then H14, H5 and H23, mostly late dates and total
-      float. The deciding factor is not found.
-- [ ] **Expected finish that leaves no working time, on work with assignments** (`cpm.py
-      expected_finish`): for a file exported before P6 26, xerscope brings the remaining
-      duration of task-dependent work to 0, with assignments or without. MPXJ keeps the remaining
-      duration, and the corpus repository reports the same of P6 23.12.1 on assigned work (its
-      CHANGELOG v2.9.53 at the pinned commit; the P6 rows are not published). No row of the
-      held-out corpus or of its probes tells the two readings apart, and Oracle's help does not
-      say. A P6 schedule of an assigned and an unassigned activity, each with an expected finish
-      before the data date, would settle it.
+- [ ] **The 12 values that differ** are named in `KNOWN_DIFFERENCES` of `tests/test_p6_heldout.py`. 8 are on
+      resource-dependent work (`cpm.py rsrc_early`, `place_late`, `analysis/schedule/resource_placement.py`; H27, H29
+      and H30: 7 total floats, 1 early start). 4 are on two activities of task-dependent work: H6-07 A1010
+      (early start) and H28-12 A1230 (work waiting for its resume date, with an expected finish: one witness).
+      The deciding factor is not found.
+- [ ] **Expected finish that leaves no working time** (`cpm.py
+      set_aside_ignored_expected_finish`): work with a resource assignment ignores it, on the
+      written account of the corpus author (cpp-cpm-engine changelog v2.9.53, commit 3646369:
+      P6 23.12.1 measurements, rows not published). No held-out or probe row tells the two
+      readings apart. To measure: one assigned and one unassigned activity, each with an
+      expected finish before the data date, under P6 23.12 (confirms the rule) and under 26.8
+      (unassigned work there follows the project exports); the free float of the assigned one,
+      and whether a Finish On or a Mandatory Finish then applies, as xerscope reads it.
+- [ ] **Critical path test, shortening of resource-dependent work** (`cpm.py _given_up_hr`): work
+      sized by its assignments is counted as giving up remaining duration only when an expected
+      finish sets it in both the plain and the delayed schedule. Once the delayed one no longer
+      applies the date, nothing is counted: the stored remaining is not what such work lasts.
 - [ ] **Start constraint on resource-dependent work under P6 26.8** (`cpm.py
       resource_pin_finish`): the rule is observed on P6 23.12.1 and applied to every version;
       26.8 is not measured. Smallest reading: the probe ZZ-CPP-QE4 after F9 in 26.8, where R's
@@ -78,10 +81,27 @@ identical (79 differ).
       (`cpm.py assignment_of`), the suspension still counts as elapsed. P6 26.8 is measured on no
       shape of this rule. A P6 schedule of each, with the early dates that follow the lag, would
       settle them.
-- [ ] **Total float under FT_Start, FT_Total and FT_Min**: 8 activities have P6's four dates
-      and another total float. 7 are resource-dependent, under FT_Start (H27-04 A1220, H29-03
+- [ ] **SS lead out of held work under Actual Start or Actual Dates** (`cpm.py start_link`): xerscope takes the
+      lead from the actual start, so the successor can start before the predecessor's remaining work. Corpus
+      H7-03 A1070 agrees for a successor already started, under Actual Start. No P6 row holds one not started,
+      or Actual Dates. Smallest reading: P started, its remaining work held after the data date by an
+      unfinished FS predecessor, P -SS -8 h-> S not started; after F9 with each of the two settings, the early
+      start of S is the data date (xerscope) or the remaining start of P.
+- [ ] **SF out of work under way under Progress Override** (`cpm.py pred_bounds`): read on one probe activity of
+      P6 23.12.1 (ZZ-CPP-SPLO S5). The same pair after F9 in 26.8 would confirm it.
+- [ ] **Delay by code, early start behind an SS or SF out of work under way** (`delay_by_code.py _with_leads`):
+      the lead replayed lays at most the lag not yet elapsed, so the gain is read as duration, or under the value
+      of an activity that follows (docs/formulas.md 5.4). Taking the lead from a milestone at the remaining start
+      does not do: what follows the activity led is then no longer held by its remaining work, or by its open
+      predecessor, and is charged a delay it does not have. It needs another way to put an early start back
+      (ADR-0033); no P6 reading is involved.
+- [ ] **Longest path when As Late As Possible work ends last** (`cpm.py longest_path`): it starts from the finish
+      before the slides, and on corpus H10-10 it is empty. A P6 schedule of such a project, its Longest Path
+      filter read, would settle it.
+- [ ] **Total float under FT_Start, FT_Total and FT_Min**: 7 activities have P6's four dates
+      and another total float. All 7 are resource-dependent, under FT_Start (H27-04 A1220, H29-03
       A1470, H29-04 A1440, H29-05 A1560, H30-05 A1550) and FT_Total (H30-06 A1450, H30-07
-      A1580); 1 is task-dependent, under FT_Min (H22-10 A1180). `tests/test_p6_heldout.py`
+      A1580). `tests/test_p6_heldout.py`
       requires the agreement under FT_FF and FT_SS only.
 - [ ] **Rules observed, not explained** (`cpm.py expected_finish`, `successor_limits`,
       `late_bounds`, `floats`): each agrees with the corpus and no Oracle page states it.

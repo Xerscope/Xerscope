@@ -901,8 +901,9 @@ Le test du chemin critique procède dans cet ordre :
    démonstration. Il est ajouté à la durée restante, l'Expected Finish (fin attendue) de l'activité
    retardée est supprimée, et la mise à jour est recalculée de nouveau.
 5. La fin est la fin au plus tôt la plus tardive des points de fin, avant et après. Un point de fin
-   est une activité du recalcul qu'aucune activité autre qu'une activité Level of Effort ne suit.
-   Une activité Level of Effort n'en est jamais un.
+   est une activité du recalcul qu'aucun travail calculé autre qu'une activité Level of Effort ne
+   suit ; une WBS summary (synthèse WBS) n'est pas calculée. Une activité Level of Effort n'en est
+   jamais un.
 6. Le déplacement est le nombre d'heures ouvrées entre les deux fins sur le calendrier de l'activité
    retardée.
 7. Le test réussit quand le déplacement est au moins égal au retard, ou quand la fin s'est déplacée
@@ -1267,8 +1268,9 @@ prédécesseur dans le même cas).
   calendrier propre à l'activité et chaque Lag sur le calendrier que désignent les options de
   calcul. Le Total Float `tf_hr` est le nombre d'heures ouvrées du calendrier de l'activité de la
   fin au plus tôt à la fin au plus tard, ou le Float de début, ou le plus petit des deux, selon
-  l'option **Compute Total Float as** (Calculer le Total Float comme). La fin du projet est la fin
-  au plus tôt la plus tardive. `longest_path` marque les activités non terminées dont la fin au plus
+  l'option **Compute Total Float as** (Calculer le Total Float comme). La fin du projet affichée est la
+  fin au plus tôt la plus tardive une fois toutes les dates arrêtées ; la passe arrière et `longest_path`
+  partent de celle d'avant les glissements As Late As Possible. `longest_path` marque les activités non terminées dont la fin au plus
   tôt est la fin du projet, puis toute activité atteinte à partir d'elles en remontant les relations
   pilotantes. Quand seuls des jalons terminent le projet, une activité sans aucune minute ouvrée de
   son calendrier entre sa fin au plus tôt et la fin du projet lance elle aussi le parcours. Une

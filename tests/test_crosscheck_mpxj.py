@@ -439,6 +439,32 @@ def test_driving_links_agree_with_mpxj_on_the_p6_corpus(xc, name):
         assert compared > 0 and unexplained.empty, (path.name, unexplained.head(10).to_string())
 
 
+@pytest.mark.oracle("mpxj")
+@pytest.mark.parametrize("is_held", [False, True], ids=["on the data date", "held by a predecessor"])
+def test_mpxj_applies_an_expected_finish_on_the_remaining_start_of_assigned_work(xc, tmp_path, is_held):
+    """A (40 h, one assignment) with an expected finish on the opening its remaining work starts at:
+    Mon 2 Mar 08:00, or Wed 4 Mar 08:00 behind P (16 h). It leaves no working time: xerscope ignores it
+    (a written account of P6 23.12.1, not P6 rows) and A runs its 40 h; MPXJ finishes A on the date."""
+    from xerkit import labour_assignment
+
+    start = "2026-03-04 08:00" if is_held else "2026-03-02 08:00"
+    tasks = [todo("A", expect_end_date=start, **hours(40))]
+    links = []
+    if is_held:
+        tasks.append(todo("P", **hours(16)))
+        links.append(("P", "A", "FS", 0))
+    snapshot, cmp = compare(
+        xc, tmp_path, "expected", tasks, links,
+        sched={**LAG_PRED, "sched_use_expect_end_flag": "Y"},
+        assign=[labour_assignment("A", "R1", 40)],
+        resources=[{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}],
+    )  # fmt: skip
+    finish = cmp[(cmp["task_code"] == "A") & (cmp["field"] == "ef")].iloc[0]
+    assert finish["mpxj"] == pd.Timestamp(start)
+    assert finish["xerscope"] == pd.Timestamp("2026-03-10 17:00" if is_held else "2026-03-06 17:00")
+    assert "expected_finish_on_remaining_start" in xc.unresolved_patterns(snapshot)
+
+
 # --- 6. the pattern detectors, without Java -------------------------------------------------------
 # unexplained() above drops every difference of a network that carries a pattern, so a detector that
 # fires everywhere would silence the whole comparison. The detectors are pinned alone, on networks
@@ -580,13 +606,12 @@ def test_edge_on_another_calendar_names_the_predecessor_working_in_the_gap(calen
     assert mpxj_cpm.edge_on_another_calendar(snapshot, comparison) == expected
 
 
-# --- 6c. UNRESOLVED ss_lead_from_held_start -------------------------------------------------------
+# --- 6c. an SS lead from a held start ------------------------------------------------------------
 # P is started (actual start Mon 23 February 2026) behind an unstarted FS predecessor X of 40 h on C8:
 # X runs Mon 2 to Fri 6 March, so P's remaining work is held to Mon 9 March 08:00, a week after the
-# data date (Retained Logic). An SS link from P with a lead of 8 h into S: xerscope measures the lead
-# from that remaining start (S early start Fri 6 March 08:00), MPXJ starts S at the remaining start
-# itself (Mon 9 March 08:00). Q is started with no predecessor: its remaining start is the data date,
-# and the same SS lead into T agrees (docs/cpm.md, lead_from_progressed).
+# data date (Retained Logic). An SS link from P with a lead of 8 h into S: both engines start S at the
+# remaining start itself (Mon 9 March 08:00; P6 23.12.1 does too, corpus H5-07 A1140). Q is started with
+# no predecessor: its remaining start is the data date, and the same SS lead into T agrees.
 
 HELD_START = [todo("X", **hours(40)), active("P"), todo("S", **hours(16)), active("Q"), todo("T", **hours(16)),
               todo("Z", **FM)]  # fmt: skip
@@ -595,63 +620,14 @@ HELD_START_LINKS = [("X", "P", "FS", 0), ("P", "Z", "FS", 0), ("Q", "Z", "FS", 0
 
 
 @pytest.mark.oracle("mpxj")
-def test_an_ss_lead_from_a_held_start_is_where_mpxj_differs(xc, tmp_path):
-    """MPXJ differs on S's early dates and floats only, and agrees on T, the same lead from a start at the
-    data date; the detector names S alone."""
+def test_an_ss_lead_from_a_held_start_lays_nothing_as_in_mpxj(xc, tmp_path):
+    """No row differs on S, held a week, or on T, the same lead from a start at the data date."""
     links = [*HELD_START_LINKS, ("P", "S", "SS", -8), ("Q", "T", "SS", -8)]
-    snapshot, comparison = compare(xc, tmp_path, "held", HELD_START, links, sched=LAG_PRED)
-    differing = comparison[comparison["comparable"] & ~comparison["xs_mpxj_work"]]
-    assert set(differing["task_code"]) == {"S"}
-    assert set(differing["field"]) >= {"es", "ef"}
-    early_start = differing.set_index("field").loc["es"]
-    assert (early_start["xerscope"], early_start["mpxj"]) == (
-        pd.Timestamp("2026-03-06 08:00"),
-        pd.Timestamp("2026-03-09 08:00"),
-    )
-    assert xc.ss_lead_from_held_start(snapshot) == {"S"}
-    assert xc.unresolved_patterns(snapshot) == set()  # not lead_from_progressed: an SS lead from started work
-
-
-@pytest.mark.oracle("property")
-@pytest.mark.parametrize(
-    ("link", "expected"),
-    [
-        (("P", "S", "SS", -8), {"S"}),  # the shape: SS lead, started, remaining start held a week
-        (("Q", "S", "SS", -8), set()),  # started, remaining start at the data date
-        (("X", "S", "SS", -8), set()),  # an SS lead from unstarted work
-        (("P", "S", "SS", 8), set()),  # a lag, not a lead
-        (("P", "S", "FS", -8), set()),  # an FS lead: lead_from_progressed
-        (("P", "S", "SF", -8), set()),  # an SF lead
-        (("D", "S", "SS", -8), set()),  # an SS lead from finished work: lead_from_progressed
-        (("F", "S", "SS", -8), set()),  # the same, its actual start (Tue 3 March) after the data date
-    ],
-    ids=["held start", "start at the data date", "unstarted", "lag", "finish to start", "start to finish",
-         "finished", "finished after the data date"],
-)  # fmt: skip
-def test_ss_lead_from_held_start_names_the_successor_of_that_link_alone(link, expected):
-    from xerkit import snap
-
-    from xerscope.verify import mpxj_cpm
-
-    finished_late = done("F", act_start_date="2026-03-03 08:00", act_end_date="2026-03-04 17:00")
-    snapshot = snap([*HELD_START, done("D"), finished_late], [*HELD_START_LINKS, link])
-    assert mpxj_cpm.ss_lead_from_held_start(snapshot) == expected
-
-
-@pytest.mark.oracle("property")
-def test_ss_lead_from_held_start_reads_the_hold_in_working_time():
-    """P held only to the next working minute is not held: X of 0 h (a finish milestone) on the data date
-    leaves P's remaining start at the data date. A data date of Sat 7 March 08:00 for Q, outside C8's
-    week, is not a hold either: Q's remaining start, Mon 9 March 08:00, is the same working minute."""
-    from xerkit import snap
-
-    from xerscope.verify import mpxj_cpm
-
-    tasks = [todo("X", **FM), active("P"), todo("S", **hours(16)), todo("Z", **FM)]
-    links = [("X", "P", "FS", 0), ("P", "S", "SS", -8), ("P", "Z", "FS", 0), ("S", "Z", "FS", 0)]
-    assert mpxj_cpm.ss_lead_from_held_start(snap(tasks, links)) == set()
-    weekend = snap([active("Q"), todo("T", **hours(16))], [("Q", "T", "SS", -8)], data_date="2026-03-07 08:00")
-    assert mpxj_cpm.ss_lead_from_held_start(weekend) == set()
+    _, comparison = compare(xc, tmp_path, "held", HELD_START, links, sched=LAG_PRED)
+    compared = comparison[comparison["comparable"]]
+    assert compared["xs_mpxj_work"].all(), compared[~compared["xs_mpxj_work"]]
+    early_start = compared[compared["task_code"] == "S"].set_index("field").loc["es"]
+    assert early_start["xerscope"] == pd.Timestamp("2026-03-09 08:00")
 
 
 # --- 7. the command's exit code, without Java ---------------------------------------------------
@@ -783,3 +759,46 @@ def test_dates_equal_to_xerscope_under_a_mandatory_date_or_an_expected_finish_ho
         ]
     )
     assert mpxj_inconsistent(snapshot, comparison) == set()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("expected_finish", "is_assigned", "is_named"),
+    [
+        ("2026-03-02 08:00", True, True),  # on the remaining start
+        ("2026-03-02 08:00", False, False),  # both engines apply it
+        ("2026-02-27 17:00", True, False),  # before it: both ignore it
+        ("2026-03-02 08:01", True, False),  # one working minute: both apply it
+    ],
+    ids=["on the start", "unassigned", "before", "working time"],
+)
+def test_expected_finish_on_the_remaining_start_is_named(expected_finish, is_assigned, is_named):
+    from xerkit import labour_assignment
+
+    resources = [{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}]
+    assigned = {"assign": [labour_assignment("A", "R1", 40)], "resources": resources} if is_assigned else {}
+    task = todo("A", expect_end_date=expected_finish, **hours(40))
+    unresolved, _ = _patterns([task], [], sched={"sched_use_expect_end_flag": "Y"}, **assigned)
+    assert ("expected_finish_on_remaining_start" in unresolved) is is_named
+
+
+# A (40 h, not started, one assignment), expected finish on the data date. The pinned MPXJ gives A the
+# date under no constraint and on a resource-dependent type, and its 40 h under ALAP, as xerscope does.
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("task", "assignment", "is_named"),
+    [
+        ({"cstr_type": "CS_ALAP"}, {}, False),  # as late as possible: both engines ignore the date
+        ({"task_type": "TT_Rsrc"}, {"rollup_dates_flag": "N"}, True),  # scheduled as task dependent
+        ({"task_type": "TT_Rsrc"}, {}, False),  # resource dependent: the rule does not apply
+    ],
+    ids=["as late as possible", "resource type, not driving", "resource dependent"],
+)
+def test_the_expected_finish_pattern_follows_what_xerscope_ignores(task, assignment, is_named):
+    from xerkit import labour_assignment
+
+    resources = [{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}]
+    activity = todo("A", expect_end_date="2026-03-02 08:00", **hours(40), **task)
+    assigned = {"assign": [{**labour_assignment("A", "R1", 40), **assignment}], "resources": resources}
+    unresolved, _ = _patterns([activity], [], sched={"sched_use_expect_end_flag": "Y"}, **assigned)
+    assert ("expected_finish_on_remaining_start" in unresolved) is is_named

@@ -150,7 +150,8 @@ with st.expander(
 ):
     st.caption(
         "ef_recalc is the expected finish, or the early start when the expected finish falls before it "
-        "(remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank)."
+        "(remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank). Work "
+        "with a resource assignment ignores one that leaves no working time (rem_override_hr blank)."
     )
     table(
         frames["02_expected_finish"],
