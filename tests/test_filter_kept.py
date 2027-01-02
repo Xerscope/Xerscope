@@ -369,15 +369,19 @@ def test_a_value_and_a_code_holding_markdown_are_said_as_typed(tmp_path, monkeyp
     assert "\\*Trade\\*" in said and "\\[x\\]\\(" in said
 
 
-def test_the_figures_of_the_gantt_say_they_are_of_the_whole_project_under_a_filter(site):
-    """60.0 % is 120 h of 200, the five tasks, beside three rows drawn."""
+@pytest.mark.parametrize("is_the_box_alone", [False, True], ids=["a value", "the box alone"])
+def test_the_figures_of_the_gantt_say_they_are_of_the_whole_project_under_a_filter(site, is_the_box_alone):
+    """60.0 % is 120 h of 200, the five tasks, beside the three rows of CIV, or E alone, without a trade."""
 
     def figures():
         return next(part for part in site.expander if part.label.startswith("Figures"))
 
     go(site, "gantt")
     choose_code(site, "Trade")
-    pick(site, CIV)
+    if is_the_box_alone:
+        tick(site)
+    else:
+        pick(site, CIV)
     shown = figures()
     complete = next(metric.value for metric in shown.metric if metric.label == "% complete")
     assert complete == "60.0 %"
@@ -590,6 +594,25 @@ def test_another_series_is_never_filtered_in_silence(site, tmp_path, has_the_cod
         states.add(assert_figure_and_sentence_agree(site, page))
     assert len(states) == 1, "the pages do not agree on the filter"
     assert has_the_code or states == {False}
+
+
+def test_the_lookahead_of_ppc_follows_a_filter_picked_after_it_was_read(tmp_path, monkeypatch):
+    """Planned from 10 to 13 March since the update of the 2nd, A, B and D are done in the week ending the 16th: 6 of
+    the 10 starts and finishes of the lookahead plan, 4 of the 6 of CIV."""
+
+    def made_ready() -> list[str]:
+        return [metric.value for metric in at.metric if metric.label.startswith("TMR (")]
+
+    tasks = [planned(code, "2026-03-10 08:00", "2026-03-13 17:00") for code in "ABCDE"]
+    done = [progressed(task, 100) if task["task_code"] in "ABD" else task for task in tasks]
+    for name, shown, data_date in (("a", tasks, DD0), ("b", tasks, DD1), ("c", done, DD2)):
+        write(tmp_path, name, shown, data_date, codes=CODES)
+    at = _run(tmp_path, monkeypatch)
+    go(at, "ppc")
+    assert made_ready() == ["60 %"]
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    assert made_ready() == ["67 %"]
 
 
 # --- a task asked for is shown -------------------------------------------------------------------------------
