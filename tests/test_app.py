@@ -3855,9 +3855,9 @@ def test_the_tasks_page_keeps_the_tasks_of_a_sentence_once_the_reader_shows_them
 def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
     """The Tasks page, P6's Activities view, on the demo: the Gantt's tree without its timeline, WBS bands
     shaded by level, P6's columns; the project row first, each WBS node before its activities; C3020 picked
-    (what a click on its row stores) shows the Activity Details tabs, its predecessors (C3010, E1020) left of
-    its successors (C3030, C3040), and opens the branch that holds it; a task picked in the Relationships tab
-    becomes the task shown."""
+    (what a click on its row stores) shows the Activity Details tabs and one more, its predecessors (C3010,
+    E1020) left of its successors (C3030, C3040), and opens the branch that holds it; a task picked in the
+    Relationships tab becomes the task shown."""
     app.switch_page("views/tasks.py").run()
     _ok(app)
     data = _gantt_data(app)
@@ -3882,7 +3882,14 @@ def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
     data = _gantt_data(app)
     assert data["selected"] == "a:C3020"
     assert rows[civ]["id"] in data["open"]  # the branch holding C3020 is drawn open
-    assert [tab.label for tab in app.tabs] == ["General", "Status", "Resources", "Relationships", "Constraints"]
+    assert [tab.label for tab in app.tabs] == [
+        "General",
+        "Status",
+        "Resources",
+        "Relationships",
+        "Constraints",
+        "If this task lasts longer",
+    ]
     predecessors, successors = _relationship_tables(app)
     assert predecessors["task_code"].tolist() == ["C3010", "E1020"]
     assert successors["task_code"].tolist() == ["C3030", "C3040"]
