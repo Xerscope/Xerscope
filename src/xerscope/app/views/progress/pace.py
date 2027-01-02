@@ -29,6 +29,7 @@ from xerscope.analysis.against_baseline.completion_rate.past_promises import (
 from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.analysis.readings import PACE_LIMITS, PACE_LIMITS_IN_VIEW
 from xerscope.app.base import ui
+from xerscope.app.base.code_picker import types_to_group_by
 from xerscope.app.baseline.baselines import baseline_for, what_gives_a_baseline
 from xerscope.app.page.cache import memo
 from xerscope.app.page.downloads import csv_download, sources_of
@@ -104,9 +105,10 @@ def grouping_picker(snapshot) -> str:
     """Return what the table by part is split by: WBS level 1, until one of the update's task codes is picked."""
     return st.selectbox(
         "Group by",
-        [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
+        [WBS_LEVEL_1, *types_to_group_by(snapshot)],
         key="pace_grouping",
-        help="What the second table is split by: WBS level 1, or a task code of the update (ACTVTYPE in the file). "
+        help="What the second table is split by: WBS level 1, or a task code of the update (ACTVTYPE in the file), "
+        "or a text user defined field (UDFTYPE). "
         "Pick the one that says where the work is, or who does it.",
     )
 

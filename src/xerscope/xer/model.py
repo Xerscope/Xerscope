@@ -38,6 +38,7 @@ from . import validate
 from .calendar import LIMIT_MARK, TimeAxis, WorkCalendar, hours_to_days
 from .load_warnings import CALENDARS, CODES, DATES, LIMITS, STRUCTURE, VALUES, LoadWarning
 from .parser import RawXer, XerError
+from .user_field_values import with_user_fields
 
 TASK_DATE_COLS = [
     "act_start_date",
@@ -632,7 +633,7 @@ class Snapshot:
     # links into this project from a project whose activities are not in the file: not in relationships
     external_links_dropped: int = 0
     # P6 activity codes: the values of each code type the project's activities use, and which
-    # value each activity is assigned (_activity_codes)
+    # value each activity is assigned (_activity_codes), then its text user defined fields (user_field_values)
     code_values: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=CODE_VALUE_COLUMNS))
     task_codes: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=TASK_CODE_COLUMNS))
     # user defined fields holding a value in the project read, one row per field (_udf_fields)
@@ -1797,7 +1798,7 @@ def build_snapshot(
             )
     tasks["has_expense"] = tasks["task_id"].isin(expenses["task_id"])
     tasks["constraint"] = tasks["cstr_type"].map(CONSTRAINT).fillna(tasks["cstr_type"])
-    code_values, task_codes = _activity_codes(raw, tasks)
+    code_values, task_codes = with_user_fields(_activity_codes(raw, tasks), raw, tasks, inputs.project_id)
 
     finish, scheduled_finish = _project_finish(tasks, inputs)
 

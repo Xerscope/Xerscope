@@ -30,6 +30,7 @@ formats = ["%d/%m/%Y %H:%M", "%d/%m/%Y"]
 
 # Linking the items to the activities (xerscope dalux FILE --columns THIS --xer UPDATE.xer): the names,
 # as P6 shows them, of the activity code that holds the room and of the one that holds the lot.
+# A text user defined field of the tasks does too, named "Room (user defined field)".
 [p6]
 # room_code = "Room"
 # lot_code = "Trade"

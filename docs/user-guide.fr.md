@@ -112,6 +112,15 @@ Quelques lectures diffèrent de ce que suggère un coup d'œil rapide aux tables
   pourcentage d'avancement (physique, durée ou unités). Il lit aussi « Make open-ended activities
   critical » (rendre critiques les activités à extrémité ouverte), l'option des relations vers
   d'autres projets, et Must Finish By (date de fin imposée au projet).
+- Un *code de tâche* (task code) est un Activity Code (code d'activité) de P6 ou un User Defined Field (champ défini par
+  l'utilisateur) de type texte des tâches. Les listes nomment le champ `<titre> (user defined field)`, après les codes
+  d'activité ; deux champs de même titre portent aussi leur identifiant. La valeur est le texte tel qu'il est saisi, sans
+  les blancs qui l'entourent : `ELEC` et `Elec.` sont deux valeurs. Les champs de type nombre, date, coût et indicateur
+  ne sont pas proposés, ni ceux des ressources, des affectations et des nœuds du WBS.
+- Un User Defined Field de plus de 200 valeurs différentes filtre le Gantt, le PPC et la valeur acquise, mais n'est pas
+  proposé pour regrouper (**Group by**, **Share the variance by**, **Read the slip by**) : la page le nomme. Un code
+  d'activité n'a pas cette limite.
+- **Ask the schedule** lit les codes d'activité, pas les User Defined Fields.
 
 Pour les champs exacts et les valeurs de repli, consultez [docs/formulas.md](formulas.md) (en
 anglais).
@@ -702,7 +711,7 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
 4. Dans la section **Longest path**, lisez quelles activités sont restées sur le Longest Path, y
    sont entrées ou en sont sorties, ainsi que les engagements de la semaine sur ce chemin.
 5. Dans la section **Slip by task code** (Glissement par code de tâche), choisissez un code
-   d'activité, par exemple une discipline ou une entreprise, pour lire le glissement dû à
+   d'activité ou un User Defined Field, par exemple une discipline ou une entreprise, pour lire le glissement dû à
    l'avancement par valeur de ce code.
 6. Dans la section **Every update** (Chaque mise à jour), cliquez sur
    **Compute the series on the N updates** (Calculer la série), puis lisez la série : une fin affichée qui ne
@@ -724,7 +733,7 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    **Percent complete** (Pourcentage d'avancement), **Percent scheduled** (Pourcentage planifié),
    **SPI (labor units)** (SPI en unités de main-d'œuvre), **SV**, **BEI (P6 / DCMA)** et **EAC**.
    Dessous, **Who carries the variance** (Qui porte l'écart) répartit la SV par niveau 1 de WBS ou par
-   valeur d'un code d'activité, le plus en retard d'abord. Sur la démo, 792 h de retard : le génie civil
+   valeur d'un code de tâche, le plus en retard d'abord. Sur la démo, 792 h de retard : le génie civil
    en porte 616. **Lowest float (wd)** (Marge la plus faible) dit si ces heures menacent la fin : à zéro ou
    moins, oui.
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
@@ -845,7 +854,7 @@ au rythme réel et au rythme de la Baseline. Procédez comme suit sur la page **
    baseline** (Absentes de la Baseline), car du travail ajouté en explique une partie. *Not enough history* (historique
    trop court) : le chantier a commencé il y a moins de deux fois ces semaines. *Fewer than 10 finishes* (moins de 10
    fins) : trop peu pour comparer.
-5. Dans **Group by** (Regrouper par), choisissez le WBS de niveau 1 ou le code d'activité qui dit où est le travail, ou qui
+5. Dans **Group by** (Regrouper par), choisissez le WBS de niveau 1 ou le code de tâche qui dit où est le travail, ou qui
    le fait. Dans **By part of the work** (Par partie des travaux), commencez par les premières lignes : les parties qui ont
    le plus de tâches à **Total float ≤ 0** (Marge totale ≤ 0), puis la **Lowest total float (wd)** (Marge totale la plus
    basse (jo)), sont celles où une fin en retard peut déplacer celle du projet. L'ordre ne dit pas qui sera en retard.
@@ -887,7 +896,7 @@ le glissement. La page est mise de côté pour le moment : elle n'est dans aucun
 l'application suivie de `/report`. La commande `xerscope report` est inchangée. Sur la page **Report** :
 
 1. Dans **Period** (Période), choisissez **Week** (Semaine) ou **Month** (Mois), puis la mise à jour ou le mois.
-2. Facultatif : dans **Read the slip by**, choisissez le code d'activité P6 de la discipline ou de l'entreprise.
+2. Facultatif : dans **Read the slip by**, choisissez le code d'activité P6 ou le User Defined Field de la discipline ou de l'entreprise.
 3. Choisissez un modèle dans **Layout**, puis **Use this layout**. Vos commentaires sont gardés.
 4. Cochez les sections à imprimer. **Up** et **Down** changent leur ordre.
 5. Écrivez sous chaque section. Pour un mois, **Changes to explain** (Modifications à expliquer) a un champ par
@@ -1260,7 +1269,7 @@ ne prend pas de valeur.
 | `changelog` | `--out OUT` | Aucune | Écrit chaque modification dans ce CSV, une ligne chacune. |
 | `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, ou un `.toml` enregistré depuis la page **Report**. |
 | `report` | `--month YYYY-MM` | Le dernier mois | Mois du rapport, avec un modèle mensuel uniquement. |
-| `report` | `--code NAME` | Aucune | Code d'activité P6 selon lequel lire le glissement, par exemple `Discipline`. |
+| `report` | `--code NAME` | Aucune | Code d'activité P6 ou User Defined Field de type texte selon lequel lire le glissement, par exemple `Discipline` ou `"Trade (user defined field)"`. |
 | `report` | `--baseline BASELINE` | Aucune | `.xer` de Baseline ou export P6 XML, pour le SPI et les contrôles qui en lisent une. |
 | `report` | `--out OUT` | `report.html` | Fichier HTML à écrire. |
 | `export` | `--out OUT` | `export` | Dossier de destination, créé s'il manque. |
@@ -1392,7 +1401,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Menu | Page | Mise à jour | Contenu |
 |---|---|---|---|
 | Overview | **Overview** (page d'ouverture) | La dernière | Son titre dit quand le projet finit et les jours ouvrés perdus ou gagnés depuis la première mise à jour ; dessous, ceux de cette mise à jour. **Percent complete** (% d'avancement), **SPI (labor units)**, **Tasks complete**, **Critical tasks** ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **To look at** (À regarder), une fin qui recule dans cette mise à jour, le nombre de tâches non commencées dont la durée restante est plus courte que dans la première mise à jour chargée, le PPC et le SPI sous leur seuil et les critères P6 en échec, une fois calculés, chacun avec la page qui l'explique ; repliés : **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan, et **Updates loaded** (Mises à jour chargées). |
-| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Date in a period** (Date dans une période : Any date), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
+| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code** (Code de tâche : code d'activité de P6 ou User Defined Field de type texte), **Date in a period** (Date dans une période : Any date), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
 | Schedule | **Tasks** (Activités) | Partagée | **Ask the schedule** ; le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
 | Schedule | **Milestone trend** | La dernière | **Ask the schedule** ; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Ask the schedule**, **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
@@ -1400,7 +1409,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Not completed this week** (Non terminé cette semaine) ; **Commitments** (Engagements) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Progress | **Completion rate** (Rythme d'achèvement) | Partagée | Une phrase sur les semaines choisies (**Weeks ahead**, Semaines à venir : 4, 8 ou 13) ; **The whole project** (Le projet entier) : les fins prévues des 4, 8 et 13 prochaines semaines, le rythme réel le plus haut et le rythme réel moyen en autant de temps ouvré, le rythme prévu le plus haut dans la Baseline, les fins réelles des dernières semaines, et **Compared with the past** (Par rapport au passé) ; **By part of the work** (Par partie des travaux) : la même lecture pour les semaines choisies, par WBS de niveau 1 ou par code d'activité (**Group by**, Regrouper par), avec **Total float ≤ 0** (Marge totale ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), les parties qui ont le plus de tâches sans marge en premier ; **Forecast against actual finishes** (Fins prévues et fins réelles) : pour le projet ou une partie (**Part of the work**), ce que chaque mise à jour précédente prévoyait pour ses prochaines semaines et ce que le chantier a fini ensuite, en tableau, et en graphique pour une partie ; **How late past forecast finishes were** (Retard des fins prévues par les mises à jour précédentes) : combien de ces fins ont été faites à leur date et 1, 2 et 4 semaines plus tard, selon l'horizon de la prévision ; **Tasks forecast to finish** (Tâches dont la fin est prévue) : les tâches de la même partie, avec leur % complete et leur marge totale, étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
-| Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
+| Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes de tâche de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
 | Quality | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
@@ -1817,13 +1826,15 @@ pas :
   [docs/standards.md](standards.md#p6-check-schedule-p6-professional-24-17-checks-18-report-lines)
   (en anglais) donne les sources de la règle et consigne qu'aucune lecture sur P6 Professional 26.8
   ne l'étaye encore.
+- Les User Defined Fields : aucun fichier public ne contient leurs valeurs. Elles sont lues d'après le guide d'Oracle et
+  testées sur des fichiers construits pour les tests, pas sur un export de P6.
 - Streamlit et Plotly : aucun test du projet ne capture ce qu'un navigateur demande à la page.
 - La mémoire : un test maintient l'analyseur à quatre fois au plus la taille d'un fichier de 10 Mo
   construit en mémoire. Aucun test ne mesure la mémoire dont l'application a besoin pour une série
   de mises à jour.
 - Les exemples de ce guide : la série de démonstration contient un projet par fichier, aucune
-  Baseline dans un fichier, aucun coût, aucun Activity Code (code d'activité) et aucun export P6
-  XML. Aucun exemple ne montre donc ces cas.
+  Baseline dans un fichier, aucun coût, aucun Activity Code (code d'activité), aucun User
+  Defined Field et aucun export P6 XML. Aucun exemple ne montre donc ces cas.
 
 ## Glossaire et documents associés
 

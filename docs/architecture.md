@@ -75,6 +75,7 @@ reference files. Each P6 rule lives in one place:
 | EV technique | `ev_compute_type` / `ev_user_pct` of each activity's WBS; `Snapshot.wbs` also holds `ev_etc_compute_type` / `ev_etc_user_value` (ETC technique, reported, not applied) |
 | Links | `relationships`: codes and both lags (hours and days); `is_external` flags a predecessor in another project. A predecessor that is a `TASK` row of another project of the same file is named `[ext]<task_id>` in `pred_code`, as in `external_links`, never by its own Activity ID: that ID may also exist in this project and would read as a link from the local activity. Links whose other end has no `TASK` row in the file are dropped from `relationships` (counted in `external_links_dropped`). `external_links` keeps the links to and from other projects (same `[ext]` naming) |
 | Calendars | `work_calendars` (parsed `clndr_data`), `calendar(id)` falls back to the project's |
+| Task codes | `code_values`, `task_codes`: the P6 activity codes, then the text user defined fields of the tasks (`xer/user_field_values.py`; `is_user_field` tells them apart by `code_id`) |
 | Options | `options["sched"]` = the raw SCHEDOPTIONS row, `options["project"]` = the raw PROJECT critical-path and plan-end fields, `options["export"]` = the P6 version and product of the `ERMHDR` line, `progressed` (retained logic / progress override / actual dates), `must_finish_by`, `lag_calendar` (successor when blank, per Oracle), `critical_path_type`, `critical_float_hr` |
 | Projects of the file | `file_projects`: one row per `PROJECT` row (TASK rows, `sum_base_proj_id`, `orig_proj_id`, the project settings); `file_baseline` reads the Project Baseline pointer from it (section 5) |
 
@@ -440,15 +441,15 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   checked. Without it, Streamlit runs `streamlit_app.py` alone and this file is never read.
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `base.code_picker`, `debug.expected_finish_forms`, `page.gantt_drawing`, `base.glossary`,
+  `__init__`, `debug.expected_finish_forms`, `page.gantt_drawing`, `base.glossary`,
   `base.reading`, `debug.recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no
   app module;
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
   `base.columns` reads no app module;
   `base.ui` reads `base.columns`, `base.glossary`, `base.table_filters` and `base.theme`;
-  `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines`, `base.session` and
-  `base.file_headers` read `base.ui`;
+  `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines`, `base.session`,
+  `base.file_headers` and `base.code_picker` read `base.ui`;
   `baseline.kept_baselines` reads `base.session`;
   `baseline.baseline_file` reads `base.file_headers`, `baseline.kept_baselines` and `base.session`;
   `baseline.baseline_export` reads `baseline.baseline_file`, `base.session` and `baseline.xml_baselines`;
@@ -521,7 +522,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   column or card whose label holds one, and the Glossary expander under each page.
 - **`base/table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
   column (`keep_mask`); no Streamlit.
-- **`base/code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
+- **`base/code_picker.py`:** the two widgets that pick a task code (a P6 activity code or a text user defined
+  field), then its values, and the task codes a page may group by.
 - **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
   their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
 

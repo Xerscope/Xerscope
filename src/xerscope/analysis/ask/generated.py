@@ -26,6 +26,7 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 from ...xer import Snapshot
+from ...xer.user_field_values import is_user_field
 from ..schedule.task_filters import fold
 from .lexicon import Lexicon, json_quote, lexicon_from_groups, tables, words_of
 
@@ -35,7 +36,8 @@ MIN_EDITED = 6  # letters of two words one edit apart
 
 def _column_values(snapshot: Snapshot) -> dict[str, list[str]]:
     """The text values of each source column of one file."""
-    wbs, tasks, codes, assigned = snapshot.wbs, snapshot.activities, snapshot.code_values, snapshot.assignments
+    wbs, tasks, assigned = snapshot.wbs, snapshot.activities, snapshot.assignments
+    codes = snapshot.code_values[~is_user_field(snapshot.code_values["code_id"])]
     values = {
         "PROJWBS.wbs_short_name": wbs.get("wbs_short_name"),
         "PROJWBS.wbs_name": wbs.get("wbs_name"),

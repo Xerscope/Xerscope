@@ -161,7 +161,7 @@ def _p6_names(data: dict, name: str) -> P6Names:
     codes = {"room_code": "", "lot_code": "", **data.get("p6", {})}
     for key, code in codes.items():
         if not isinstance(code, str):
-            raise DaluxError(f"{name}: [p6] {key} must be the name of an activity code, got {code!r}")
+            raise DaluxError(f"{name}: [p6] {key} must be the name of a task code, got {code!r}")
     lots, rooms = (_values_by_name(data.get(table, {}), table, name) for table in NAME_TABLES)
     if lots and not codes["lot_code"]:
         raise DaluxError(f"{name}: [lots] is read with [p6] lot_code, which is missing")

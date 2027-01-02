@@ -18,6 +18,7 @@ from xerscope.analysis.updates.activity_trail import constraint_text, driving_fl
 from xerscope.app.base import ui
 from xerscope.config import DATETIME_FMT
 from xerscope.xer.model import PCT_COMPLETE_TYPE, RSRC_TYPE, TASK_TYPE
+from xerscope.xer.user_field_values import is_user_field
 
 # The panel's yes / no reads model.HARD_CONSTRAINTS, the DCMA-05 set (Start on, Start on or before, Finish
 # on, Finish on or before, Mandatory start / finish); P6-02 counts a narrower set. The label says which.
@@ -57,6 +58,17 @@ def task_rows(snapshot, task_code: str) -> pd.DataFrame:
     return activities[activities["task_code"] == task_code]
 
 
+def _codes_text(snapshot, codes: pd.DataFrame) -> str:
+    """Return the code types and values of ``codes`` (rows of ``Snapshot.task_codes``) on one line, "–" for none."""
+    return (
+        " · ".join(
+            f"{code_type}: {snapshot.code_paths(code_type).get(code_id, code_id)}"
+            for code_type, code_id in zip(codes["code_type"], codes["code_id"], strict=True)
+        )
+        or "–"
+    )
+
+
 def card_sections(snapshot, task: pd.Series) -> list[tuple[str, list[tuple[str, str]]]]:
     """Return the activity's properties as P6 stores them, grouped as in P6's Activity Details.
 
@@ -71,9 +83,10 @@ def card_sections(snapshot, task: pd.Series) -> list[tuple[str, list[tuple[str, 
     wbs = snapshot.wbs
     wbs_names = dict(zip(wbs["wbs_id"], wbs["wbs_name"], strict=True)) if "wbs_name" in wbs else {}
     codes = snapshot.task_codes[snapshot.task_codes["task_code"] == task["task_code"]]
-    code_text = []
-    for code_type, code_id in zip(codes["code_type"], codes["code_id"], strict=True):
-        code_text.append(f"{code_type}: {snapshot.code_paths(code_type).get(code_id, code_id)}")
+    of_fields = is_user_field(codes["code_id"])
+    code_lines = [("Activity codes", _codes_text(snapshot, codes[~of_fields]))]
+    if is_user_field(snapshot.code_values["code_id"]).any():
+        code_lines.append(("User defined fields", _codes_text(snapshot, codes[of_fields])))
     return [
         (
             "Identity",
@@ -84,7 +97,7 @@ def card_sections(snapshot, task: pd.Series) -> list[tuple[str, list[tuple[str, 
                 ("Task type", TASK_TYPE.get(task["task_type"], _text(task["task_type"]))),
                 ("% complete type", PCT_COMPLETE_TYPE.get(task["complete_pct_type"], _text(task["complete_pct_type"]))),
                 ("Calendar", calendar),
-                ("Activity codes", " · ".join(code_text) or "–"),
+                *code_lines,
             ],
         ),
         (

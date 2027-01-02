@@ -15,7 +15,7 @@ from xerkit import DD, snap, todo, with_second_project, with_user_fields, xer_te
 
 from xerscope.analysis import query
 from xerscope.analysis.ask.generated import terms
-from xerscope.analysis.schedule.task_filters import CodeFilter, code_value_labels
+from xerscope.analysis.schedule.task_filters import CodeFilter, code_types_to_group_by, code_value_labels
 from xerscope.analysis.schedule.wbs import tree
 from xerscope.app.page.activity_details import card_sections
 from xerscope.xer import Snapshot, build_snapshot, parse_text
@@ -313,3 +313,23 @@ def test_the_words_ask_learns_from_a_file_leave_the_fields_out(without_and_with_
     assert len(with_fields.code_values) == len(without.code_values) + len(ASK_FIELDS)
     assert query.vocabulary(with_fields).codes == query.vocabulary(without).codes
     assert terms([with_fields]) == terms([without])
+
+
+# --- picked from the list or typed, and the fields too long to group by ----------------------------------------
+
+
+def test_a_value_picked_from_the_list_never_keeps_a_longer_one_of_another_update():
+    """ "Lot 1" is picked; the other update holds "Lot 10" only. Typed, the same text keeps what contains it."""
+    other = snap(ABC, user_fields=[("A", "Lot", "Lot 10")])
+    lot = "Lot (user defined field)"
+    assert CodeFilter(lot, ("Lot 1",), frozenset({"Lot 1"})).tasks(other) == set()
+    assert CodeFilter(lot, ("Lot 1",)).tasks(other) == {"A"}
+
+
+def test_a_field_of_more_than_200_values_filters_and_does_not_group():
+    """201 rooms: the field is left out of the lists that group and named; an Activity Code of 201 values is not."""
+    tasks = [todo(f"T{n:03d}") for n in range(201)]
+    rooms = [(task["task_code"], "Room", f"R{n:03d}") for n, task in enumerate(tasks)]
+    room = "Room (user defined field)"
+    assert code_types_to_group_by(snap(tasks, codes=rooms, user_fields=rooms)) == (["Room"], [room])
+    assert code_types_to_group_by(snap(tasks, user_fields=rooms[:200])) == ([room], [])

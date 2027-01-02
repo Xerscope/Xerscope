@@ -144,7 +144,7 @@ page_header(
     store,
     store.latest,
     lead="A Dalux list export (XLSX) read against the latest update only: open items on finished tasks, and items "
-    "open for long on the longest path. A task is found by its room and lot activity codes, never by likeness. The "
+    "open for long on the longest path. A task is found by its room and lot task codes, never by likeness. The "
     "files stay in this session's memory.",
 )
 try:
@@ -167,7 +167,7 @@ with file_column:
         COLUMN_FILE,
         "Column file (.toml)",
         "toml",
-        "Your column titles, the open and closed statuses, the two activity codes that hold the room and the lot, "
+        "Your column titles, the open and closed statuses, the two task codes that hold the room and the lot, "
         "and the lots whose names differ in P6. The same file as `xerscope dalux --columns`.",
     )
     download_text(
@@ -175,7 +175,7 @@ with file_column:
         template_text(),
         "dalux.toml",
         "application/toml",
-        help_text="The built-in column file. Fill the statuses and the activity codes, then upload it above.",
+        help_text="The built-in column file. Fill the statuses and the task codes, then upload it above.",
     )
 max_open_days = days_column.number_input(
     "Open for more than (days)",
@@ -208,7 +208,7 @@ try:
 except ValueError as error:
     st.error(ui.md_text(error), icon=":material/block:")
     code_types = sorted(set(latest.code_values["type_name"]))
-    st.caption(f"Activity codes of this update: {ui.md_text(', '.join(code_types) or 'none')}.")
+    st.caption(f"Task codes of this update: {ui.md_text(', '.join(code_types) or 'none')}.")
     st.stop()
 
 for warning in export.warnings + found.warnings:

@@ -11,6 +11,7 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.base import ui
+from xerscope.app.base.code_picker import types_to_group_by
 from xerscope.app.baseline.baselines import baseline_for, data_identity
 from xerscope.app.page.cache import memo, standard_results
 from xerscope.app.page.downloads import anonymous_exports, built_download, download, downloads_ready
@@ -177,9 +178,10 @@ def show_order(draft: Layout) -> None:
 
 def show_code_type(opening: Snapshot) -> str | None:
     """Pick the task code the slip is read by; None when ``opening``, the plan worked to, has none or none is picked."""
-    code_types = list(dict.fromkeys(opening.code_values["code_type"]))
-    if not code_types:
+    code_types = types_to_group_by(opening)
+    if opening.code_values.empty:
         st.caption("The earlier update assigns no task code: the slip cannot be read by discipline or contractor.")
+    if not code_types:
         return None
     return st.selectbox(
         "Read the slip by",
@@ -187,8 +189,8 @@ def show_code_type(opening: Snapshot) -> str | None:
         index=None,
         placeholder="Pick a task code",
         key="report_code_type",
-        help="Picks the task code that says who carries each task, such as a discipline or a contractor. It fills "
-        "the section Slip by task code.",
+        help="Picks the task code, or the text user defined field, that says who carries each task, "
+        "such as a discipline or a contractor. It fills the section Slip by task code.",
     )
 
 

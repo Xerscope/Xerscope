@@ -16,6 +16,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- User defined fields: the text fields of the tasks filter and group wherever an activity code does (Gantt, PPC &
+  progress, Completion rate, Earned value, Delay analysis, Report, `report --code`, Site items), under the name
+  `<title> (user defined field)`, and show in the task details. A field of more than 200 values filters only. Ask the
+  schedule leaves them out; the anonymous exports number or remove their values.
 - PPC & progress: **Not completed this week**, right after the figures of the week, lists each finish not completed and
   each start not started, lowest total float first: the date planned, the forecast now, the slip, the % complete. A row
   opens its task in the Gantt; the table downloads as a CSV. The commitments kept are folded just under,

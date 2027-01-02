@@ -60,7 +60,7 @@ from xerscope.analysis.readings import (
 )
 from xerscope.analysis.schedule.baseline import EV_BASES
 from xerscope.app.base import ui
-from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.code_picker import pick_code_filter, types_to_group_by
 from xerscope.app.base.session import counted
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.page.cache import (
@@ -374,9 +374,9 @@ def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> N
     ui.section("Who carries the variance")
     group = st.selectbox(
         "Share the variance by",
-        [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
-        help="WBS level 1, or a task code of the update (ACTVTYPE in the file). Pick the one that says who does the "
-        "work: the first row is then who to call.",
+        [WBS_LEVEL_1, *types_to_group_by(snapshot)],
+        help="WBS level 1, or a task code of the update (ACTVTYPE in the file), or a text user "
+        "defined field (UDFTYPE). Pick the one that says who does the work: the first row is then who to call.",
         key="ev_variance_group",
     )
     groups = variance_by_group(earned_values, group_of_tasks(snapshot, group), snapshot.by_code["total_float_d"])

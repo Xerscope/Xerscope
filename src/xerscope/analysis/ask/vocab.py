@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from ...xer import Snapshot
+from ...xer.user_field_values import is_user_field
 from ..schedule.wbs import ROOT
 from .lexicon import Lexicon
 from .text import tokens, words_of
@@ -79,8 +80,10 @@ def wbs_labels(frame: pd.DataFrame) -> dict[str, str]:
 
 
 def code_values(snapshot: Snapshot) -> dict[str, tuple[str, str, str]]:
-    """code_id -> (type, value, description) of the file's activity codes."""
-    values = snapshot.code_values
+    """code_id -> (type, value, description) of the file's Activity Codes.
+
+    The user defined fields are left out: their free text would change what a sentence finds."""
+    values = snapshot.code_values[~is_user_field(snapshot.code_values["code_id"])]
     if values.empty:
         return {}
     rows = zip(values["code_id"], values["code_type"], values["value"], values["name"], strict=True)

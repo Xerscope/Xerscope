@@ -94,6 +94,14 @@ A few readings differ from what a quick look at the XER tables suggests:
   progressed-activity option, the SS lag option, the float type, expected finish dates and the
   % complete type (physical, duration or units). It also reads "Make open-ended activities
   critical", the option for relationships to other projects, and Must Finish By.
+- A *task code* is a P6 activity code or a text user defined field of the tasks. The lists name the field
+  `<title> (user defined field)`, after the activity codes; two fields of one title also carry their id. The value is
+  the text as typed, without the blanks around it: `ELEC` and `Elec.` are two values. Number, date, cost and indicator
+  fields are not offered, nor are the fields of resources, assignments and WBS nodes.
+- A user defined field with more than 200 different values filters the Gantt, PPC and earned value, and is not listed
+  to group by (**Group by**, **Share the variance by**, **Read the slip by**): the page names it. An activity code
+  has no such limit.
+- **Ask the schedule** reads the activity codes, not the user defined fields.
 
 For the exact fields and fallbacks, see [docs/formulas.md](formulas.md).
 
@@ -608,8 +616,8 @@ steps on the **Delay analysis** page:
    scope, durations, logic, constraints, then calendars and options.
 4. In the **Longest path** section, read which activities stayed on the longest path, entered it
    or left it, and the week's commitments on that path.
-5. In the **Slip by task code** section, pick an activity code, such as a discipline or a
-   contractor, to read the slip due to progress by value of that code.
+5. In the **Slip by task code** section, pick an activity code or a user defined field, such as a discipline or
+   a contractor, to read the slip due to progress by value of that code.
 6. In the **Every update** section, click **Compute the series on the N updates**, then read the
    series: a finish shown that holds still while the
    finish before replanning keeps slipping is a delay absorbed by replanning.
@@ -764,7 +772,7 @@ and opens at the address of the app followed by `/report`. The command `xerscope
 **Report** page:
 
 1. In **Period**, choose **Week** or **Month**, then the update or the month.
-2. Optional: in **Read the slip by**, choose the P6 activity code of the discipline or the contractor.
+2. Optional: in **Read the slip by**, choose the P6 activity code or the user defined field of the discipline or the contractor.
 3. Choose a **Layout** and select **Use this layout**. Your comments are kept.
 4. Select the sections to print. **Up** and **Down** change their order.
 5. Write under each section. For a month, **Changes to explain** has one field per change: say why it was made.
@@ -1102,7 +1110,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `changelog` | `--out OUT` | None | Write every change to this CSV, one row each. |
 | `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, or a `.toml` saved from the **Report** page. |
 | `report` | `--month YYYY-MM` | The last month | Month to report, with a monthly layout only. |
-| `report` | `--code NAME` | None | P6 activity code the slip is read by, for example `Discipline`. |
+| `report` | `--code NAME` | None | P6 activity code or text user defined field the slip is read by, for example `Discipline` or `"Trade (user defined field)"`. |
 | `report` | `--baseline BASELINE` | None | Baseline `.xer` or P6 XML export, for the SPI and the checks that read one. |
 | `report` | `--out OUT` | `report.html` | HTML file to write. |
 | `export` | `--out OUT` | `export` | Folder to write to, created if missing. |
@@ -1231,7 +1239,7 @@ that have one; it starts on the latest update.
 | Menu | Page | Update | Content |
 |---|---|---|---|
 | Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, a finish that went later in this update, how many tasks not started have a shorter remaining duration than in the first update loaded, the PPC and the SPI under their thresholds and the P6 criteria that fail, once computed, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
-| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Date in a period** (Any date), **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
+| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code** (P6 activity code or text user defined field), **Date in a period** (Any date), **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
 | Schedule | **Tasks** | Shared | **Ask the schedule**; the WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Ask the schedule**; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
@@ -1239,7 +1247,7 @@ that have one; it starts on the latest update.
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Not completed this week**; **Commitments**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Completion rate** | Shared | A sentence on the weeks picked (**Weeks ahead**: 4, 8 or 13); **The whole project**: the forecast finishes of the next 4, 8 and 13 weeks, the highest and the average actual rate over as much working time, the highest rate planned in the baseline, the actual finishes of the last weeks, and **Compared with the past**; **By part of the work**: the same for the weeks picked, by WBS level 1 or by a task code (**Group by**), with **Total float ≤ 0** and **Lowest total float (wd)**, the parts with the most tasks without float first; **Forecast against actual finishes**: for the project or one part (**Part of the work**), what each earlier update forecast for its next weeks and what the site then finished, in a table, and in a chart for one part; **How late past forecast finishes were**: how many of these finishes were made by their date and 1, 2 and 4 weeks later, by lead time; **Tasks forecast to finish**: the tasks of the same part, with their % complete and total float, step by step; **What this page does not say**. |
-| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
+| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot task codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
@@ -1635,11 +1643,13 @@ This list is the one place where the guide says what the project's automated tes
   [docs/standards.md](standards.md#p6-check-schedule-p6-professional-24-17-checks-18-report-lines)
   gives the sources of the rule and records that no reading on P6 Professional 26.8 supports it
   yet.
+- User defined fields: no public file holds their values, so they are read from Oracle's data map and tested on files
+  built for the tests, not on a P6 export.
 - Streamlit and Plotly: no test of the project captures what a browser requests from the page.
 - Memory: one test holds the parser at no more than four times the size of a 10 MB file built in
   memory. No test measures the memory that the app needs for a series of updates.
 - The examples of this guide: the demo series holds one project per file, no baseline inside a
-  file, no cost, no activity code and no P6 XML export, so no example shows those cases.
+  file, no cost, no activity code, no user defined field and no P6 XML export, so no example shows those cases.
 
 ## Glossary and related documents
 

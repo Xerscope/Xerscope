@@ -31,6 +31,7 @@ from xerscope.analysis.updates.longest_path import (
 )
 from xerscope.analysis.updates.progress import kept_count
 from xerscope.app.base import ui
+from xerscope.app.base.code_picker import types_to_group_by
 from xerscope.app.page.cache import (
     memo,
 )
@@ -202,17 +203,19 @@ def show_steps(read, old, new) -> None:
 def show_by_code(old, new) -> None:
     """Pick a task code, then show the week's slip due to progress by value of that code."""
     ui.section("Slip by task code")
-    code_types = list(dict.fromkeys(old.code_values["code_type"]))
-    if not code_types:
+    code_types = types_to_group_by(old)
+    if old.code_values.empty:
         st.caption("The previous update assigns no task code: the slip cannot be read by code.")
+    if not code_types:
         return
     code_type = st.selectbox(
         "Read the slip by",
         code_types,
         index=None,
         placeholder="Pick a task code",
-        help="Picks the task code (ACTVTYPE in the file) that says who carries each task, such as a discipline or a "
-        "contractor. Nothing is calculated until one is picked.",
+        help="Picks the task code (ACTVTYPE in the file), or the text user defined field (UDFTYPE), "
+        "that says who carries each task, such as a discipline or a contractor. Nothing is calculated "
+        "until one is picked.",
         key="forensics_code_type",
     )
     if code_type is not None:

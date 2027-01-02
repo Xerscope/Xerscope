@@ -188,3 +188,25 @@ def test_every_list_says_that_it_holds_the_user_defined_fields(two_updates, monk
     if "user defined field" not in " ".join(capsys.readouterr().out.split()).lower():
         silent.append("report --code")
     assert silent == []
+
+
+def test_a_field_too_long_to_group_by_is_named_and_still_filters(tmp_path, monkeypatch, capsys):
+    """201 values: Delay analysis and Report say that they do not list it, the command refuses it, the Gantt has it."""
+    tasks = [todo(f"T{n:03d}") for n in range(201)]
+    fields = [(task["task_code"], "Room", f"R{n:03d}") for n, task in enumerate(tasks)]
+    for name, date in (("a", DD0), ("b", DD1)):
+        write(tmp_path, name, tasks, user_fields=fields, data_date=date)
+    room = "Room (user defined field)"
+    at = _run(tmp_path, monkeypatch)
+    for page in ("forensics", "report", "progress/pace"):
+        at.switch_page(f"views/{page}.py").run()
+        _ok(at)
+        assert not any(room in box.options for box in at.selectbox)
+        said = [caption.value.replace("\\", "") for caption in at.caption if "to group by" in caption.value]
+        assert len(said) == 1 and room in said[0]
+        assert not any("assigns no task code" in caption.value for caption in at.caption)
+    at.switch_page("views/gantt.py").run()
+    assert task_code_box(at).options == [room]
+    with pytest.raises(SystemExit):
+        main(["report", str(tmp_path), "--code", room, "--out", str(tmp_path / "r.html")])
+    assert "more than 200 different values" in capsys.readouterr().err

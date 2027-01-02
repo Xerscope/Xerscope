@@ -43,7 +43,7 @@ def site_links(snapshot: Snapshot, items: pd.DataFrame, names: P6Names) -> SiteL
     ``names`` gives no room code, or a code the update does not have.
     """
     if not names.room_code:
-        raise ValueError("the column file names no activity code for the rooms ([p6] room_code)")
+        raise ValueError("the column file names no task code for the rooms ([p6] room_code)")
     work = set(without(snapshot.activities, snapshot.data_date, NO_WORK)["task_code"])
     warnings: list[str] = []
     rooms = _CodeReader(snapshot, names.room_code, names.rooms, warnings)
@@ -64,7 +64,7 @@ class _CodeReader:
         values = snapshot.code_values
         values_of_code = values[values["type_name"] == code]  # two types of one name are both read, as CodeFilter
         if values_of_code.empty:
-            raise ValueError(f"{snapshot.source}: no activity code {code!r}; it has {sorted(set(values['type_name']))}")
+            raise ValueError(f"{snapshot.source}: no task code {code!r}; it has {sorted(set(values['type_name']))}")
         assigned = snapshot.task_codes[snapshot.task_codes["code_id"].isin(values_of_code["code_id"])]
         self.tasks_by_value = assigned.groupby("code_id")["task_code"].agg(set).to_dict()
         self.ids_by_value, self.ids_by_description = (

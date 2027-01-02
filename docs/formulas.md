@@ -946,7 +946,7 @@ test_departure_forms_are_in_the_anonymous_diagnostic_without_codes_or_dates.
 
 ### 5.4 Slip due to progress by activity code (analysis/updates/delay_by_code.py)
 
-Reads the `slip_wd` of 5.1 by value of a P6 activity code (a discipline, a contractor). xerscope's own
+Reads the `slip_wd` of 5.1 by value of a P6 activity code or of a text user defined field (a discipline, a contractor). xerscope's own
 reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its section 4.2
 (concurrency) is not implemented. Decision and options: [ADR-0033](adr/0033-slip-by-activity-code.md).
 
@@ -960,6 +960,7 @@ reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its s
 | `together_wd` | the same with every own delay |
 | `overlap_wd` | `together_wd − Σ alone_wd`. Positive: parallel delays, each counted alone. Negative: delays that move the finish only once added up |
 | `unattributed_wd` | `slip_wd − together_wd`: 0 when the own delays explain the slip |
+| values of a user defined field (`xer/user_field_values.py`) | the `udf_text` of UDFVALUE for the FT_TEXT fields of TASK in UDFTYPE (Oracle, XER data map, p. 47), outer blanks removed, blank left out; named `<title> (user defined field)`. They follow the activity codes in `Snapshot.code_values` and `task_codes`, so every filter and group of the pages reads them alike. Ask leaves them out. A field of more than 200 values (`MOST_VALUES_TO_GROUP`, xerscope's own limit: each value is a schedule recalculated) filters and does not group |
 | value of an activity | the one the earlier update assigns; `(no value)` when none; every value named (`CIV + ELEC`) when the file assigns several |
 
 Worked example (`test_parallel_delays_overlap`): CIV critical and 8 wd late, ELEC 10 wd late with 4 wd of

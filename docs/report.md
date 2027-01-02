@@ -126,7 +126,8 @@ dates, every change and its reason, out-of-sequence work, moves of the longest p
 
 - A month with an update missing is still reported, with an alert: what happened between the two updates is split
   as one week.
-- The slip is read by a P6 activity code. A discipline kept in a user-defined field is not read.
+- The slip is read by a P6 activity code, or by a text user defined field of the tasks that holds 200 different values
+  at most.
 - The slips of a task code are not added across weeks: two delays can move the finish once.
 - The calculated figures are locked in the page, not in the file: anyone can edit an HTML file. Send the PDF.
 - With Anonymous exports on, a planner's text that names the schedule is refused; a name the files do not hold,

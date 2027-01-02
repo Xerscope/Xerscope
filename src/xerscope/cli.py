@@ -533,7 +533,12 @@ def _args_report(parser: argparse.ArgumentParser) -> None:
         help="weekly, management, delay, monthly, monthly_short, monthly_delay, or a .toml saved from the Report page",
     )
     parser.add_argument("--month", metavar="YYYY-MM", help="the month of a monthly layout (default: the last one)")
-    parser.add_argument("--code", metavar="NAME", help="the task code the slip is read by, e.g. Discipline")
+    parser.add_argument(
+        "--code",
+        metavar="NAME",
+        help="the task code the slip is read by: an activity code, e.g. Discipline, or a text user defined field, "
+        "e.g. 'Trade (user defined field)'",
+    )
     parser.add_argument("--baseline", help="baseline .xer (or P6 XML) for the SPI and the checks that read one")
     _add_project(parser)
     parser.add_argument("--out", default="report.html", help="the HTML file to write (default report.html)")
@@ -574,6 +579,7 @@ def _say_left_out(count: int) -> None:
 
 def _cmd_report(args: argparse.Namespace) -> int:
     from .analysis import Baseline
+    from .analysis.schedule.task_filters import MOST_VALUES_TO_GROUP, code_types_to_group_by
     from .report.figures import check_results, gather
     from .report.html import render
     from .report.month import gather_month, reasons_unplaced
@@ -587,7 +593,9 @@ def _cmd_report(args: argparse.Namespace) -> int:
         fail("--month needs a monthly layout: --layout monthly, for instance")
     span = _report_month(store, args.month) if layout.period == "month" else None
     old, new = (store[-2], store[-1]) if span is None else (store[span.start], store[span.end])
-    held = sorted(set(old.code_values["code_type"]))
+    held, left_out = map(sorted, code_types_to_group_by(old))
+    if args.code in left_out:
+        fail(f"{args.code!r} holds more than {MOST_VALUES_TO_GROUP} different values: too many to read the slip by")
     if args.code and args.code not in held:
         fail(f"no task code {args.code!r} in the earlier update; it holds: {', '.join(held) or 'none'}")
     baseline = Baseline.from_snapshot(_baseline_snapshot(args.baseline, new)) if args.baseline else None

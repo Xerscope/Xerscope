@@ -82,7 +82,7 @@ Table 1. What each family of numbers reads
 A snapshot is built from the tables `PROJECT`, `TASK`, `TASKPRED`, `TASKRSRC`, `RSRC`, `ROLES`,
 `PROJCOST`, `PROJWBS`, `CALENDAR` and `SCHEDOPTIONS` of one project of the file. It also holds the
 activity code and user-defined field tables (`ACTVTYPE`, `ACTVCODE`, `TASKACTV`, `UDFTYPE`,
-`UDFVALUE`), which no formula of this sheet reads except the activity code filter of the pages.
+`UDFVALUE`), which no formula of this sheet reads except the task code filter and the groups of the pages.
 
 ### Fields of an entry
 

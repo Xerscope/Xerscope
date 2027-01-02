@@ -978,7 +978,7 @@
   "page_link: **Site items** *(current)*",
   "title: Site items",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
-  "caption: A Dalux list export (XLSX) read against the latest update only: open items on finished tasks, and items open for long on the longest path. A task is found by its room and lot activity codes, never by likeness. The files stay in this session's memory.",
+  "caption: A Dalux list export (XLSX) read against the latest update only: open items on finished tasks, and items open for long on the longest path. A task is found by its room and lot task codes, never by likeness. The files stay in this session's memory.",
   "file_uploader: Dalux export (.xlsx)",
   "file_uploader: Column file (.toml)",
   "download_button: Column file to edit",

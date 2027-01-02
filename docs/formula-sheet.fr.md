@@ -83,7 +83,7 @@ Un snapshot est construit à partir des tables `PROJECT`, `TASK`, `TASKPRED`, `T
 `ROLES`, `PROJCOST`, `PROJWBS`, `CALENDAR` et `SCHEDOPTIONS` d'un projet du fichier. Il contient
 aussi les tables des codes d'activité et des champs définis par l'utilisateur (`ACTVTYPE`,
 `ACTVCODE`, `TASKACTV`, `UDFTYPE`, `UDFVALUE`), qu'aucune formule de cette fiche ne lit, à
-l'exception du filtre par code d'activité des pages.
+l'exception du filtre et des regroupements par code de tâche des pages.
 
 ### Champs d'une entrée
 

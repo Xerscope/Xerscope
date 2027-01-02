@@ -162,8 +162,8 @@ identical (79 differ).
 
 ## Delay analysis
 
-- [ ] **Slip by activity code** (`analysis/updates/delay_by_code.py`): codes only; a discipline kept in a user
-      defined field needs the UDF value read per activity (`xer/model.py` counts them, no more).
+- [ ] **User defined fields read on a real export** (`xer/user_field_values.py`): no public file holds a UDFVALUE table.
+      To confirm on a P6 export: Debug page, block 09, then the Gantt's list of task codes.
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two
       (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.

@@ -1,4 +1,4 @@
-"""The tasks a set of filters keeps: WBS branch, status, float category, text, P6 activity code, period.
+"""The tasks a set of filters keeps: WBS branch, status, float category, text, task code, period.
 
     tasks = branch_tasks(snapshot, branch_ids, hide_loe=True)   # the tasks under a WBS node
     kept = filtered_tasks(tasks, snapshot, statuses=["In progress"], search="pump")
@@ -10,7 +10,6 @@ caller's column (``viz.gantt.categorise`` reads the settings, which this layer d
 
 from __future__ import annotations
 
-import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -18,14 +17,12 @@ from datetime import date
 import pandas as pd
 
 from ...xer import Snapshot
+from ...xer.text import fold
+from ...xer.user_field_values import is_user_field
 
+# A value more is a schedule recalculated more in Delay analysis, 0.3 s at 4,000 tasks: a free text holds thousands
+MOST_VALUES_TO_GROUP = 200
 LABEL_SEPARATOR = " · "  # between the path and the description of a code value's label
-
-
-def fold(text) -> str:
-    """Lower-case without accents, for matching: "Béton" gives "beton"."""
-    text = "" if text is None or (not isinstance(text, str) and pd.isna(text)) else str(text)
-    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
 def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:
@@ -38,14 +35,30 @@ def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Se
 def code_value_labels(snapshot: Snapshot, code_type: str) -> dict[str, str]:
     """Map each value label of the code type ``code_type`` (the file's label) to its ``code_id``.
 
-    A value label is its path in the code's hierarchy, then its description ("B1/L1 · Level 1").
+    A value label is its path in the code's hierarchy, then its description ("B1/L1 · Level 1"); that of a user
+    defined field is the value alone, in the order of ``Snapshot.code_values``.
     """
     values = snapshot.code_values[snapshot.code_values["code_type"] == code_type]
+    if is_user_field(values["code_id"]).all():
+        return dict(zip(values["value"], values["code_id"], strict=True))
     description = dict(zip(values["code_id"], values["name"], strict=True))
     return {
         f"{path}{LABEL_SEPARATOR}{description[code_id]}": code_id
         for code_id, path in snapshot.code_paths(code_type).items()
     }
+
+
+def code_types_to_group_by(snapshot: Snapshot) -> tuple[list[str], list[str]]:
+    """Return the code types whose values can group the tasks, in the file's order, and those left out.
+
+    Left out: a user defined field of more than ``MOST_VALUES_TO_GROUP`` values. It still filters; an Activity Code is
+    never left out.
+    """
+    counts = snapshot.code_values.groupby("code_type", sort=False)["code_id"].agg(
+        values="size", of_field=lambda code_ids: is_user_field(code_ids).all()
+    )
+    too_many = counts["of_field"].astype(bool) & (counts["values"] > MOST_VALUES_TO_GROUP)
+    return counts.index[~too_many].tolist(), counts.index[too_many].tolist()
 
 
 def matching_code_ids(values: pd.DataFrame, by_label: dict[str, str], picks: Iterable[str]) -> set[str]:
@@ -146,7 +159,7 @@ def dated_within(tasks: pd.DataFrame, date_column: str, first_day: date, last_da
 
 @dataclass(frozen=True)
 class CodeFilter:
-    """The tasks assigned some values of a P6 activity code, whichever file they are read in.
+    """The tasks assigned some values of an Activity Code or a user defined field, whichever the file.
 
     ``type_name`` is the P6 name of the code type ("Discipline"), not the file's label of it: a label
     gains the scope or the id when two types of a file share a name, so it differs between exports.
@@ -154,22 +167,32 @@ class CodeFilter:
     also in a file that describes it otherwise (`_picks_in_file`); any other text keeps every value
     containing it (`matching_code_ids`). Two types of one file with this name are both read. No pick
     keeps no task: the caller applies no filter instead.
+
+    ``listed``: the picks taken from the list, not typed. The label of a user defined field's value is the value alone,
+    so only this tells "Lot 1" picked from "Lot 1" typed: picked, it keeps nothing in a file that holds "Lot 10" only.
     """
 
     type_name: str
     picks: tuple[str, ...]
+    listed: frozenset[str] = frozenset()
 
     def tasks(self, snapshot: Snapshot) -> set[str]:
         """Activity IDs of ``snapshot`` assigned a value picked; none when it has no such code type."""
         values = snapshot.code_values
         code_types = values.loc[values["type_name"] == self.type_name, "code_type"].unique()
         labels = {code_type: code_value_labels(snapshot, code_type) for code_type in code_types}
-        picks = _picks_in_file(self.picks, {label for by_label in labels.values() for label in by_label})
+        code_picks = _picks_in_file(self.picks, {label for by_label in labels.values() for label in by_label})
         tasks: set[str] = set()
         for code_type, by_label in labels.items():
-            code_ids = matching_code_ids(values[values["code_type"] == code_type], by_label, picks)
+            rows = values[values["code_type"] == code_type]
+            picks = self._field_picks(by_label) if is_user_field(rows["code_id"]).all() else code_picks
+            code_ids = matching_code_ids(rows, by_label, picks)
             tasks |= snapshot.tasks_with_codes(code_type, code_ids)
         return tasks
+
+    def _field_picks(self, values: Collection[str]) -> list[str]:
+        """Return the picks a user defined field holding ``values`` reads: not one taken from another file's list."""
+        return [pick for pick in self.picks if pick in values or pick not in self.listed]
 
     def keep(self, rows: pd.DataFrame, snapshot: Snapshot) -> pd.DataFrame:
         """Return the rows of ``rows`` (column ``task_code``) whose task `tasks` holds, in their order."""
