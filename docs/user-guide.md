@@ -836,7 +836,7 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    arrow keys; a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
    chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
-   Click one of them to go to it. When its bar is out of view, the timeline moves to it.
+   Click one of them to go to it. **If this task lasts longer, below the chart** opens the tab of step 8. When its bar is out of view, the timeline moves to it.
 5. For the logic around the activity, click **Open Trace Logic** in the sheet, or hold the pointer down on
    the activity for half a second. Trace Logic takes the page: every predecessor on the left, every
    successor on the right, one box per level, folded into several columns when there are many. Drag anywhere
@@ -854,10 +854,12 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    and the **Trace Logic settings**. The figures of the branch are under **Figures**.
 8. To see who moves when the task takes more time, open **If this task lasts longer** (the last tab on the
    **Tasks** page), set **Working days longer** and click **Recalculate**. The whole schedule is recalculated as P6
-   does with a longer Remaining Duration and F9; the file is not changed. The page gives the project finish
-   before and after, then the tasks that finish later by 1 working day or more, the soonest start first, with
-   their dates, their total float before and whether they are immediate successors. When no task moves, it
-   says so, and gives the free float when that covers the days asked. If the task has an expected finish in use,
+   does with a longer Remaining Duration and F9; the file is not changed. The page gives the finish of the
+   task itself before and after, then the project finish, then how many tasks and milestones finish later by
+   1 working day or more and how many of them are immediate successors. The table lists them, the soonest start
+   first, with their dates, their total float before and whether they are immediate successors; a long name is
+   cut in its middle, and a double click on it shows it whole. When no task moves, the page says so, and gives the
+   free float when that covers the days asked, with what is left of it. If the task has an expected finish in use,
    the page says that the date is put aside: P6 would set the Remaining Duration back to it, and no task would
    move. The lines under the answer say what to keep in mind: a mandatory date or an
    expected finish that stops the delay, work done out of sequence and the scheduling option read, dates in the

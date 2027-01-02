@@ -812,6 +812,7 @@ export default function (component) {
   const taskActions = {
     openTask: (code) => setTriggerValue("opened", code),
     trace: () => askTrace(payload.task.code, false),
+    askLonger: () => setTriggerValue("longer", payload.task.code),
     showHistory: () => askTrace(payload.task.code, true),
     close: () => setSide(null),
   };

@@ -22,7 +22,7 @@ function neighbourList(title, neighbours, openTask) {
   return [...nodes, ...neighbours.map((neighbour) => neighbourCard(neighbour, openTask))];
 }
 
-// `task`: viz/task_sheet.py: task_sheet. `actions`: { openTask, trace, showHistory, close }
+// `task`: viz/task_sheet.py: task_sheet. `actions`: { openTask, trace, askLonger, showHistory, close }
 function taskSheet(task, actions) {
   const top = element("div", "side-top");
   const close = actionButton("×", actions.close, "close");
@@ -33,6 +33,7 @@ function taskSheet(task, actions) {
   const trace = actionButton("Open Trace Logic", actions.trace, "primary");
   trace.title = "The task between all its predecessors and its successors. A long press on a task of the chart does the same.";
   nodes.push(trace);
+  nodes.push(actionButton("If this task lasts longer, below the chart", actions.askLonger, "secondary"));
   if (task.updates > 1) nodes.push(actionButton("History, " + task.updates + " updates", actions.showHistory, "secondary"));
   return [
     ...nodes,

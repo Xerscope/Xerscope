@@ -205,6 +205,25 @@ def test_nobody_moves_up_to_the_free_float(days, expected):
     assert longer_task.recalculate_longer(snap(tasks, links), "A", days).free_float_d == 4
 
 
+@pytest.mark.parametrize(("days", "left"), [(1, 3), (4, 0), (5, 0)])
+def test_the_free_float_left_is_recalculated(days, left):
+    """A (1) is on Mon 2 and Z (1) waits for X (5) until Mon 9: 4 days of free float, less the days longer."""
+    tasks = [lasting("A", 1), lasting("X", 5), lasting("Z", 1)]
+    plan = snap(tasks, [*following("A", "Z"), *following("X", "Z")])
+    assert longer_task.recalculate_longer(plan, "A", days).free_float_left_d == left
+
+
+def test_the_free_float_is_all_left_when_a_link_holds_the_finish_of_the_task():
+    """X (10) holds the finish of A (5) on Fri 13 and Y (15) the start of Z on Mon 23: A has Mon 16 to Fri 20 free.
+
+    5 days longer, A starts on Mon 2 and ends Fri 13 still: the 5 days of free float are all left.
+    """
+    tasks = [lasting("X", 10), lasting("Y", 15), lasting("A", 5), lasting("Z", 1)]
+    plan = snap(tasks, [("X", "A", "FF", 0), *following("A", "Z"), *following("Y", "Z")])
+    result = longer_task.recalculate_longer(plan, "A", 5)
+    assert (result.free_float_d, result.free_float_left_d) == (5, 5)
+
+
 # --- two calendars --------------------------------------------------------------------------------
 
 
@@ -399,6 +418,27 @@ def test_the_expected_finish_of_the_task_itself_is_given_when_it_is_in_force(in_
     assert (result.expected_finish, days_later(result)) == (expected, {"Z": 5})
 
 
+# --- the finish of the task itself ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tasks", "links", "before", "after"),
+    [
+        ([lasting("A", 5), lasting("Z", 5)], following("A", "Z"), "03-06", "03-13"),
+        ([lasting("A", 5, expect_end_date="2026-03-13 17:00")], [], "03-13", "03-20"),
+        ([lasting("X", 10), lasting("A", 5)], [("X", "A", "FF", 0)], "03-13", "03-13"),
+        ([lasting("X", 10), lasting("A", 8)], [("X", "A", "FF", 0)], "03-13", "03-18"),
+        ([lasting("A", 5, cstr_type="CS_MANDFIN", cstr_date="2026-03-13 17:00")], [], "03-13", "03-13"),
+    ],
+    ids=["free", "expected finish", "finish link", "finish link, in part", "mandatory finish"],
+)
+def test_the_finish_of_the_task_itself_is_given_before_and_after(tasks, links, before, after):
+    """5 days longer. Free: A (5) ends Fri 6, then Fri 13. Expected finish Fri 13, put aside: Fri 20. X (10) holds the
+    finish on Fri 13: A (5) fits its 10 days before it, A (8) has 13 from Mon 2 and ends Wed 18. Mandatory: Fri 13."""
+    result = longer_task.recalculate_longer(snap(tasks, links, sched={"sched_use_expect_end_flag": "Y"}), "A", 5)
+    assert (result.task_finish_before, result.task_finish_after) == (at(f"{before} 17:00"), at(f"{after} 17:00"))
+
+
 # --- the finish of the task itself is held --------------------------------------------------------
 
 
@@ -428,6 +468,21 @@ def test_the_task_held_by_its_own_mandatory_finish_is_not_named_as_stopping_the_
     plan = snap([lasting("P", 5), held, lasting("Z", 5)], following("P", "A", "Z"))
     result = longer_task.recalculate_longer(plan, "A", 5)
     assert (days_later(result), result.starts_earlier_d, result.held_by) == ({}, 5, [])
+
+
+@pytest.mark.parametrize(
+    "held",
+    [lasting("A", 2, clndr_id="C7D"), active("A", act_start_date="2026-02-16 08:00", **hours(16))],
+    ids=["7 days a week", "under way"],
+)
+def test_the_days_earlier_are_those_of_the_remaining_work_on_the_calendar_of_the_task(held):
+    """X (15) ends Fri 20 March and A, 2 days left, may not end before: its remaining work is on Thu 19 and Fri 20.
+
+    5 days longer, 7 days are left. 7 days a week, they start on Sat 14: 5 days of A's week, 4 of the project's. Under
+    way since 16 February, on C8, they start on Thu 12, 5 days before Thu 19; the actual start does not move.
+    """
+    plan = snap([lasting("X", 15), held], [("X", "A", "FF", 0)])
+    assert longer_task.recalculate_longer(plan, "A", 5).starts_earlier_d == 5
 
 
 def test_a_task_whose_finish_is_free_starts_no_earlier():

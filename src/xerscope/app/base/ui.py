@@ -637,6 +637,7 @@ def table(
     pick_task: Callable[[str], None] | None = None,
     reading: str | None = None,
     empty: str | None = None,
+    shown_as: dict[str, Callable] | None = None,
     **kwargs,
 ) -> pd.DataFrame:
     """A labelled, formatted dataframe, height following the rows up to ``max_height``; returns the rows selected in it.
@@ -649,8 +650,8 @@ def table(
     under it). ``pick_task`` makes them selectable too: selecting a row hands its
     Task ID to ``pick_task`` at once, with no button (a page's own pick). When the rows change (a filter,
     another update), the selection goes. ``reading``, a READINGS key, puts a "How to read" popover above the table.
-    ``empty``, the page's sentence on what was looked for and why nothing came out, is shown in place of the grid
-    when ``frame`` has no row: an empty grid is only a header.
+    ``empty``, the page's sentence on what was looked for and why nothing came out, replaces the grid of a ``frame``
+    without a row. ``shown_as``: see ``_drawn_values``.
     """
     reading_popover(reading)
     if empty is not None and frame.empty:
@@ -671,13 +672,23 @@ def table(
     elif has_tasks and pick_task is not None:
         picked = _picked_row(frame, _grid_key(key, frame), pick_task)
         kwargs.update(on_select=picked, selection_mode="single-row")
-    data = status_style(frame, status) if status else frame
+    data = _drawn_values(frame, status, shown_as)
     button_place = _button_place(button_above)
     event = _drawn_grid(data, frame, key, column_config=config, **kwargs)
     if linked:
         with button_place:
             _open_in_gantt_button(event, frame, key, open_task)
     return _rows_selected(event, frame)
+
+
+def _drawn_values(frame: pd.DataFrame, status: str | None, shown_as: dict[str, Callable] | None):
+    """What the grid draws: the ``status`` column as labels, or per column the text ``shown_as`` gives for a value.
+
+    The filters, and a double click on the cell, still read the value itself.
+    """
+    if shown_as:
+        return frame.style.format(shown_as)
+    return status_style(frame, status) if status else frame
 
 
 def shown_columns(frame: pd.DataFrame, columns: Iterable[str] | None) -> pd.DataFrame:

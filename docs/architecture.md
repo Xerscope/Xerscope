@@ -622,7 +622,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   Gantt (`show_card`) or as P6's tabs General, Status, Resources, Relationships, Constraints on
   the Tasks page (`show_activity_details`), which adds the tab of `longer_task_section`.
 - **`page/longer_task_section.py`:** the tab **If this task lasts longer** of a task's details, on the Gantt and on the
-  Tasks page (`show_longer_task`): the working days asked, then the tasks that finish later
+  Tasks page (`show_longer_task`): the working days asked, then the finish of the task and the tasks that finish later
   (`analysis/schedule/what_if/longer_task.py`). Nothing is calculated before **Recalculate** is pressed.
 - **`page/task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there

@@ -478,6 +478,11 @@ def _open_sent(component_key: str, trigger: str) -> None:
         st.session_state[TASK_KEY] = sent
 
 
+def _open_longer_task() -> None:
+    """The sheet asks who finishes later if its task lasts longer: that tab opens, below the chart."""
+    st.session_state[TABS_KEY] = LONGER_TITLE
+
+
 def sheet_of(task_code: str | None) -> dict | None:
     """The sheet beside the chart: the task picked with all its predecessors and successors."""
     rows = snapshot.activities[snapshot.activities["task_code"] == task_code]
@@ -522,6 +527,7 @@ def show_chart(picked: str | None, shown: str | None) -> None:
         on_picked_change=_clicked,  # a click on an activity row sends "a:<Activity ID>"
         on_focus_change=lambda: None,  # a double click on a WBS row sends "w:<wbs_id>"
         on_opened_change=partial(_open_sent, CHART_KEY, "opened"),  # a card of the sheet sends a Task ID
+        on_longer_change=_open_longer_task,  # the button of the sheet
         on_missing_change=partial(send_again, SENT_KEY),
         on_logic_change=_ask_logic,  # the chart, once drawn without the driving flags, asks for them
     )

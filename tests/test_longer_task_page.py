@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
 import pytest
 from test_app import _ok, _run, downloads  # noqa: F401
 from test_longer_task import following, lasting
@@ -18,6 +20,7 @@ from xerkit import FM, active, done, hours, todo, xer_text
 from xerscope.analysis.schedule import cpm
 from xerscope.analysis.schedule.what_if import longer_task
 from xerscope.app.base.ui import COLUMNS
+from xerscope.viz import gantt as gantt_viz
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -173,6 +176,49 @@ def test_a_project_that_finishes_earlier_is_said_so(tmp_path, monkeypatch):
     assert tables(at) == []
 
 
+@pytest.mark.parametrize(
+    ("task", "links", "sentence"),
+    [
+        (TWO_TASKS[0], [], "A finishes 13 Mar 2026 instead of 06 Mar 2026."),
+        (TWO_TASKS[0] | {"expect_end_date": "2026-03-13 17:00"}, [],
+         "With its expected finish put aside, A finishes 20 Mar 2026 instead of 13 Mar 2026."),
+        (dated(lasting("A", 5), "03-09", "03-13"), [("X", "A", "FF", 0)], "A still finishes 13 Mar 2026."),
+    ],
+    ids=["free", "expected finish", "finish link"],
+)  # fmt: skip
+def test_the_answer_opens_with_the_finish_of_the_task_itself(tmp_path, monkeypatch, task, links, sentence):
+    """A (5), 5 days longer: from Fri 6 to Fri 13; from its expected finish, Fri 13, to Fri 20; X (10) holds Fri 13."""
+    tasks = [task, dated(lasting("X", 10), "03-02", "03-13")]
+    at = ask(gantt_on(tmp_path, monkeypatch, tasks, links, sched={"sched_use_expect_end_flag": "Y"}))
+    sentences = [box.value.replace("\\", "") for box in at.main.markdown]
+    (project_finish,) = [place for place, text in enumerate(sentences) if text.startswith("The project finish")]
+    assert sentence in sentences[:project_finish]
+
+
+def test_the_tasks_that_move_are_counted_with_the_immediate_successors(tmp_path, monkeypatch):
+    """A (5), then the milestone M and B (1), then C (1) after B: three finish later, M and B right after A."""
+    tasks = [
+        TWO_TASKS[0],
+        dated(todo("M", **FM), "03-06", "03-06"),
+        dated(lasting("B", 1), "03-09", "03-09"),
+        dated(lasting("C", 1), "03-10", "03-10"),
+    ]
+    at = ask(gantt_on(tmp_path, monkeypatch, tasks, [*following("A", "M"), *following("A", "B", "C")]))
+    counted = (
+        "Tasks that finish later by 1 working day or more, milestones included: 3, of which 2 immediate successors."
+    )
+    assert counted in text_of(at)
+    assert sorted(tables(at)[0]["task_code"]) == ["B", "C", "M"]
+
+
+@pytest.mark.parametrize("days", [1, 5], ids=["nobody moves", "a task moves"])
+def test_how_to_read_is_there_once_whether_a_task_moves_or_not(tmp_path, monkeypatch, days):
+    """A (1) has 4 days of free float: nobody moves with 1 day more, Z does with 5."""
+    at = ask(gantt_on(tmp_path, monkeypatch, WITH_FREE_FLOAT, [*following("A", "Z"), *following("X", "Z")]), days)
+    how = "one row per open task or milestone that finishes later"
+    assert text_of(at).count(how) == 1
+
+
 # --- the six sentences ----------------------------------------------------------------------------
 
 OUT_OF_SEQUENCE = [
@@ -219,7 +265,8 @@ OTHER_DATES = [*TWO_TASKS[:1], dated(lasting("Z", 5), "03-10", "03-16"), dated(l
                              "Duration back to it, and no task would move."}),
         (WITH_FREE_FLOAT, [*following("A", "Z"), *following("X", "Z")], 4,
          {"nobody": "No other task finishes later by 1 working day or more: A has 4.0 working days of free float.",
-          "free float": "A has 4.0 working days of free float."}),
+          "free float": "A has 4.0 working days of free float. Made 4 working days longer, it has 0.0 working days of "
+                        "free float left."}),
     ],
     ids=["none but the resources", "out of sequence", "mandatory date", "other dates in the file", "starts earlier",
          "start to start", "expected finish", "nobody moves"],
@@ -330,6 +377,71 @@ def test_a_long_task_name_does_not_push_the_last_column_out_of_view(tmp_path, mo
     shown = json.loads(grid.proto.columns)
     assert shown["task_name"]["width"] <= 160
     assert shown["float_before_d"]["label"] == "Total float (wd)"
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("Equipment setting", "Equipment setting"),
+        ("Piping installation – unit 10", "Piping inst… – unit 10"),
+        ("Piping installation – unit 11", "Piping inst… – unit 11"),
+        ("Equipment delivery – unit 12", "Equipment d… – unit 12"),
+        ("Equipment setting – unit 12", "Equipment s… – unit 12"),
+        ("Masonry of the north wall, second floor, " * 3 + "zone 12", "Masonry of …r, zone 12"),
+    ],
+)
+def test_a_long_task_name_is_shown_with_its_end(tmp_path, monkeypatch, name, shown):
+    """Two names that differ by their end read apart; the value the filter and a click read is whole."""
+    at = ask(gantt_on(tmp_path, monkeypatch, [TWO_TASKS[0], TWO_TASKS[1] | {"task_name": name}], TWO_LINKS))
+    (grid,) = [grid for grid in at.main.dataframe if "finish_later_d" in grid.value.columns]
+    assert grid.value["task_name"].tolist() == [name]
+    display_values = pa.ipc.open_stream(grid.proto.arrow_data.styler.display_values).read_pandas()
+    assert display_values.iloc[0, grid.value.columns.get_loc("task_name")] == shown
+
+
+def send(at, widget_id: str, **value) -> None:
+    """Run the page with what the browser sends for a widget AppTest has no class for."""
+    states = at._tree.get_widget_states()
+    states.widgets.add(id=widget_id, **value)
+    at._run(widget_state=states)
+    _ok(at)
+
+
+def select_first_row(at) -> None:
+    (grid,) = [grid for grid in at.main.dataframe if "finish_later_d" in grid.value.columns]
+    send(at, grid.proto.id, string_value=json.dumps({"selection": {"rows": [0], "columns": [], "cells": []}}))
+
+
+def test_a_row_opens_its_task_on_the_gantt(tmp_path, monkeypatch):
+    at = ask(gantt_on(tmp_path, monkeypatch, TWO_TASKS, TWO_LINKS))
+    select_first_row(at)
+    next(button for button in at.main.button if button.label == "Open Z in the Gantt").click().run()
+    _ok(at)
+    assert at.session_state["gantt_task"] == "Z"
+
+
+def test_a_row_opens_its_task_on_the_tasks_page(tmp_path, monkeypatch):
+    at = gantt_on(tmp_path, monkeypatch, TWO_TASKS, TWO_LINKS)
+    at.switch_page("views/tasks.py").run()
+    at.session_state["tasks_picked"] = "A"
+    ask(at.run())
+    select_first_row(at)
+    assert at.session_state["tasks_picked"] == "Z"
+
+
+def test_the_sheet_beside_the_chart_opens_the_section(tmp_path, monkeypatch):
+    """The button of the sheet, under Open Trace Logic, sends the task: its tab under the chart is the one open."""
+    at = gantt_on(tmp_path, monkeypatch, TWO_TASKS, TWO_LINKS)
+    at.session_state["gantt_task_tabs"] = "Details"
+    at.run()
+    assert recalculate_buttons(at) == []
+    chart = at.get("bidi_component")[0].proto
+    sent = json.dumps([{"event": "longer", "value": "A"}])
+    send(at, f"$$STREAMLIT_INTERNAL_KEY_{chart.id}__events", json_trigger_value=sent)
+    assert at.session_state["gantt_task_tabs"] == TITLE
+    assert len(recalculate_buttons(at)) == 1
+    script = Path(gantt_viz.__file__).with_name("gantt_side.js").read_text(encoding="utf-8")
+    assert f'actionButton("{TITLE}, below the chart", actions.askLonger' in script
 
 
 def test_the_tasks_page_has_the_section_too(tmp_path, monkeypatch):

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.schedule.cpm import ScheduleError
@@ -22,7 +23,9 @@ TITLE = "If this task lasts longer"
 ASKED_KEY = "longer_asked"  # the question of the last press: the update, the task and the working days
 DAYS = 5  # proposed: one week of work
 MAX_DAYS = 250  # about one year of work
-NAME_WIDTH = 160  # pixels of the task names, longer ones cut: a click on the cell shows them whole
+NAME_WIDTH = 160  # pixels of the task names
+# Characters kept at each end of a longer name: two names often differ by their end alone ("unit 10", "unit 11")
+NAME_START, NAME_END = 11, 10
 NAMED = 5  # tasks named in a sentence, the others counted
 
 
@@ -81,6 +84,7 @@ def _show_answer(
     pick_task: Callable[[str], None] | None,
 ) -> None:
     task = ui.md_text(task_code)
+    st.markdown(_task_finish_sentence(task, answer))
     if answer.expected_finish is not None:
         st.markdown(
             f"{task} has an expected finish, {ui.fmt_date(answer.expected_finish)}, put aside here: P6 would set the "
@@ -93,12 +97,15 @@ def _show_answer(
         )
     if answer.moved.empty:
         st.markdown(_nobody_moves_sentence(task, answer))
+        ui.reading_popover("longer_task")
     else:
+        st.markdown(_count_sentence(answer.moved))
         ui.table(
             answer.moved,
             key=f"longer_task:{task_code}",
             reading="longer_task",
             overrides=_narrow_columns(),
+            shown_as={"task_name": _with_its_end},
             open_task=open_task,
             pick_task=pick_task,
         )
@@ -106,6 +113,15 @@ def _show_answer(
         st.caption(sentence)
     if not answer.moved.empty:
         csv_download(answer.moved, "tasks_finishing_later.csv", key="longer_task_csv", sources=sources_of(snapshot))
+
+
+def _task_finish_sentence(task: str, answer: LongerTask) -> str:
+    """Say when the task made longer finishes, before and after; a link or a date can hold its finish."""
+    before, after = ui.fmt_date(answer.task_finish_before), ui.fmt_date(answer.task_finish_after)
+    if after == before:
+        return f"{task} still finishes {before}."
+    condition = "" if answer.expected_finish is None else "With its expected finish put aside, "
+    return f"{condition}{task} finishes {after} instead of {before}."
 
 
 def _project_finish_sentence(answer: LongerTask) -> str:
@@ -119,12 +135,30 @@ def _project_finish_sentence(answer: LongerTask) -> str:
     )
 
 
+def _count_sentence(moved: pd.DataFrame) -> str:
+    successors = counted(int(moved["immediate_successor"].sum()), "immediate successor")
+    return (
+        f"Tasks that finish later by 1 working day or more, milestones included: {len(moved):,}, of which {successors}."
+    )
+
+
 def _nobody_moves_sentence(task: str, answer: LongerTask) -> str:
     """Say that no other task finishes later, with the free float when it is the reason: it covers the days asked."""
     sentence = "No other task finishes later by 1 working day or more"
     if answer.free_float_d < answer.days:
         return f"{sentence}."
-    return f"{sentence}: {task} has {answer.free_float_d:.1f} working days of free float."
+    left = f"{answer.free_float_left_d:.1f} working days of free float left"
+    return (
+        f"{sentence}: {task} has {answer.free_float_d:.1f} working days of free float. Made "
+        f"{counted(answer.days, 'working day')} longer, it has {left}."
+    )
+
+
+def _with_its_end(name: str) -> str:
+    """Return a task name that fits its column, a long one cut in its middle."""
+    if len(name) <= NAME_START + NAME_END + 1:
+        return name
+    return f"{name[:NAME_START]}…{name[-NAME_END:]}"
 
 
 def _narrow_columns() -> dict:

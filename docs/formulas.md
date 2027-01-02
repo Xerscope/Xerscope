@@ -999,8 +999,10 @@ Decision: [ADR-0054](adr/0054-who-a-longer-task-moves-is-recalculated.md).
 | `start_before`, `start_after` | start of the remaining work: an actual start does not move |
 | `float_before_d` | total float in the plan recalculated, days of the task's calendar |
 | `immediate_successor` | a relationship goes straight from the task made longer to this one |
+| `task_finish_before`, `task_finish_after` | early finish of the task made longer: the first line of the answer; the same date twice when a link or a date holds it |
 | `project_finish_later_d` | working days of the project calendar between the two project finishes; below 0 when the project finishes earlier |
 | `free_float_d` | free float of the task made longer, in the plan; given as the reason why no task moves only when it covers the days asked |
+| `free_float_left_d` | the same once the task is made longer, recalculated and not subtracted: when a link holds the finish of the task, the free float is all left |
 | `starts_earlier_d` | working days by which that task starts earlier, when an FF or SF link or a date holds its finish |
 | `held_by` | where the delay stops: a mandatory date the logic goes past, further than in the plan: the date a predecessor gives through its link, lag included, is later than the one the constraint sets; or an expected finish that takes remaining duration back, as in the critical path test (2.6) |
 | `scheduling_option` | the option for progressed work, given when a task is out of sequence (INT-02) |

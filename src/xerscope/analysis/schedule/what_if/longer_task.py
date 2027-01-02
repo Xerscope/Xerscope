@@ -37,11 +37,14 @@ class LongerTask:
     """What changes when one task lasts longer; a move is in working days, above 0 when later."""
 
     moved: pd.DataFrame  # MOVED_COLUMNS, one row per task that finishes later, the soonest start first
+    task_finish_before: pd.Timestamp  # of the task made longer
+    task_finish_after: pd.Timestamp
     finish_before: pd.Timestamp  # of the project
     finish_after: pd.Timestamp
     project_finish_later_d: float  # the project's calendar; below 0 when the project finishes earlier
     days: float  # asked
     free_float_d: float  # of the task made longer, in the plan
+    free_float_left_d: float  # the same, once the task is made longer
     starts_earlier_d: float  # of the task made longer, 0 unless a link or a date holds its finish
     expected_finish: pd.Timestamp | None  # in force on the task made longer, and put aside: P6 would take the days back
     held_by: list[tuple[str, str]]  # (Task ID, "mandatory date" or "expected finish") where the delay stops
@@ -77,11 +80,14 @@ def recalculate_longer(snapshot: Snapshot, task_code: str, days: float) -> Longe
     start_before, start_after = (run.frame.at[task_code, "remaining_start"] for run in (plan, longer))
     return LongerTask(
         moved=_moved(snapshot, task_code, plan, longer),
+        task_finish_before=plan.frame.at[task_code, "ef"],
+        task_finish_after=longer.frame.at[task_code, "ef"],
         finish_before=plan.finish,
         finish_after=longer.finish,
         project_finish_later_d=snapshot.project_working_days(plan.finish, longer.finish),
         days=days,
         free_float_d=plan.frame.at[task_code, "ff_hr"] / task["hours_per_day"],
+        free_float_left_d=longer.frame.at[task_code, "ff_hr"] / task["hours_per_day"],
         starts_earlier_d=max(0.0, snapshot.activity_working_days(task["clndr_id"], start_after, start_before)),
         # the remaining hours an expected finish sets are in the plan only when it is in force
         expected_finish=task["expect_end_date"] if pd.notna(plan.frame.at[task_code, "rem_override_hr"]) else None,

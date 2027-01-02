@@ -975,7 +975,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    rend sa première largeur.
 4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
    et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates, tout ce qu'elle attend et
-   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller. Quand sa barre est
+   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller. **If this task lasts longer,
+   below the chart** (Si cette activité dure plus longtemps, sous le graphique) ouvre l'onglet de l'étape 8. Quand sa barre est
    hors de vue, l'échelle de temps se déplace jusqu'à elle.
 5. Pour la logique autour de l'activité, cliquez sur **Open Trace Logic** (Ouvrir Trace Logic) dans la fiche,
    ou maintenez le pointeur appuyé une demi-seconde sur l'activité. Trace Logic prend la page : tous les
@@ -1000,10 +1001,12 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
 8. Pour savoir qui est décalé quand l'activité prend plus de temps, ouvrez **If this task lasts longer** (le
    dernier onglet sur la page **Tasks**), réglez **Working days longer** (Jours ouvrés en plus) et cliquez sur
    **Recalculate** (Recalculer). Tout le planning est recalculé comme P6 le fait avec une durée restante plus
-   longue et F9 ; le fichier n'est pas modifié. La page donne la fin du projet avant et après, puis les activités
-   qui finissent plus tard de 1 jour ouvré ou plus, celle qui commence le plus tôt en premier, avec leurs dates,
-   leur marge totale dans le planning et si elles sont des successeurs immédiats. Quand aucune activité ne
-   bouge, elle le dit, et donne la marge libre quand celle-ci couvre les jours demandés. Si l'activité a une fin
+   longue et F9 ; le fichier n'est pas modifié. La page donne la fin de l'activité elle-même avant et après, puis
+   celle du projet, puis le nombre d'activités et de jalons qui finissent plus tard de 1 jour ouvré ou plus et
+   combien sont des successeurs immédiats. Le tableau les liste, celle qui commence le plus tôt en premier, avec
+   leurs dates, leur marge totale dans le planning et si elles sont des successeurs immédiats ; un nom long est
+   coupé en son milieu, et un double-clic le montre en entier. Quand aucune activité ne bouge, la page le dit, et
+   donne la marge libre quand celle-ci couvre les jours demandés, avec ce qu'il en reste. Si l'activité a une fin
    prévue (Expected Finish) prise en compte, la page dit que cette date est mise de côté : P6 ramènerait la durée
    restante à cette date, et aucune activité ne bougerait. Les lignes sous la réponse disent ce qu'il faut garder
    en tête :
