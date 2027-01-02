@@ -384,7 +384,7 @@ with st.expander("9 · XER tables and planned value labor units", key="debug_pv_
             "of these tasks' baseline calendars works; a plan day is the project calendar's hours per day. "
             "sv_t_plan_d = ES - AT (negative = behind), spi_t = ES / AT. ev_left_out_hr: earned on tasks without "
             "both EV dates, not in ev_hr. Where the plan asks for no hours, the status date is the ES. "
-            "With a task code picked, both tables below hold the tasks of its values only."
+            "With a task code picked, both tables below hold the tasks picked only."
         )
         code_filter = pick_code_filter(snapshot, "debug_es")
         part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filter)

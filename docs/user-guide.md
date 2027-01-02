@@ -104,10 +104,11 @@ A few readings differ from what a quick look at the XER tables suggests:
 - A value picked from the list stays that value when another update is shown: an update that does not hold it keeps no
   task. When that update holds no value of the code at all, the list no longer offers the code, and the filter is
   dropped. A text typed keeps every value containing it.
-- **(no value)**, last in the list, keeps the tasks assigned no value of the code. It is offered when the update shown has
-  such a task, and adds to the other values picked. In an update that does not hold the code, every task is without value.
-  The list searches it like a value: a text it contains, such as `no` or `e`, followed by Enter, picks it too. Remove it
-  if you do not want those tasks.
+- **Tasks without a value**, under the list, adds the tasks assigned no value of the code to those of the values picked;
+  alone, it keeps only them. In an update that does not hold the code, every task is without a value.
+- The line under it counts the tasks of each value in the update shown, before the page's other filters:
+  `Tasks in this update: CIV 12 · ELEC 8 · without a value 3`. Read it to see a trade written two ways. A task of two
+  values counts in both. Above 20 values, it gives the number of values and the tasks without one.
 - **Ask the schedule** reads the activity codes, not the user defined fields.
 
 For the exact fields and fallbacks, see [docs/formulas.md](formulas.md).

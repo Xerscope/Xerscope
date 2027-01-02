@@ -261,7 +261,7 @@ with filters:
         max_chars=ui.FILTER_CHARS,
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
-    code_type, code_ids = pick_activity_code(snapshot, "gantt")
+    code_type, code_ids, without_value = pick_activity_code(snapshot, "gantt")
     period_date, period = pick_period()
     is_driving_only = st.toggle(
         "Driving tasks only",
@@ -317,7 +317,7 @@ def driving_codes() -> list[str]:
     return codes
 
 
-tasks = filtered_tasks(in_branch, snapshot, status, categories, search, code_type, code_ids)
+tasks = filtered_tasks(in_branch, snapshot, status, categories, search, code_type, code_ids, without_value)
 if period:
     without_date = int(tasks[PERIOD_DATES[period_date]].isna().sum())
     tasks = dated_within(tasks, PERIOD_DATES[period_date], *period)

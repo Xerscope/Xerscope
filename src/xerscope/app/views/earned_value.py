@@ -768,7 +768,7 @@ part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filte
 if code_filter is not None:
     st.caption(
         f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI, ESmin, ESmax and the curves "
-        "count only the tasks of the values picked, read in each update."
+        "count only the tasks picked, read in each update."
     )
     if part_baseline.bac_hours <= 0:
         ui.notices([ui.Notice("The tasks picked have no labor hours in the baseline: nothing to earn.", "", "info")])

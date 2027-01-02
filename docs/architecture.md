@@ -522,8 +522,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   column or card whose label holds one, and the Glossary expander under each page.
 - **`base/table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
   column (`keep_mask`); no Streamlit.
-- **`base/code_picker.py`:** the two widgets that pick a task code (a P6 activity code or a text user defined
-  field), then its values, and the task codes a page may group by.
+- **`base/code_picker.py`:** the widgets that pick a task code (a P6 activity code or a text user defined
+  field), then its values or the tasks without one, with the number of tasks of each, and the task codes a page may group by.
 - **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
   their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
 

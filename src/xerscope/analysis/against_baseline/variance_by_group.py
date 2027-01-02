@@ -9,8 +9,7 @@ from __future__ import annotations
 import pandas as pd
 
 from ...xer import Snapshot
-from ..schedule.task_filters import NO_VALUE
-from ..updates.delay_by_code import value_of_tasks
+from ..updates.delay_by_code import NO_VALUE, value_of_tasks
 
 WBS_LEVEL_1 = "WBS level 1"
 PROJECT_LEVEL = "(project level)"  # the activities on the project node or on no WBS

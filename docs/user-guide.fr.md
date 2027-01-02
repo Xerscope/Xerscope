@@ -123,11 +123,13 @@ Quelques lectures diffèrent de ce que suggère un coup d'œil rapide aux tables
 - Une valeur choisie dans la liste reste cette valeur quand on affiche une autre mise à jour : si celle-ci ne la
   contient pas, aucune tâche n'est gardée. Si elle ne contient aucune valeur de ce code, la liste ne le propose plus et le filtre
   est retiré. Un texte saisi garde toutes les valeurs qui le contiennent.
-- **(no value)** (sans valeur), en fin de liste, garde les tâches qui n'ont aucune valeur de ce code. Ce choix est proposé
-  quand la mise à jour affichée contient une telle tâche, et s'ajoute aux autres valeurs choisies. Dans une mise à jour qui ne
-  contient pas le code, toutes les tâches sont sans valeur.
-  La recherche de la liste le traite comme une valeur : un texte qu'il contient, comme `no` ou `e`, suivi d'Entrée, le
-  choisit aussi. Retirez-le si vous ne voulez pas de ces tâches.
+- **Tasks without a value** (Tâches sans valeur), sous la liste, ajoute les tâches qui n'ont aucune valeur de ce code à
+  celles des valeurs choisies ; seule, la case ne garde qu'elles. Dans une mise à jour qui ne contient pas le code, toutes
+  les tâches sont sans valeur.
+- La ligne au-dessous compte les tâches de chaque valeur dans la mise à jour affichée, avant les autres filtres de la page :
+  `Tasks in this update: CIV 12 · ELEC 8 · without a value 3`. Elle montre, par exemple, un corps d'état écrit de deux façons.
+  Une tâche qui a deux valeurs compte dans les deux. Au-delà de 20 valeurs, elle donne le nombre de valeurs et les tâches
+  qui n'en ont pas.
 - **Ask the schedule** lit les codes d'activité, pas les User Defined Fields.
 
 Pour les champs exacts et les valeurs de repli, consultez [docs/formulas.md](formulas.md) (en

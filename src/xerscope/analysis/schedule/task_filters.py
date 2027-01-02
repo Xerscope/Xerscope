@@ -10,7 +10,7 @@ caller's column (``viz.gantt.categorise`` reads the settings, which this layer d
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -22,7 +22,6 @@ from ...xer.user_field_values import is_user_field
 
 # A value more is a schedule recalculated more in Delay analysis, 0.3 s at 4,000 tasks: a free text holds thousands
 MOST_VALUES_TO_GROUP = 200
-NO_VALUE = "(no value)"  # the tasks assigned no value of a task code, in a list as in a table
 LABEL_SEPARATOR = " · "  # between the path and the description of a code value's label
 
 
@@ -49,10 +48,37 @@ def code_value_labels(snapshot: Snapshot, code_type: str) -> dict[str, str]:
     }
 
 
+def code_types_of_name(snapshot: Snapshot, type_name: str) -> list[str]:
+    """Return the code types of ``snapshot`` whose P6 name is ``type_name``, as the file's labels name them."""
+    values = snapshot.code_values
+    return values.loc[values["type_name"] == type_name, "code_type"].unique().tolist()
+
+
 def tasks_without_value(snapshot: Snapshot, code_types: Collection[str]) -> set[str]:
     """Return the Activity IDs assigned no value of any of ``code_types`` (the file's labels): all when it is empty."""
     assigned = snapshot.task_codes[snapshot.task_codes["code_type"].isin(code_types)]
     return set(snapshot.activities["task_code"]) - set(assigned["task_code"])
+
+
+def _tasks_of_codes(snapshot: Snapshot, code_ids: Mapping[str, Collection[str]], without_value: bool) -> set[str]:
+    """Return the tasks assigned one of ``code_ids`` of its code type, and, asked, those without value of any type."""
+    tasks = tasks_without_value(snapshot, code_ids) if without_value else set()
+    for code_type, ids in code_ids.items():
+        tasks |= snapshot.tasks_with_codes(code_type, ids)
+    return tasks
+
+
+def task_counts(snapshot: Snapshot, code_types: Collection[str]) -> pd.Series:
+    """Return the number of tasks assigned each value of ``code_types``, by value label, in the order of the list.
+
+    A task of two values counts in both; two types holding one label count together, as `CodeFilter` reads them.
+    """
+    labels = {
+        code_id: label for code_type in code_types for label, code_id in code_value_labels(snapshot, code_type).items()
+    }
+    label_of_rows = snapshot.task_codes["code_id"].map(labels)
+    counts = snapshot.task_codes["task_code"].groupby(label_of_rows).nunique()
+    return counts.reindex(list(dict.fromkeys(labels.values())), fill_value=0)
 
 
 def code_types_to_group_by(snapshot: Snapshot) -> tuple[list[str], list[str]]:
@@ -68,26 +94,22 @@ def code_types_to_group_by(snapshot: Snapshot) -> tuple[list[str], list[str]]:
     return counts.index[~too_many].tolist(), counts.index[too_many].tolist()
 
 
-def matching_code_ids(values: pd.DataFrame, by_label: dict[str, str], picks: Collection[str]) -> set[str]:
+def matching_code_ids(values: pd.DataFrame, by_label: dict[str, str], picks: Iterable[str]) -> set[str]:
     """Values of one activity code type that ``picks`` name (``code_id``).
 
     A pick that is a label of ``by_label`` (label -> ``code_id``) is that value exactly, as P6's
     filter "equals"; any other pick is a text, and keeps every value of ``values`` (the type's
     rows of ``Snapshot.code_values``) whose code contains it, case and accents ignored, as P6's
-    "contains". `NO_VALUE` is kept as it is: no ``code_id`` stands for the tasks without value.
+    "contains".
     """
     short_values = dict(zip(values["code_id"], values["value"], strict=True))
-    code_ids = {NO_VALUE} & set(picks)
+    code_ids: set[str] = set()
     for pick in picks:
         if pick in by_label:
             code_ids.add(by_label[pick])
-        elif pick != NO_VALUE:
-            code_ids |= _code_ids_containing(pick, short_values)
+        else:
+            code_ids |= {code_id for code_id, value in short_values.items() if fold(pick) in fold(value)}
     return code_ids
-
-
-def _code_ids_containing(text: str, short_values: dict[str, str]) -> set[str]:
-    return {code_id for code_id, value in short_values.items() if fold(text) in fold(value)}
 
 
 def _picks_in_file(picks: Iterable[str], labels: Collection[str]) -> list[str]:
@@ -125,13 +147,14 @@ def filtered_tasks(
     search: str = "",
     code_type: str | None = None,
     code_ids: Collection[str] | None = None,
+    without_value: bool = False,
 ) -> pd.DataFrame:
     """Rows of ``tasks`` (`branch_tasks`) that every given filter keeps.
 
     One of ``statuses``, one of the float ``categories`` (the column ``category``), ``search`` in the Activity ID or the
     name (case and accents ignored), one of the values ``code_ids`` of the activity code
-    ``code_type`` (assigned exactly: `Snapshot.tasks_with_codes`), or none of its values when they hold
-    `NO_VALUE`. ``code_ids`` None: no code filter; empty: no task.
+    ``code_type`` (assigned exactly: `Snapshot.tasks_with_codes`), or none of its values when ``without_value``.
+    ``code_ids`` None: no code filter; empty: no task of a value.
     """
     if statuses:
         tasks = tasks[tasks["status"].isin(statuses)]
@@ -140,14 +163,8 @@ def filtered_tasks(
     if search:
         tasks = tasks[search_mask(tasks, ["task_code", "task_name"], search)]
     if code_type and code_ids is not None:
-        tasks = tasks[tasks["task_code"].isin(_tasks_of_codes(snapshot, code_type, code_ids))]
+        tasks = tasks[tasks["task_code"].isin(_tasks_of_codes(snapshot, {code_type: code_ids}, without_value))]
     return tasks
-
-
-def _tasks_of_codes(snapshot: Snapshot, code_type: str, code_ids: Collection[str]) -> set[str]:
-    """Return the tasks assigned one of ``code_ids``, and those assigned no value when they hold `NO_VALUE`."""
-    tasks = snapshot.tasks_with_codes(code_type, code_ids)
-    return tasks | tasks_without_value(snapshot, [code_type]) if NO_VALUE in code_ids else tasks
 
 
 def rows_of_tasks(rows: pd.DataFrame, task_codes: Collection[str] | None) -> pd.DataFrame:
@@ -182,8 +199,8 @@ class CodeFilter:
     gains the scope or the id when two types of a file share a name, so it differs between exports.
     ``picks`` are the picks of the Gantt picker: a label of `code_value_labels` is that value exactly,
     also in a file that describes it otherwise (`_picks_in_file`); any other text keeps every value
-    containing it (`matching_code_ids`); `NO_VALUE`, picked or typed, keeps the tasks assigned no value. Two types of
-    one file with this name are both read. No pick keeps no task: the caller applies no filter instead.
+    containing it (`matching_code_ids`). Two types of one file with this name are both read. No pick
+    keeps no task, unless ``without_value``, which adds the tasks assigned no value of the code.
 
     ``listed``: the picks taken from the list, not typed. The label of a user defined field's value is the value alone,
     so only this tells "Lot 1" picked from "Lot 1" typed: picked, it keeps nothing in a file that holds "Lot 10" only.
@@ -192,21 +209,16 @@ class CodeFilter:
     type_name: str
     picks: tuple[str, ...]
     listed: frozenset[str] = frozenset()
+    without_value: bool = False
 
     def tasks(self, snapshot: Snapshot) -> set[str]:
-        """Activity IDs of ``snapshot`` assigned a value picked; without such a code type, every task has no value."""
-        tasks: set[str] = set()
-        code_ids_by_type = self.code_ids(snapshot)
-        for code_type, code_ids in code_ids_by_type.items():
-            tasks |= snapshot.tasks_with_codes(code_type, code_ids)
-        if NO_VALUE in self.picks:
-            tasks |= tasks_without_value(snapshot, list(code_ids_by_type))
-        return tasks
+        """Activity IDs of ``snapshot`` assigned a value picked, or none when ``without_value``."""
+        return _tasks_of_codes(snapshot, self.code_ids(snapshot), self.without_value)
 
     def code_ids(self, snapshot: Snapshot) -> dict[str, set[str]]:
-        """Values picked (``code_id``, and `NO_VALUE` as it is) of each code type of this name, by the file's label."""
+        """Values picked (``code_id``) of each code type of ``snapshot`` with this name, by the file's label of it."""
         values = snapshot.code_values
-        code_types = values.loc[values["type_name"] == self.type_name, "code_type"].unique()
+        code_types = code_types_of_name(snapshot, self.type_name)
         labels = {code_type: code_value_labels(snapshot, code_type) for code_type in code_types}
         code_picks = _picks_in_file(self.picks, {label for by_label in labels.values() for label in by_label})
         code_ids: dict[str, set[str]] = {}
@@ -218,7 +230,7 @@ class CodeFilter:
 
     def _field_picks(self, values: Collection[str]) -> list[str]:
         """Return the picks a user defined field holding ``values`` reads: not one taken from another file's list."""
-        return [pick for pick in self.picks if pick == NO_VALUE or pick in values or pick not in self.listed]
+        return [pick for pick in self.picks if pick in values or pick not in self.listed]
 
     def keep(self, rows: pd.DataFrame, snapshot: Snapshot) -> pd.DataFrame:
         """Return the rows of ``rows`` (column ``task_code``) whose task `tasks` holds, in their order."""

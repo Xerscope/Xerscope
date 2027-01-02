@@ -20,9 +20,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   progress, Completion rate, Earned value, Delay analysis, Report, `report --code`, Site items), under the name
   `<title> (user defined field)`, and show in the task details. A field of more than 200 values filters only. Ask the
   schedule leaves them out; the anonymous exports number or remove their values.
-- Gantt, PPC & progress, Earned value, Debug: **Code values** ends with **(no value)**, the tasks assigned no value of the
-  task code, when the update shown has any. It adds to the other values picked; in an update without the code, every task
-  is without value.
+- Gantt, PPC & progress, Earned value, Debug: **Tasks without a value**, a box under **Code values**, adds the tasks
+  assigned no value of the task code to those of the values picked; alone, it keeps only them. A line under it counts the
+  tasks of each value in the update shown, and those without one.
 - PPC & progress: **Not completed this week**, right after the figures of the week, lists each finish not completed and
   each start not started, lowest total float first: the date planned, the forecast now, the slip, the % complete. A row
   opens its task in the Gantt; the table downloads as a CSV. The commitments kept are folded just under,

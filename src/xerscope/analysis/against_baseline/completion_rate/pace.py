@@ -15,7 +15,7 @@ import pandas as pd
 from ....xer import Snapshot
 from ...schedule.baseline import Baseline
 from ...schedule.finish_windows import discrete_tasks, finish_positions, most_in_window, window_length
-from ...schedule.task_filters import NO_VALUE
+from ...updates.delay_by_code import NO_VALUE
 from ..variance_by_group import group_of_tasks
 
 WINDOWS_WEEKS = (4, 8, 13)

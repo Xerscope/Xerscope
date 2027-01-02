@@ -440,9 +440,9 @@ with top:
 code_filter = pick_code_filter(current, "ppc")
 if code_filter is not None:
     st.caption(
-        f"Filtered on {ui.md_text(code_filter.type_name)}: every block below counts only the tasks of the "
-        "values picked, in the update that makes each figure (W−1 for the commitments, W for the rest). "
-        "In a file without this code type, every task is without value."
+        f"Filtered on {ui.md_text(code_filter.type_name)}: every block below counts only the tasks "
+        "picked, in the update that makes each figure (W−1 for the commitments, W for the rest). "
+        "In a file without this code type, every task is without a value."
     )
 ppc = ppc_by_week(store, include_overdue, code_filter)
 planned_tasks = previous.activities if code_filter is None else code_filter.keep(previous.activities, previous)
