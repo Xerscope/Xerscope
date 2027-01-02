@@ -212,6 +212,8 @@ GANTT_ORIGIN = "gantt_origin"  # {"page", "title", "picks"}: the page that opene
 # the task code, values and tick picked on the Gantt, PPC or Earned value, in force on the three (``code_picker``); also
 # the scope (``ui.fresh_key``) of their widgets
 CODE_FILTER = "code_filter"
+# the same, put aside while the Gantt shows what another page opened (``code_picker.put_filter_aside``); else absent
+FILTER_ASIDE = "code_filter_aside"
 SNAP_CHOICE = "snap_choice"  # the update picked on any page: every page's picker follows it
 
 
@@ -233,12 +235,19 @@ ANONYMISED = " · anonymized"  # suffix of an anonymized download's label
 PREPARE_LABEL = "Prepare anonymized downloads"
 
 
+def _set_filter_again(page: str) -> None:
+    """Put back in force, on any ``page`` but the Gantt, the task code filter put aside there."""
+    if page != "gantt" and FILTER_ASIDE in st.session_state:
+        st.session_state[CODE_FILTER] = st.session_state.pop(FILTER_ASIDE)
+
+
 def set_page_shown(page: str, title: str) -> None:
     """Record the page drawn in this run, before it is; its picks are named again by ``state.keep_picks``.
 
     On another page than the last run's, the widgets of the task code start afresh: a page left before the end of its
     run leaves their values here, and the browser none.
     """
+    _set_filter_again(page)
     if st.session_state.get(PAGE_SHOWN, {}).get("page") != (page or "overview"):
         ui.start_afresh(CODE_FILTER)
     st.session_state[PAGE_SHOWN] = {

@@ -106,11 +106,16 @@ A few readings differ from what a quick look at the XER tables suggests:
 - The task code, its values and **Tasks without a value** are one filter for the session: picked on **Gantt & WBS**,
   **PPC & progress** or **Earned value**, it is in force on the three, and still there when you come back. Each says so
   above its figures (`Filtered on Discipline: CIV. …`), with the button **Clear the filter**, which removes it from the
-  three. The **Figures** of the Gantt stay those of the whole project, and say it. The Debug page keeps its own filter.
-- An update that holds no value of the code is read whole, and one line says so. The filter applies again in an update
-  that holds the code, also in another series of files: **Clear the filter** there, or pick another code on any of the three pages.
+  three. The Debug page keeps its own filter.
+- Under the filter the Gantt draws only the tasks picked, but the start, finish, float, % complete and bar of a WBS row stay
+  those of its whole branch, and the **Figures** those of the whole project or of the whole branch shown. The page says both.
+- An update that does not list the code is read whole, and one line says so. That is also the case of an update with two
+  codes of the same name: the list tells them apart by their scope (`Trade (project, 700)`), so the name alone is not in it.
+  The filter applies again in an update that lists the code, also in another series of files: **Clear the filter** there,
+  or pick another code on any of the three pages.
 - A task or a set of tasks opened in the Gantt from another page is shown without the filter, which could hide it.
-  **Back to …** sets the filter again as it was; the menu does not. **Ask the schedule** adds to the filter.
+  The Gantt then names the filter put aside. Leaving the Gantt, by **Back to …** or by the menu, sets it again as it was,
+  unless you picked another on the Gantt: that one is kept. **Ask the schedule** adds to the filter.
 - **Tasks without a value**, under the list, adds the tasks assigned no value of the code to those of the values picked;
   alone, it keeps only them. In an update that does not hold the code, every task is without a value.
 - The line under it counts the tasks of each value in the update shown, before the page's other filters:

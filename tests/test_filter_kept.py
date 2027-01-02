@@ -25,16 +25,17 @@ from itertools import permutations
 from types import SimpleNamespace
 
 import pytest
-from conftest import file_boxes, files_done, folder_input, open_files
+from conftest import baseline_box, file_boxes, files_done, folder_input, notices, open_files
 from test_app import _ask, _gantt_data, _ok, _run
 from test_earned_schedule import planned, progressed
 from test_no_value_pages import BOX, choose_code, pick, tick, values_box
 from test_no_value_pages import box as box_of_the_tasks_without_value
 from test_ppc_page_code_filter import DD0, DD1, DD2, counts_line, plan
 from test_user_fields_pages import LOT, show_week
-from xerkit import todo, xer_text
+from xerkit import ROOT_WBS, todo, xer_text
 
 from xerscope.app.base import ui
+from xerscope.app.base.session import BL_NONE
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -140,6 +141,12 @@ def assert_filtered(at, page: str, expected: dict, *words: str) -> None:
 def assert_whole(at, page: str) -> None:
     assert figure(at, page) == WHOLE[page]
     assert not says_it_is_filtered(at)
+
+
+def says_the_filter_waits(at) -> bool:
+    """One line, in view, says that the update shown does not list the code of the filter."""
+    waiting = "The task code Trade is not listed under this name in this update: every task is read."
+    return [in_view for element, in_view in leaves(at.main) if plain(element).startswith(waiting)] == [True]
 
 
 def code_box(at):
@@ -378,6 +385,82 @@ def test_the_figures_of_the_gantt_say_they_are_of_the_whole_project_under_a_filt
     assert any("whole project" in text.lower() for text in (shown.label, *said))
 
 
+def two_branches(tmp_path, monkeypatch):
+    """A to D in the branch Site, D until 13 March, a week after the others; E alone in the branch Yard."""
+    named = {"proj_id": "1", "parent_wbs_id": "10", "proj_node_flag": "N"}
+    branches = [{**named, "wbs_id": "11", "wbs_short_name": "S", "wbs_name": "Site"},
+                {**named, "wbs_id": "12", "wbs_short_name": "Y", "wbs_name": "Yard"}]  # fmt: skip
+    tasks = [{**task, "wbs_id": "12" if task["task_code"] == "E" else "11"} for task in five_tasks("")]
+    tasks[3]["early_end_date"] = "2026-03-13 17:00"
+    for name, data_date in (("a", DD0), ("b", DD1)):
+        write(tmp_path, name, tasks, data_date, codes=CODES, wbs=(*ROOT_WBS, *branches))
+    return go(_run(tmp_path, monkeypatch), "gantt")
+
+
+def test_the_gantt_says_that_its_wbs_rows_are_those_of_the_whole_branch(tmp_path, monkeypatch):
+    """Filtered on CIV: A, B and C end on 6 March, the row of their branch on the 13th, with D, which is not drawn."""
+    at = two_branches(tmp_path, monkeypatch)
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    rows = _gantt_data(at)["rows"]
+    assert {row["finish"][:10] for row in rows if row["kind"] == "task"} == {"2026-03-06"}
+    assert {row["finish"][:10] for row in rows if row["kind"] != "task"} == {"2026-03-13"}
+    said = filter_sentence(at)
+    assert "WBS row" in said and "whole branch" in said
+
+
+def test_the_figures_of_a_branch_say_they_are_of_the_branch_under_a_filter(tmp_path, monkeypatch):
+    """The branch Site shown alone: its figures are its own, SPI, BEI and CPLI those of the project."""
+    at = two_branches(tmp_path, monkeypatch)
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    at.selectbox(key="gantt_node").set_value("11").run()
+    _ok(at)
+    figures = next(part for part in at.expander if part.label.startswith("Figures"))
+    (said,) = [plain(caption) for caption in figures.caption if "Not filtered" in caption.value]
+    assert "these are the figures of the whole branch" in said and "Site" in said
+    assert "SPI, BEI and CPLI are those of the whole project" in said
+
+
+def test_earned_value_without_a_baseline_says_its_filter(tmp_path, monkeypatch):
+    """Its last four weeks need no baseline: 120 h earned of 200 in the whole project, 80 of 120 for CIV."""
+
+    def hours() -> tuple[str, str]:
+        shown = {metric.label: metric.value for metric in at.metric}
+        return shown["Earned in 4 weeks"], shown["Asked in 4 weeks"]
+
+    write(tmp_path, "a", five_tasks(""), DD0, codes=CODES)
+    write(tmp_path, "b", five_tasks("ABD"), "2026-03-30 08:00", codes=CODES)
+    at = _run(tmp_path, monkeypatch)
+    baseline_box(at).set_value(BL_NONE)
+    go(at, "earned_value")
+    assert hours() == ("120 h", "200 h")
+    assert not says_it_is_filtered(at)
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    assert any("No baseline for this update" in said.value for said in at.info)
+    assert hours() == ("80 h", "120 h")
+    said = filter_sentence(at)
+    assert "Trade" in said and "CIV" in said
+
+
+def test_the_task_ids_changed_are_said_of_the_whole_project_under_a_filter(tmp_path, monkeypatch):
+    """E, of no trade, becomes E2 under the same GUID: PPC on CIV still names it, as a figure of the whole project."""
+    for name, code_of_e, data_date in (("a", "E", DD0), ("b", "E2", DD1)):
+        tasks = [task | {"guid": f"g{place}"} for place, task in enumerate(five_tasks(""))]
+        tasks[-1]["task_code"] = code_of_e
+        write(tmp_path, name, tasks, data_date, codes=CODES[:4])
+    at = go(_run(tmp_path, monkeypatch), "ppc")
+
+    def changed() -> str:
+        return next(text for text in notices(at.main, "warning") if text.startswith("1 Task ID changed"))
+
+    assert "whole project" not in changed()
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    assert changed().startswith("1 Task ID changed since last week in the whole project:")
+
+
 # --- another update, another series --------------------------------------------------------------------------
 
 
@@ -403,12 +486,12 @@ def test_an_update_without_the_code_is_read_whole_then_the_pages_agree(tmp_path,
     pick(at, CIV)
     show_week(at, "gantt_snap", 0)
     assert_whole(at, "gantt")
-    waiting = "The task code Trade is not in this update"
-    assert any(element.type in TEXTS and plain(element).startswith(waiting) for element, _ in leaves(at.main))
+    assert says_the_filter_waits(at)
     for page in ("earned_value", "ppc", "gantt"):  # Earned value is on the update the Gantt shows
         go(at, page)
         if page != "ppc":  # its weeks start at the second update
             assert not says_it_is_filtered(at)
+            assert says_the_filter_waits(at)
     show_week(at, "gantt_snap", -1)
     is_filtered = figure(at, "gantt") != WHOLE["gantt"]
     if is_filtered:
@@ -435,6 +518,51 @@ def test_a_week_whose_update_lost_the_code_is_read_whole_on_the_three_pages(tmp_
     for page in PAGES:
         go(at, page)
         assert_whole(at, page)
+        assert says_the_filter_waits(at)
+
+
+def test_an_update_with_two_codes_of_the_name_is_not_said_to_lack_the_code(tmp_path, monkeypatch):
+    """The second update lists "Trade (project, 700)" and "Trade (project, 701)", P6 allowing one name twice: "Trade" is
+    not in the list, though codes of that name are in the file."""
+    write(tmp_path, "a", five_tasks(""), DD0, codes=CODES)
+    write(tmp_path, "b", five_tasks("ABD"), DD1, codes=CODES)
+    file = tmp_path / "b.xer"
+    renamed = file.read_text(encoding="utf-8").replace("\tArea\t1\tAS_Project", "\tTrade\t1\tAS_Project")
+    file.write_text(renamed, encoding="utf-8")
+    at = go(_run(tmp_path, monkeypatch), "gantt")
+    assert code_box(at).options == ["Trade (project, 700)", "Trade (project, 701)"]
+    show_week(at, "gantt_snap", 0)
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    show_week(at, "gantt_snap", -1)
+    for page in PAGES:
+        go(at, page)
+        assert_whole(at, page)
+        assert says_the_filter_waits(at)
+        assert not [element for element, _ in leaves(at.main) if "Trade is not in this update" in plain(element)]
+
+
+@pytest.mark.parametrize("codes_left", [[], CODES[4:]], ids=["no code", "another code"])
+def test_the_widgets_of_an_update_without_the_code_are_not_those_drawn_again(tmp_path, monkeypatch, codes_left):
+    """Earned value without a baseline ends before its last line: Streamlit then keeps the picks of the widgets left,
+    the browser drops them, and the same widgets drawn again show nothing under a filter in force (seen in Chromium).
+    The widgets drawn on coming back are thus others, set to the picks; AppTest sees their keys alone."""
+    write(tmp_path, "a", five_tasks(""), DD0, codes=CODES)
+    write(tmp_path, "b", five_tasks("ABD"), DD1, codes=codes_left)
+    at = _run(tmp_path, monkeypatch)
+    baseline_box(at).set_value(BL_NONE)
+    go(at, "earned_value")
+    show_week(at, "ev_snap", 0)
+    choose_code(at, "Trade")
+    pick(at, CIV)
+    tick(at)
+    left = {code_box(at).key, values_box(at).key, box_of_the_tasks_without_value(at).key}
+    show_week(at, "ev_snap", -1)
+    assert any("No baseline for this update" in said.value for said in at.info)
+    show_week(at, "ev_snap", 0)
+    assert (code_box(at).value, values_box(at).value) == ("Trade", [CIV])
+    assert box_of_the_tasks_without_value(at).value
+    assert not left & {code_box(at).key, values_box(at).key, box_of_the_tasks_without_value(at).key}
 
 
 @pytest.mark.parametrize("has_the_code", [True, False], ids=["with the code", "without it"])
@@ -506,6 +634,76 @@ def test_the_tasks_of_a_check_are_all_drawn_though_the_filter_would_hide_one(sit
     go(site, "gantt")
     assert figure(site, "gantt") == {"C", "E"}
     assert not says_it_is_filtered(site)
+
+
+def open_a_set(at) -> None:
+    """Schedule health opens C and E in the Gantt."""
+    go(at, "health")
+    next(button for button in at.button if button.label == "Show the 2 tasks in the Gantt").click().run()
+    go(at, "gantt")
+
+
+def put_aside(at) -> list[str]:
+    """What the Gantt says, in view, of a filter put aside."""
+    return [plain(element) for element, in_view in leaves(at.main) if in_view and "is put aside" in plain(element)]
+
+
+def test_the_gantt_names_the_filter_it_puts_aside_and_the_menu_sets_it_again(site):
+    filtered_on_civ(site)
+    assert put_aside(site) == []
+    open_a_set(site)
+    (said,) = put_aside(site)
+    assert "Trade" in said and "CIV" in said and "Back to" in said
+    for page in ("ppc", "earned_value", "gantt"):
+        go(site, page)
+        assert put_aside(site) == []
+        assert "CIV" in filter_sentence(site)
+    go(site, "ppc")
+    assert_filtered(site, "ppc", OF_CIV, "Trade", "CIV")
+
+
+def test_without_a_filter_the_gantt_says_nothing_is_put_aside(site):
+    open_a_set(site)
+    assert put_aside(site) == []
+
+
+@pytest.mark.parametrize("was_filtered", [False, True], ids=["never filtered", "filtered then cleared"])
+@pytest.mark.parametrize("page", ["gantt", "earned_value"])
+def test_back_from_the_gantt_a_filter_picked_since_is_kept(site, was_filtered, page):
+    """A set opened with no filter in force, then CIV picked on the Gantt or, by the menu, on Earned value."""
+    if was_filtered:
+        filtered_on_civ(site)
+        clear(site)
+    open_a_set(site)
+    go(site, page)
+    choose_code(site, "Trade")
+    pick(site, CIV)
+    go(site, "gantt")
+    site.button(key="gantt_back").click().run()
+    _ok(site)
+    for shown in ("ppc", "earned_value"):
+        go(site, shown)
+        assert_filtered(site, shown, OF_CIV, "Trade", "CIV")
+
+
+@pytest.mark.parametrize("is_cleared", [False, True], ids=["kept", "then cleared"])
+def test_a_filter_picked_on_the_gantt_replaces_the_one_put_aside(site, is_cleared):
+    """CIV put aside, North picked on the Gantt: "Back to" leads to North, or to the whole project once cleared."""
+    filtered_on_civ(site)
+    open_a_set(site)
+    choose_code(site, "Area")
+    pick(site, NORTH)
+    assert put_aside(site) == []
+    if is_cleared:
+        clear(site)
+    site.button(key="gantt_back").click().run()
+    _ok(site)
+    for page in ("ppc", "earned_value"):
+        go(site, page)
+        if is_cleared:
+            assert_whole(site, page)
+        else:
+            assert_filtered(site, page, OF_NORTH, "Area", "North")
 
 
 def test_back_from_the_gantt_the_page_left_says_what_it_reads(site):

@@ -30,8 +30,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   tasks of each value in the update shown, and those without one.
 - Gantt, PPC & progress, Earned value: one task code filter for the three. Picked on one, it is in force on the others
   and still there on coming back. Each says it above its figures, with **Clear the filter**, and the Gantt's **Figures**
-  say they are not filtered. A task opened in the Gantt from a table is shown without the filter, and **Back to …** sets
-  it again.
+  say they are not filtered, as its line says of the WBS rows. A task opened in the Gantt from a table is shown without the
+  filter, which the Gantt names as put aside; leaving the Gantt sets it again.
 - PPC & progress: **Not completed this week**, right after the figures of the week, lists each finish not completed and
   each start not started, lowest total float first: the date planned, the forecast now, the slip, the % complete. A row
   opens its task in the Gantt; the table downloads as a CSV. The commitments kept are folded just under,

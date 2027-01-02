@@ -302,6 +302,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline.baselines",
         "page.downloads",
         "files.loading",
+        "base.code_picker",
         "base.session",
         "base.ui",
         "baseline.window_draft",

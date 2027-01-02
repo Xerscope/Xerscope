@@ -478,7 +478,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `debug.diagnostic` reads `debug.expected_finish_forms`, `debug.recalculation_departures`, `base.table_filters` and
   `base.xer_columns`;
   `page.state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
-  `baseline.baselines`, `page.downloads`, `files.loading`, `base.session`, `base.ui` and `baseline.window_draft`;
+  `baseline.baselines`, `page.downloads`, `files.loading`, `base.code_picker`, `base.session`,
+  `base.ui` and `baseline.window_draft`;
   `streamlit_app` reads `files.loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `base.ui` is the shared look
   any module may read. The baseline domain (`baseline.baseline_file`, `baseline.baseline_export`,
@@ -528,7 +529,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`base/code_picker.py`:** the widgets that pick a task code (a P6 activity code or a text user defined
   field), then its values or the tasks without one, with the number of tasks of each, and the task codes a page may group by.
   What is picked is held in the session (`CODE_FILTER`), one filter for the Gantt, PPC & progress and Earned value, which
-  `say_code_filter` says in view with the button that clears it; the widgets show it, and no page copies it.
+  `say_code_filter` says in view with the button that clears it; the widgets show it, and no page copies it. A page that opens a task in the
+  Gantt puts it aside (`put_filter_aside`); the next page shown sets it again (`session.set_page_shown`).
 - **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
   their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
 

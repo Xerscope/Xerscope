@@ -22,7 +22,7 @@ from xerscope.analysis.updates.relationship_changes import (
 )
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
-from xerscope.app.base.code_picker import pick_activity_code, say_code_filter
+from xerscope.app.base.code_picker import pick_activity_code, say_code_filter, say_filter_put_aside
 from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
 from xerscope.app.baseline.baselines import baseline_for_checks
 from xerscope.app.page.activity_details import logic, recalculated_links, show_card
@@ -282,7 +282,12 @@ with filters:
             help="P6 only: the tasks P6 flagged (Longest Path column, TASK.driving_path_flag), none when the file "
             "flags none. P6, else recalculated: xerscope's longest path when the file flags none.",
         )
-say_code_filter(snapshot, "Only these tasks are drawn.", reads_one_code=True)
+say_code_filter(
+    snapshot,
+    "Only these tasks are drawn. The dates, float, % complete and bar of a WBS row stay those of its whole branch.",
+    reads_one_code=True,
+)
+say_filter_put_aside()
 show_links = filters.toggle(
     "Logic links",
     value=True,

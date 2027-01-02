@@ -22,7 +22,7 @@ from xerscope.analysis.schedule.task_filters import (
     tasks_without_value,
 )
 from xerscope.app.base import ui
-from xerscope.app.base.session import CODE_FILTER
+from xerscope.app.base.session import CODE_FILTER, FILTER_ASIDE
 from xerscope.xer.model import Snapshot
 
 MOST_VALUES_TO_COUNT = 20  # more would fill the page
@@ -54,9 +54,16 @@ def _held(holder: str) -> PickedCode:
     return st.session_state.get(holder) or NOTHING_PICKED
 
 
+def _hold(holder: str, picked: PickedCode | None) -> None:
+    """Hold what the reader has just picked or cleared: it replaces the session's filter put aside, if any."""
+    st.session_state[holder] = picked
+    if holder == CODE_FILTER:
+        st.session_state.pop(FILTER_ASIDE, None)
+
+
 def _hold_code(holder: str, key: str) -> None:
     """Hold the code picked in the widget ``key``, with no value and no tick: those were of another code."""
-    st.session_state[holder] = PickedCode(st.session_state[key])
+    _hold(holder, PickedCode(st.session_state[key]))
 
 
 def _hold_picks(holder: str, key: str, code_type: str, labels: Collection[str]) -> None:
@@ -66,18 +73,23 @@ def _hold_picks(holder: str, key: str, code_type: str, labels: Collection[str]) 
         return
     picks = tuple(st.session_state[key])
     just_listed = set(labels) - set(held.picks)
-    st.session_state[holder] = replace(held, picks=picks, listed=(held.listed | just_listed) & set(picks))
+    _hold(holder, replace(held, picks=picks, listed=(held.listed | just_listed) & set(picks)))
 
 
 def _hold_tick(holder: str, key: str, code_type: str) -> None:
     """Hold the tick of the widget ``key``, drawn for ``code_type``."""
     held = _held(holder)
     if held.code_type == code_type:
-        st.session_state[holder] = replace(held, without_value=st.session_state[key])
+        _hold(holder, replace(held, without_value=st.session_state[key]))
 
 
-def _clear(holder: str) -> None:
-    st.session_state[holder] = None
+def put_filter_aside() -> None:
+    """Put the session's filter aside for the Gantt, where it could hide the tasks a page opens there.
+
+    It is in force again on the next page shown (``session.set_page_shown``), unless another is picked on the Gantt.
+    """
+    if _held(CODE_FILTER).is_filter():
+        st.session_state[FILTER_ASIDE] = st.session_state.pop(CODE_FILTER)
 
 
 def _show_held(key: str, value: object) -> str:
@@ -94,6 +106,18 @@ def _held_in(snapshot: Snapshot, holder: str) -> PickedCode:
     """Return what is held when ``snapshot`` lists its code, else nothing: it is kept for the updates that do."""
     held = _held(holder)
     return held if held.code_type in set(snapshot.code_values["code_type"]) else NOTHING_PICKED
+
+
+def _held_to_draw(snapshot: Snapshot, holder: str) -> PickedCode:
+    """Return what the widgets show on ``snapshot``, which start afresh when it does not list the code held.
+
+    Where the page then ends by ``st.stop()``, Streamlit keeps the picks of the widgets left and the browser drops
+    them: back on an update that lists the code, the list would look empty under a filter in force.
+    """
+    held = _held_in(snapshot, holder)
+    if held != _held(holder):
+        ui.start_afresh(CODE_FILTER)
+    return held
 
 
 def _type_name(snapshot: Snapshot, code_type: str) -> str:
@@ -140,14 +164,11 @@ def _draw_values(snapshot: Snapshot, held: PickedCode, holder: str) -> None:
     )
 
 
-def _draw_code_widgets(snapshot: Snapshot, holder: str) -> tuple[str | None, CodeFilter | None]:
+def _draw_code_widgets(snapshot: Snapshot, held: PickedCode, holder: str) -> tuple[str | None, CodeFilter | None]:
     """Draw the widgets of a file with task codes; return the type picked and the filter, None when it is empty.
 
-    They show what the session key ``holder`` holds, and a change in one is written there before the page is drawn.
+    They show ``held``, and a change in one is written in the session key ``holder`` before the page is drawn.
     """
-    held = _held_in(snapshot, holder)
-    if held != _held(holder):
-        ui.start_afresh(CODE_FILTER)  # st.stop() may leave here the widgets of an update that lists the code
     type_column, value_column = st.columns([1, 2])
     key = ui.fresh_key(CODE_FILTER, f"{holder}:code")
     type_column.selectbox(
@@ -199,8 +220,8 @@ def say_code_filter(snapshot: Snapshot, effect: str, reads_one_code: bool = Fals
         return
     if _held_in(snapshot, CODE_FILTER) != held:
         st.caption(
-            f"The task code {ui.md_text(held.code_type)} is not in this update: every task is read. The filter on it "
-            "applies again in an update that holds it."
+            f"The task code {ui.md_text(held.code_type)} is not listed under this name in this update: every task is "
+            "read. The filter on it applies again in an update that lists it."
         )
         return
     name = held.code_type if reads_one_code else _type_name(snapshot, held.code_type)
@@ -213,8 +234,18 @@ def say_code_filter(snapshot: Snapshot, effect: str, reads_one_code: bool = Fals
             type="tertiary",
             help="Drops the task code and its values on the Gantt, PPC & progress and Earned value: every task is "
             "read again.",
-            on_click=_clear,
-            args=(CODE_FILTER,),
+            on_click=_hold,
+            args=(CODE_FILTER, None),
+        )
+
+
+def say_filter_put_aside() -> None:
+    """Say on the Gantt which filter is put aside, and when it is in force again; nothing when none is."""
+    aside = st.session_state.get(FILTER_ASIDE)
+    if aside is not None:
+        st.caption(
+            f"The filter on {ui.md_text(aside.code_type)}: {_kept_words(aside)} is put aside: it could hide what was "
+            'opened here. "Back to", or any other page, sets it again.'
         )
 
 
@@ -237,9 +268,10 @@ def pick_activity_code(snapshot: Snapshot) -> tuple[str | None, set[str] | None,
     Returns no code type when the file has none or none is picked, and ``code_ids`` None when nothing is
     picked nor ticked: no filter on the code.
     """
+    held = _held_to_draw(snapshot, CODE_FILTER)
     if snapshot.code_values.empty:
         return None, None, False
-    code_type, code_filter = _draw_code_widgets(snapshot, CODE_FILTER)
+    code_type, code_filter = _draw_code_widgets(snapshot, held, CODE_FILTER)
     if code_type is None:
         return None, None, False
     _show_task_counts(snapshot, code_type, [code_type])
@@ -254,9 +286,10 @@ def pick_code_filter(snapshot: Snapshot, holder: str = CODE_FILTER) -> CodeFilte
     The filter names the code type by its P6 name, so it holds in every file of the series.
     ``holder``: the session key that holds the picks, another one for a page with a filter of its own.
     """
+    held = _held_to_draw(snapshot, holder)
     if snapshot.code_values.empty:
         return None
-    code_type, code_filter = _draw_code_widgets(snapshot, holder)
+    code_type, code_filter = _draw_code_widgets(snapshot, held, holder)
     if code_type is not None:
         _show_task_counts(snapshot, code_type, code_types_of_name(snapshot, _type_name(snapshot, code_type)))
     return code_filter
