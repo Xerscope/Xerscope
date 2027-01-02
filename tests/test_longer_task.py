@@ -224,6 +224,16 @@ def test_the_free_float_is_all_left_when_a_link_holds_the_finish_of_the_task():
     assert (result.free_float_d, result.free_float_left_d) == (5, 5)
 
 
+def test_the_free_float_left_is_in_days_of_the_calendar_of_the_task():
+    """A (20 h on C10, 10 h a day) ends Tue 3 and Y (12) holds Z until Wed 18: Wed 4 to Tue 17 free, 10 days of 10 h.
+
+    3 days longer, A ends Fri 6: 7 days, 70 h, are left. They would read 8.75 in days of 8 h.
+    """
+    tasks = [todo("A", clndr_id="C10", **hours(20)), lasting("Y", 12), lasting("Z", 2)]
+    result = longer_task.recalculate_longer(snap(tasks, [*following("A", "Z"), *following("Y", "Z")]), "A", 3)
+    assert (result.free_float_d, result.free_float_left_d) == (10, 7)
+
+
 # --- two calendars --------------------------------------------------------------------------------
 
 
@@ -429,12 +439,15 @@ def test_the_expected_finish_of_the_task_itself_is_given_when_it_is_in_force(in_
         ([lasting("X", 10), lasting("A", 5)], [("X", "A", "FF", 0)], "03-13", "03-13"),
         ([lasting("X", 10), lasting("A", 8)], [("X", "A", "FF", 0)], "03-13", "03-18"),
         ([lasting("A", 5, cstr_type="CS_MANDFIN", cstr_date="2026-03-13 17:00")], [], "03-13", "03-13"),
+        ([lasting("A", 5), lasting("Y", 15)], [], "03-06", "03-13"),
     ],
-    ids=["free", "expected finish", "finish link", "finish link, in part", "mandatory finish"],
+    ids=["free", "expected finish", "finish link", "finish link, in part", "mandatory finish", "with total float"],
 )
 def test_the_finish_of_the_task_itself_is_given_before_and_after(tasks, links, before, after):
     """5 days longer. Free: A (5) ends Fri 6, then Fri 13. Expected finish Fri 13, put aside: Fri 20. X (10) holds the
-    finish on Fri 13: A (5) fits its 10 days before it, A (8) has 13 from Mon 2 and ends Wed 18. Mandatory: Fri 13."""
+    finish on Fri 13: A (5) fits its 10 days before it, A (8) has 13 from Mon 2 and ends Wed 18. Mandatory: Fri 13.
+    Total float: Y (15) ends the project on Fri 20, the late finish of A both times; its early finish is Fri 6, then 13.
+    """
     result = longer_task.recalculate_longer(snap(tasks, links, sched={"sched_use_expect_end_flag": "Y"}), "A", 5)
     assert (result.task_finish_before, result.task_finish_after) == (at(f"{before} 17:00"), at(f"{after} 17:00"))
 

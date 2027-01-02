@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -195,6 +196,51 @@ def test_the_answer_opens_with_the_finish_of_the_task_itself(tmp_path, monkeypat
     assert sentence in sentences[:project_finish]
 
 
+@pytest.mark.parametrize(
+    ("days", "finish", "free_float"),
+    [
+        (4, "A still finishes 11 Mar 2026.", ["it has 4.0 working days of free float left."]),
+        (6, "A finishes 12 Mar 2026 instead of 11 Mar 2026.", []),
+    ],
+    ids=["the whole", "a part"],
+)  # fmt: skip
+def test_a_link_holds_the_finish_of_the_task_then_a_part_of_it(tmp_path, monkeypatch, days, finish, free_float):
+    """X (8) holds the finish of A (3) on Wed 11, and Y (12) the start of Z on Wed 18: Thu 12 to Tue 17, 4 days, free.
+
+    4 days longer, A (7) runs Tue 3 to Wed 11: the 4 days are all left. 6 days longer, A (9) starts on Mon 2, the
+    status date, and ends Thu 12: later, though it starts 5 days earlier. Its free float, below 6 days, is not given.
+    """
+    tasks = [
+        dated(lasting("X", 8), "03-02", "03-11"),
+        dated(lasting("A", 3), "03-09", "03-11"),
+        dated(lasting("Y", 12), "03-02", "03-17"),
+        dated(lasting("Z", 2), "03-18", "03-19"),
+    ]
+    links = [("X", "A", "FF", 0), *following("A", "Z"), *following("Y", "Z")]
+    at = ask(gantt_on(tmp_path, monkeypatch, tasks, links), days)
+    text = text_of(at)
+    assert finish in text.splitlines()
+    assert "No other task finishes later by 1 working day or more" in text
+    assert [line.rpartition(", ")[2] for line in text.splitlines() if MARKS["free float"] in line] == free_float
+
+
+def test_the_free_float_left_is_read_in_days_of_the_calendar_of_the_task(tmp_path, monkeypatch):
+    """A (20 h on C10, 10 h a day) ends Tue 3; Y (12) holds Z until Wed 18: Wed 4 to Tue 17 free, 10 days of 10 h.
+
+    3 days longer, A ends Fri 6: 7 days of 10 h are left, 8.8 if they were read as days of 8 h.
+    """
+    tasks = [
+        todo("A", clndr_id="C10", early_start_date="2026-03-02 08:00", early_end_date="2026-03-03 18:00", **hours(20)),
+        dated(lasting("Y", 12), "03-02", "03-17"),
+        dated(lasting("Z", 2), "03-18", "03-19"),
+    ]
+    at = ask(gantt_on(tmp_path, monkeypatch, tasks, [*following("A", "Z"), *following("Y", "Z")]), 3)
+    assert (
+        "A has 10.0 working days of free float. Made 3 working days longer, it has 7.0 working days of free float left."
+        in text_of(at)
+    )
+
+
 def test_the_tasks_that_move_are_counted_with_the_immediate_successors(tmp_path, monkeypatch):
     """A (5), then the milestone M and B (1), then C (1) after B: three finish later, M and B right after A."""
     tasks = [
@@ -253,6 +299,9 @@ OTHER_DATES = [*TWO_TASKS[:1], dated(lasting("Z", 5), "03-10", "03-16"), dated(l
         (HELD_BY_A_DATE, TWO_LINKS, 5,
          {"held": "The delay stops at a date: Z (mandatory date).",
           "nobody": "No other task finishes later by 1 working day or more."}),
+        ([WITH_FREE_FLOAT[0], HELD_BY_A_DATE[1]], TWO_LINKS, 6,
+         {"held": "The delay stops at a date: Z (mandatory date).",
+          "nobody": "No other task finishes later by 1 working day or more."}),
         (OTHER_DATES, following("A", "Z", "Y"), 5,
          {"dates": "2 tasks have other dates in the file: the dates before are recalculated here, not P6's."}),
         (STARTS_EARLIER, [("X", "A", "FF", 0), *following("A", "Z")], 5,
@@ -268,13 +317,15 @@ OTHER_DATES = [*TWO_TASKS[:1], dated(lasting("Z", 5), "03-10", "03-16"), dated(l
           "free float": "A has 4.0 working days of free float. Made 4 working days longer, it has 0.0 working days of "
                         "free float left."}),
     ],
-    ids=["none but the resources", "out of sequence", "mandatory date", "other dates in the file", "starts earlier",
+    ids=["none but the resources", "out of sequence", "mandatory date",
+         "mandatory date past the free float", "other dates in the file", "starts earlier",
          "start to start", "expected finish", "nobody moves"],
 )  # fmt: skip
 def test_each_sentence_is_said_when_it_applies_and_only_then(tmp_path, monkeypatch, tasks, links, days, expected):
     """One schedule per sentence; the one on resources is always there.
 
     Out of sequence: B has started, its predecessor A is open. Mandatory date: Z starts Mon 9 whatever the logic.
+    Past the free float: A (1) has Tue 3 to Fri 6 free, 4 days; 6 days longer it ends Tue 10, and the date holds Z.
     Other dates: Z and Y are one day later in the file than Mon 9 - Fri 13 and Mon 16. Starts earlier: X (10) holds the
     finish of A (5) on Fri 13. Nobody: A (1) has Tue 3 to Fri 6 free, as X (5) holds Z. Nobody moves for a date or
     a start to start link too: the free float is given only when it covers the days asked. Expected finish: Fri 13 is
@@ -430,18 +481,24 @@ def test_a_row_opens_its_task_on_the_tasks_page(tmp_path, monkeypatch):
 
 
 def test_the_sheet_beside_the_chart_opens_the_section(tmp_path, monkeypatch):
-    """The button of the sheet, under Open Trace Logic, sends the task: its tab under the chart is the one open."""
+    """The button of the sheet, under Open Trace Logic, sends the task: its tab under the chart is the one open.
+
+    The event is the one gantt.js sends for the button, read in the script: the page must hear that very name.
+    """
     at = gantt_on(tmp_path, monkeypatch, TWO_TASKS, TWO_LINKS)
     at.session_state["gantt_task_tabs"] = "Details"
     at.run()
     assert recalculate_buttons(at) == []
     chart = at.get("bidi_component")[0].proto
-    sent = json.dumps([{"event": "longer", "value": "A"}])
+    scripts = Path(gantt_viz.__file__).parent
+    button_event = r'askLonger: \(\) => setTriggerValue\("(\w+)", payload\.task\.code\)'
+    (event,) = re.findall(button_event, (scripts / "gantt.js").read_text(encoding="utf-8"))
+    sent = json.dumps([{"event": event, "value": "A"}])
     send(at, f"$$STREAMLIT_INTERNAL_KEY_{chart.id}__events", json_trigger_value=sent)
     assert at.session_state["gantt_task_tabs"] == TITLE
     assert len(recalculate_buttons(at)) == 1
-    script = Path(gantt_viz.__file__).with_name("gantt_side.js").read_text(encoding="utf-8")
-    assert f'actionButton("{TITLE}, below the chart", actions.askLonger' in script
+    sheet = (scripts / "gantt_side.js").read_text(encoding="utf-8")
+    assert f'actionButton("{TITLE}, below the chart", actions.askLonger' in sheet
 
 
 def test_the_tasks_page_has_the_section_too(tmp_path, monkeypatch):
