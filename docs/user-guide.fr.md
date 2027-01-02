@@ -31,8 +31,9 @@ Le guide décrit les versions suivantes :
 - Python 3.11 ou version ultérieure. Les tests automatisés s'exécutent sur 3.11, 3.13 et 3.14.
 - Le standard P6 Check Schedule (vérification du planning) suit la documentation de P6 Professional
   24.
-- Le recalcul applique les règles de P6 Professional 23.12 / 24. Il est vérifié par rapport à des
-  plannings calculés par P6 Professional 23.12.1. Certains contrôles sont vérifiés par rapport à des
+- Le recalcul vise P6 Professional 26.8. Il est vérifié par rapport à des plannings calculés par
+  P6 Professional 23.12.1, la référence là où la 26.8 n'est pas encore mesurée. Certains contrôles
+  sont vérifiés par rapport à des
   rapports de P6 Professional 26.8.
 - xerscope lit les exports `.xer` comme des mises à jour, et un export P6 XML uniquement pour ses
   Baselines (plannings de référence).
@@ -225,8 +226,8 @@ population, son calcul et sa source sur la page **Audit**.
 
 ### Recalcul
 
-xerscope possède son propre moteur de calcul du chemin critique. Il recalcule un fichier avec les
-règles de P6 Professional 23.12 / 24, chaque date sur le calendrier propre à l'activité et à la
+xerscope possède son propre moteur de calcul du chemin critique. Il recalcule un fichier comme
+P6 Professional, chaque date sur le calendrier propre à l'activité et à la
 minute près, puis compare ce qu'il a calculé avec ce que le fichier enregistre. Le moteur applique
 les éléments suivants :
 
@@ -1759,7 +1760,8 @@ pas :
   Windows.
 - Python 3.12 : le paquet l'accepte (`requires-python = ">=3.11"`), et aucun test automatisé ne
   s'exécute sur cette version.
-- P6 Professional 24 : aucune sortie de cette version ne figure parmi les références de test.
+- P6 Professional 26.8 : peu de dates recalculées ont été comparées à cette version. La plupart le sont à la
+  23.12.1.
 - Docker : la CI du projet construit l'image, démarre un conteneur, lit sa route de santé et un
   dossier monté, et exécute chaque page dans l'image sur les fichiers de démonstration. Aucun test
   ne démarre le conteneur avec `docker compose up` et le fichier `compose.yaml` de la racine.

@@ -27,8 +27,8 @@ The guide describes the following versions:
 - xerscope 1.0.0rc1. The command line has no `--version` option and the app shows no version.
 - Python 3.11 or later. The automated tests run on 3.11, 3.13 and 3.14.
 - The P6 Check Schedule standard follows the P6 Professional 24 documentation.
-- The recalculation applies the rules of P6 Professional 23.12 / 24. It is checked against
-  schedules computed by P6 Professional 23.12.1, and some checks against P6 Professional 26.8
+- The recalculation aims at P6 Professional 26.8. It is checked against schedules computed by
+  P6 Professional 23.12.1, the reference where 26.8 is not measured yet, and some checks against P6 Professional 26.8
   reports.
 - xerscope reads `.xer` exports as updates, and a P6 XML export for its baselines only.
 - The app and the command line are in English. The **Ask the schedule** field also reads French.
@@ -190,8 +190,8 @@ population, its calculation and its source on the **Audit** page.
 
 ### Recalculation
 
-xerscope has its own critical path engine. It reschedules a file with the rules of P6
-Professional 23.12 / 24, every date on the activity's own calendar to the minute, then compares
+xerscope has its own critical path engine. It reschedules a file as P6
+Professional does, every date on the activity's own calendar to the minute, then compares
 what it computed with what the file stores. The engine applies the following:
 
 - every calendar, with its work periods, holidays and exceptions;
@@ -1586,7 +1586,7 @@ This list is the one place where the guide says what the project's automated tes
   No job runs the other commands of this guide on Windows.
 - Python 3.12: the package accepts it (`requires-python = ">=3.11"`), and no automated test runs
   on it.
-- P6 Professional 24: no output of that version is among the test references.
+- P6 Professional 26.8: few recalculated dates have been compared with that version. Most are compared with 23.12.1.
 - Docker: the project's CI builds the image, starts a container, reads its health route and a
   mounted folder, and runs every page inside the image on the demo files. No test starts the container with `docker compose up` and the root
   `compose.yaml`.

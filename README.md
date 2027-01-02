@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)](LICENSE)
 
-Weekly Primavera P6 schedule analysis, aligned on P6 Professional 24. Point it at a folder
+Weekly Primavera P6 schedule analysis, aimed at P6 Professional 26.8. Point it at a folder
 of weekly `.xer` exports and a baseline XER, and get the numbers a planning engineer would
 read in P6, each traced to a formula, a population and a source:
 
@@ -75,9 +75,9 @@ questions: [docs/cpm.md](docs/cpm.md#validation), [docs/backlog.md](docs/backlog
 | Invariants | 260 seeded random networks, `tests/test_cpm_properties.py` | links hold in both passes, float = LF − EF, constraints |
 | Demo series | its planted findings | found in the week they appear; its dates are xerscope's own, checked by MPXJ |
 
-What is **not** established: no public export comes from P6 Professional 24 (23.12 and
-25.12 bracket it), no public file comes with a Check Schedule report, and
-resource-dependent work is the largest CPM gap. Run `xerscope recalc` and
+What is **not** established: most CPM rules are measured on P6 Professional 23.12.1, not yet
+on 26.8 ([docs/cpm.md](docs/cpm.md#which-version-of-p6)), no public file comes with a Check
+Schedule report, and resource-dependent work is the largest CPM gap. Run `xerscope recalc` and
 `xerscope check` next to P6 on your own files: a match there is the proof for your
 schedules, and any gap names a rule to fix.
 

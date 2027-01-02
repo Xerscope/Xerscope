@@ -62,6 +62,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- P6 Professional 26.8 is the version xerscope aims at, in place of 24. P6 23.12.1 stays the reference for what nobody
+  has measured in 26.8. No figure changes.
 - Delay analysis: the help says that a delay absorbed every week can draw two flat lines, that the columns of the
   series are to be added up, and that the split between kinds of change depends on the order they are applied in.
 - Earned value: the TSPI is told in Lipke's words (achievable, recovery may be possible) instead of "the date

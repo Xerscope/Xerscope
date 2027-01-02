@@ -34,7 +34,8 @@ before touching `analysis/schedule/cpm.py` or `xer/calendar.py`, and
    (downloaded, never vendored). CI fails if a `.xer`, `.parquet`, `.csv` or `.xlsx` is
    tracked.
 2. **P6 semantics come from Oracle, checks from their standard.** Calculation behaviour
-   follows the P6 Professional 24 documentation; checks follow the P6 Check Schedule
+   aims at what P6 Professional 26.8 computes; P6 23.12.1 settles what nobody has read in
+   26.8 yet (`docs/cpm.md`, "Which version of P6"). Checks follow the P6 Check Schedule
    help, DCMA DECM v8.0 or DCMA 14-Point, and the Integrity checks the P6 scheduling log
    (Schedule Project Log). Each rule names its source (`source` field of the TOML,
    docstring of the function). Where no source settles a behaviour, write it down as an

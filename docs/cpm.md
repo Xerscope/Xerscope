@@ -2,8 +2,8 @@
 
 `schedule(snapshot)` recomputes every activity's early and late dates, total and free
 float, longest path and resource-assignment dates the way Primavera P6 Professional
-(23.12 / 24) does when you press F9, from the logic, durations, calendars, constraints,
-progress, assignments and scheduling options stored in the XER. It returns a `Schedule`:
+does when you press F9 (see [Which version of P6](#which-version-of-p6)), from the logic,
+durations, calendars, constraints, progress, assignments and scheduling options stored in the XER. It returns a `Schedule`:
 one row per activity (`es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`,
 `resource_dependent`, `longest_path`, `rem_override_hr`, the remaining hours an expected
 finish set), the recalculated finish, the options read, the warnings and the assignment
@@ -35,6 +35,30 @@ uv run xerscope recalc week42.xer --report           # + the differences grouped
 
 `--show N` sets how many differences are printed (20 by default), `--project` picks a
 project in a multi-project file.
+
+## Which version of P6
+
+The target is P6 Professional 26.8. A rule follows, in this order:
+
+1. what P6 26 computes, where it has been measured;
+2. what P6 23.12.1 computes, everywhere else.
+
+Example. An expected finish earlier than the early start, on work without a resource: P6 23.12.1 brings the
+remaining duration to 0, P6 26 ignores the date. xerscope reads in the file the version that exported it, and
+applies the rule of that version.
+
+What is known of 26.8 on the public probes of the corpus repository (`validation/p6-probes`): the maintainer scheduled
+them once in 26.8, on 2026-11-20. P6 then applied the options of one project to all, so only the 15,882 values that
+do not depend on those options were compared.
+
+| 26.8 against 23.12.1 | Values |
+|---|---|
+| the same | 15,803 (99.5 %) |
+| different | 79 |
+
+Of the 79, 52 are on 12 probes: ZZ-CPP-RDU, -RDU2, -HLA and -RSRCN, and a Mandatory Start on a day the resource does
+not work (-LC1, -LC2, -LC5, -LC6, -MM1, -MM2, -MP1, -MT2). xerscope gives the values of 23.12.1 on these 12 until a
+run in 26.8, each project with its own options, confirms the difference (docs/backlog.md).
 
 ## Validation
 
@@ -102,8 +126,7 @@ late finish. What is still open is in `docs/backlog.md`.
 | Hotel + Terminal assignments | P6 6.0 / 5.0 | 2,340 assignments (2,278 + 62) | 9,360 | all |
 | Longest path flag | Hotel, Terminal, PV, XER editor sample (LOE included) | 4,360 open activities | 4,360 | all |
 
-All four are unstarted; the corpus covers what they do not. No P6 Professional 24 file is
-public: 23.12 and 25.12 bracket it. The same test also runs xerlock's sample (synthetic,
+All four are unstarted; the corpus covers what they do not. The same test also runs xerlock's sample (synthetic,
 dated by xerlock's own engine, the only reference under Progress Override); the three
 values it stores against P6 23.12 are named in `NOT_P6`.
 
