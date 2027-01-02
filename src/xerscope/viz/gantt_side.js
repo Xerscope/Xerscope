@@ -1,4 +1,4 @@
-// The column beside the chart: the task picked (its dates, its float, all it waits for and all it drives),
+// The column beside the chart: the task picked (its dates, its float, all its predecessors and successors),
 // or the list of the relationships changed. It is part of the chart, so that it is there in full screen too.
 // Put before gantt.js in the same module.
 const CHANGE_MARKS = { added: "+ ", deleted: "✕ ", changed: "Δ " };
@@ -37,8 +37,8 @@ function taskSheet(task, actions) {
   if (task.updates > 1) nodes.push(actionButton("History, " + task.updates + " updates", actions.showHistory, "secondary"));
   return [
     ...nodes,
-    ...neighbourList("Waits for", task.waitsFor, actions.openTask),
-    ...neighbourList("Drives", task.drives, actions.openTask),
+    ...neighbourList("Predecessors", task.predecessors, actions.openTask),
+    ...neighbourList("Successors", task.successors, actions.openTask),
   ];
 }
 

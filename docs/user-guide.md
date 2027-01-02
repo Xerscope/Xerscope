@@ -835,8 +835,10 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the
    arrow keys; a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
-   chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
-   Click one of them to go to it. **If this task lasts longer, below the chart** opens the tab of step 8. When its bar is out of view, the timeline moves to it.
+   chain it drives, and its sheet opens beside the rows: its dates and all its relationships,
+   driving or not, under **Predecessors** and **Successors**. Click one of them to go to it.
+   **If this task lasts longer, below the chart** opens the tab of step 8. When its bar is out of view, the timeline
+   moves to it.
 5. For the logic around the activity, click **Open Trace Logic** in the sheet, or hold the pointer down on
    the activity for half a second. Trace Logic takes the page: every predecessor on the left, every
    successor on the right, one box per level, folded into several columns when there are many. Drag anywhere

@@ -1,4 +1,4 @@
-"""The sheet beside the Gantt: the task picked, all it waits for and all it drives (``gantt_side.js`` draws it)."""
+"""The sheet beside the Gantt: the task picked, all its predecessors and successors (``gantt_side.js`` draws it)."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ def task_sheet(task: pd.Series, links: pd.DataFrame, updates: int) -> dict:
         "when": f"{span_text(task['start'], task['finish'])}, {_done_text(task['pct_complete'])}",
         "float": "" if pd.isna(total_float_d) else f"Total float {total_float_d:.0f} wd",
         "isNegative": bool(pd.notna(total_float_d) and total_float_d < 0),
-        "waitsFor": _neighbours(links, PREDECESSOR),
-        "drives": _neighbours(links, SUCCESSOR),
+        "predecessors": _neighbours(links, PREDECESSOR),
+        "successors": _neighbours(links, SUCCESSOR),
         "updates": updates,
     }
 

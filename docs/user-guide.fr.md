@@ -974,8 +974,9 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    gauche de son titre, ou atteignez ce bord avec `Tab` et utilisez les flèches ; un double-clic lui
    rend sa première largeur.
 4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
-   et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates, tout ce qu'elle attend et
-   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller. **If this task lasts longer,
+   et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates et toutes
+   ses relations, directrices ou non, sous **Predecessors** (Prédécesseurs) et **Successors** (Successeurs).
+   Cliquez sur l'une de ces activités pour y aller. **If this task lasts longer,
    below the chart** (Si cette activité dure plus longtemps, sous le graphique) ouvre l'onglet de l'étape 8. Quand sa barre est
    hors de vue, l'échelle de temps se déplace jusqu'à elle.
 5. Pour la logique autour de l'activité, cliquez sur **Open Trace Logic** (Ouvrir Trace Logic) dans la fiche,

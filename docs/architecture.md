@@ -414,7 +414,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `gantt_overview.js`, `gantt_splitter.js` (a separator that sets a width), `gantt_columns.js` (the columns' widths), `gantt_side.js` (the task's sheet, the list of changes), `gantt_bar.js` (the lists and the search),
   `gantt_tip.js` (the tooltip of a row), `gantt_links.js` (the relationships drawn). Trace
   Logic's: `logic_graph_words.js` (every help text), `logic_graph_cards.js` (cards, links, tooltips).
-- **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all it waits for and all it drives, and the
+- **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all its predecessors and successors, and the
   dates as both components write them.
 - **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
   updates, the finish trend, the half-step and slip charts of the Delay analysis, the finishes forecast by the past

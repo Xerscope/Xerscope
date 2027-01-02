@@ -109,6 +109,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- Gantt: the sheet of the task picked titles its two lists **Predecessors** and **Successors**, as P6 does, instead of
+  "Waits for" and "Drives": they hold every relationship, driving or not.
 - PPC: a start planned at the status date, to the minute, is a commitment of the next week, no longer of the week that
   date closes; finishes do not change. PPC, the lookahead (TA, TMR), the missed commitments, the PPC on the longest path
   and the reports follow. Where the status date is a morning, PPC values can rise, and figures already published are no
