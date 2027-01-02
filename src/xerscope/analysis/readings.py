@@ -288,6 +288,10 @@ KPI_HELP: dict[str, str] = {
     "Project progress": (
         "Earned labor hours this week / budget hours (baseline hours and EV technique when a baseline is set)"
     ),
+    "Progress of the tasks picked": (
+        "Earned labor hours this week / budget hours, both of the tasks the filters keep alone (baseline hours and EV "
+        "technique when a baseline is set)"
+    ),
     # site_items
     "Not judged": (
         "Items without alert because something is missing: status not in the column file, no task found, "

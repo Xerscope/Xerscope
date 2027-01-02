@@ -182,6 +182,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- PPC & progress: under the task code filter or Ask, the progress of the week is named **Progress of the tasks picked**,
+  not "Project progress"; with Ask, the page says which blocks Ask does not filter, no longer that they "are not filtered",
+  false under the task code filter.
 - Weekly and monthly reports: the line under the title says how the baseline of the SPI relates to the update
   (uncertain, chosen, fallback, planned dates, none...), for the latest update and for an earlier one whose SPI is
   shown on a doubtful plan. It gave a probable baseline the words of an exact one, and an anonymised report named

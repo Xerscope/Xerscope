@@ -168,7 +168,9 @@ def show_lookahead(week_rows: pd.DataFrame, series: pd.DataFrame) -> None:
         )
 
 
-def show_kpis(week: pd.Series, project_progress: pd.Series) -> None:
+def show_kpis(week: pd.Series, progress: pd.Series, is_filtered: bool) -> None:
+    """Show the figures of the week; ``is_filtered``: the progress is that of the tasks picked, not the project's."""
+    progress_label = "Progress of the tasks picked" if is_filtered else "Project progress"
     ui.kpis(
         [
             ("PPC Start", _pct(week["ppc_start"])),
@@ -176,7 +178,7 @@ def show_kpis(week: pd.Series, project_progress: pd.Series) -> None:
             ("PPC W/W−1", _pct(week["ppc_week"])),
             ("Starts kept", f"{week['starts_kept']} / {week['starts_committed']}"),
             ("Finishes kept", f"{week['finishes_kept']} / {week['finishes_committed']}"),
-            ("Project progress", ui.fmt_number(project_progress["progress_pts"], "{:+.2f} pts")),
+            (progress_label, ui.fmt_number(progress["progress_pts"], "{:+.2f} pts")),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -470,8 +472,8 @@ def show_scope_of_sentence(shown: pd.Series, whole: pd.Series) -> None:
     st.info(
         f"The week's figures below count the tasks the filters of Ask keep, read in W−1, where the commitments were "
         f"made: PPC W/W−1 {_pct(shown['ppc_week'])} ({shown['kept']} of {shown['committed']}) against "
-        f"{_pct(whole['ppc_week'])} ({whole['kept']} of {whole['committed']}) without them. The chart of the weeks, "
-        "the lookahead, what the baseline asks for and the unplanned work, absent from W−1, are not filtered.",
+        f"{_pct(whole['ppc_week'])} ({whole['kept']} of {whole['committed']}) without them. Ask does not filter the "
+        "chart of the weeks, the lookahead, what the baseline asks for and the unplanned work, absent from W−1.",
         icon=":material/filter_alt:",
     )
 
@@ -498,7 +500,8 @@ week_ppc = ppc_of_week(ppc, week_index)
 if asked is not None:
     whole_ppc, week_ppc = week_ppc, pd.Series({**week_ppc, **ppc_counts(commitments)}, dtype=object)
     show_scope_of_sentence(week_ppc, whole_ppc)
-show_kpis(week_ppc, project_progress(wbs_progress))
+is_filtered = code_filter is not None or asked is not None
+show_kpis(week_ppc, project_progress(wbs_progress), is_filtered)
 commitments = missed_first(commitments, current)
 show_not_completed(commitments, previous, current)
 show_commitments(commitments, week_ppc)

@@ -2367,7 +2367,8 @@ flowchart TD
 ### Avancement par WBS et avancement du projet
 
 - **Identifiant** : `rollup_delta` : `budget_hr`, `earned_hr_week`, `actual_hr_week`,
-  `activities_progressed`, `progress_pts` ; carte **Project progress** (Avancement du projet).
+  `activities_progressed`, `progress_pts` ; carte **Project progress** (Avancement du projet ;
+  sous un filtre, **Progress of the tasks picked**, avancement des tâches choisies).
 - **Affichage** : page **PPC & progress**, carte et section **Progress by WBS** (Avancement par
   WBS).
 - **Formule** : par élément WBS de niveau 1 et pour le projet, les sommes des colonnes de l'entrée

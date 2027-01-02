@@ -117,6 +117,29 @@ def ask(at, sentence: str) -> None:
     assert not at.exception
 
 
+def progress_labels(at) -> list[str]:
+    return [metric.label for metric in at.metric if "progress" in metric.label.lower()]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("narrow", [pick, ask], ids=["the task code filter", "a sentence"])
+def test_the_progress_of_the_week_is_named_after_the_tasks_it_counts(ppc_page, narrow):
+    """The card "Project progress" is that of every task; under a filter it counts the tasks picked alone."""
+    assert progress_labels(ppc_page) == ["Project progress"]
+    narrow(ppc_page, "CIV")
+    assert progress_labels(ppc_page) == ["Progress of the tasks picked"]
+
+
+@pytest.mark.oracle("property")
+def test_with_ask_the_page_says_that_ask_leaves_some_blocks_whole_not_that_they_are_not_filtered(ppc_page):
+    """Under the task code filter those blocks are filtered on the code: only Ask does not reach them."""
+    pick(ppc_page, "CIV")
+    ask(ppc_page, "rebar")
+    (said,) = [info.value for info in ppc_page.info if "the filters of Ask keep" in info.value]
+    assert "Ask does not filter the chart of the weeks, the lookahead" in said
+    assert "are not filtered" not in said
+
+
 @pytest.mark.oracle("property")
 def test_a_sentence_gives_the_ppc_of_the_week_of_its_tasks_read_in_w1(ppc_page):
     """CIV in W-1 = A, B, T: 4 kept of 6, T with them although W gives it to MEC. Every list of the week follows,

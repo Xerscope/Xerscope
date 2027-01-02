@@ -2199,7 +2199,8 @@ flowchart TD
 ### Progress by WBS and project progress
 
 - **Identifier**: `rollup_delta`: `budget_hr`, `earned_hr_week`, `actual_hr_week`,
-  `activities_progressed`, `progress_pts`; card **Project progress**.
+  `activities_progressed`, `progress_pts`; card **Project progress** (**Progress of the
+  tasks picked** under a filter).
 - **Shown**: **PPC & progress** page, card and section **Progress by WBS**.
 - **Formula**: per level-1 WBS element and for the project, the sums of the columns of the
   preceding entry; `activities_progressed` counts `pct_delta` above 0; `progress_pts` = 100 ×
