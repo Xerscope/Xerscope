@@ -536,7 +536,8 @@ commitment the week the predecessor ends; `committed_milestones` lists them apar
 commits its start, a finish milestone its finish). Activities deleted in W are listed (`status_now =
 deleted`, `in_update` false) and left out of both counts. `unplanned_work`: activities new in W,
 not milestone nor LOE, with an actual start on or before W's data date, out of the counts.
-`code_filter`: the commitments of the tasks an activity code holds in W-1's file. `note`
+`code_filter`: the commitments of the tasks an activity code holds in W-1's file; its pick "(no value)" keeps the
+tasks assigned no value of the code there, all of them when that file has no such code (`CodeFilter`). `note`
 (`_notes`): a pair more than 7 calendar days apart (`PPC_WEEK_DAYS`, dates compared at midnight: an
 update missing, the point holds the commitments of every week between the two data dates), a W
 without a data date (no commitment), a W-1 whose open activities have no date at all, Activity IDs

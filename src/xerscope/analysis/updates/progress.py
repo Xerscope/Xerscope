@@ -240,8 +240,10 @@ def not_completed(commitments: pd.DataFrame, current: Snapshot) -> pd.DataFrame:
 def missed_float_reading(commitments: pd.DataFrame) -> str:
     """Say how many finishes and starts were missed, and name the tasks of those with a total float of 0 or less.
 
-    ``commitments``: rows of `missed_first`, whose order the names keep.
+    ``commitments``: rows of `missed_first`, whose order the names keep; none when W-1 forecast nothing for the week.
     """
+    if commitments.empty:
+        return "Nothing was forecast to start or finish this week."
     missed = commitments[is_missed(commitments)]
     if missed.empty:
         return "No commitment missed."

@@ -123,6 +123,9 @@ Quelques lectures diffèrent de ce que suggère un coup d'œil rapide aux tables
 - Une valeur choisie dans la liste reste cette valeur quand on affiche une autre mise à jour : si celle-ci ne la
   contient pas, aucune tâche n'est gardée. Si elle ne contient aucune valeur de ce code, la liste ne le propose plus et le filtre
   est retiré. Un texte saisi garde toutes les valeurs qui le contiennent.
+- **(no value)** (sans valeur), en fin de liste, garde les tâches qui n'ont aucune valeur de ce code. Ce choix est proposé
+  quand la mise à jour affichée contient une telle tâche, et s'ajoute aux autres valeurs choisies. Dans une mise à jour qui ne
+  contient pas le code, toutes les tâches sont sans valeur.
 - **Ask the schedule** lit les codes d'activité, pas les User Defined Fields.
 
 Pour les champs exacts et les valeurs de repli, consultez [docs/formulas.md](formulas.md) (en
@@ -817,7 +820,8 @@ page **PPC & progress** (PPC et avancement) :
    W−1, où les engagements ont été pris, à côté du PPC sans filtre. Le graphique des semaines, le lookahead et le
    travail non planifié ne suivent pas.
 6. Dans **Not completed this week** (Non terminé cette semaine), sous les chiffres, lisez la phrase : combien
-   de fins et de débuts n'ont pas été tenus, et lesquelles de leurs tâches ont une marge totale de 0 ou moins. Demandez d'abord
+   de fins et de débuts n'ont pas été tenus, et lesquelles de leurs tâches ont une marge totale de 0 ou moins. Quand W−1 ne
+   prévoyait rien pour la semaine, après les filtres, la phrase le dit : ce n'est pas une semaine où tout a été tenu. Demandez d'abord
    une date de rattrapage pour celles-là. Le tableau a une ligne par fin non terminée et par début non commencé, la plus
    faible **Total float (wd)** (Marge totale) en tête : la date prévue par W−1, la prévision actuelle et le **Slip (wd)**
    (Glissement) entre les deux, en jours ouvrés du calendrier de la tâche, négatif quand la date recule. La marge est

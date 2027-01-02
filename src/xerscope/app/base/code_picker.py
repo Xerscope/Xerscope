@@ -12,9 +12,11 @@ import streamlit as st
 
 from xerscope.analysis.schedule.task_filters import (
     MOST_VALUES_TO_GROUP,
+    NO_VALUE,
     CodeFilter,
     code_types_to_group_by,
     code_value_labels,
+    tasks_without_value,
 )
 from xerscope.app.base import ui
 from xerscope.xer.model import Snapshot
@@ -31,6 +33,13 @@ def _picked_from_the_list(key: str, picks: list[str], labels: Collection[str]) -
     from_list = {pick: known.get(pick, pick in labels) for pick in picks}
     st.session_state[memory] = from_list
     return frozenset(pick for pick, is_listed in from_list.items() if is_listed)
+
+
+def _values_offered(snapshot: Snapshot, code_type: str) -> list[str]:
+    """Return the labels of the values of ``code_type``, then `NO_VALUE` when a task of ``snapshot`` has none."""
+    labels = list(code_value_labels(snapshot, code_type))
+    is_offered = NO_VALUE not in labels and tasks_without_value(snapshot, [code_type])
+    return [*labels, NO_VALUE] if is_offered else labels
 
 
 def _filter_of(
@@ -57,23 +66,24 @@ def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None,
             "values then filter the page's tasks. Use it to read one trade, area or contract on its own; None keeps "
             "every task.",
         )
-        by_label = code_value_labels(snapshot, code_type) if code_type else {}
+        values = _values_offered(snapshot, code_type) if code_type else []
         key = f"{key_prefix}_code_values:{code_type}"  # another code type starts with nothing picked
         placeholder = "Pick a task code first"
         if code_type:
             placeholder = "Type to search; pick a value, or press Enter to keep every value containing the text"
         picks = value_column.multiselect(
             "Code values",
-            list(by_label),
+            values,
             placeholder=placeholder,
             accept_new_options=True,
             filter_mode="contains",
             disabled=code_type is None,
             help="The values of the picked code type to keep; a typed text followed by Enter keeps every value "
-            "containing it. Use it to narrow to a few values when the type has many.",
+            "containing it. (no value) keeps the tasks assigned none. Use it to narrow to a few values when the type "
+            "has many.",
             key=key,
         )
-        code_filter = _filter_of(snapshot, code_type, picks, _picked_from_the_list(key, picks, by_label))
+        code_filter = _filter_of(snapshot, code_type, picks, _picked_from_the_list(key, picks, values))
     return code_type, code_filter
 
 

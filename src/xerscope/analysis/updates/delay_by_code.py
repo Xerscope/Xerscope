@@ -31,9 +31,9 @@ import pandas as pd
 
 from ...xer import Snapshot
 from ..schedule.cpm import Schedule, schedule
+from ..schedule.task_filters import NO_VALUE
 from .forensics import finish_move_wd, progressed
 
-NO_VALUE = "(no value)"
 WAIT_SUFFIX = "~wait"  # Activity ID of the wait inserted before a late starter
 MINUTE_HR = 1 / 60  # P6 schedules to the minute: a smaller gap is rounding
 START_LINKS = ("FS", "SS")  # the links that hold a successor's start
