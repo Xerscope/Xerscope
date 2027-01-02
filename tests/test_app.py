@@ -857,7 +857,8 @@ def test_the_app_skips_a_file_without_a_status_date(tmp_path, monkeypatch):
 @pytest.mark.oracle("property")
 def test_debug_keeps_counts_as_numbers_and_writes_them_with_all_their_decimals(tmp_path, monkeypatch):
     """Two projects, of 9 tasks and of 10: as text, a click on a count gives 10 before 9. A cost of 83.33333333 is
-    stored: without a format the grid draws 83.3333."""
+    stored: without a format the grid draws 83.3333. "%g" is the format that draws the number stored: "plain" rounds
+    it at the twentieth decimal and draws 48.1 as 48.099999999999994."""
     text = xer_text(
         [todo(f"A{i}", complete_pct_type="CP_Phys") for i in range(10)],
         assign=[{"task_code": "A0", "rsrc_id": "900", "target_cost": "83.33333333"}],
@@ -880,7 +881,7 @@ def test_debug_keeps_counts_as_numbers_and_writes_them_with_all_their_decimals(t
     for element in tables.values():
         config = json.loads(element.proto.columns)
         numbers = element.value.select_dtypes("number").columns
-        assert len(numbers) and all(config[column]["type_config"]["format"] == "plain" for column in numbers)
+        assert len(numbers) and all(config[column]["type_config"]["format"] == "%g" for column in numbers)
 
 
 def test_empty_state_explains_what_to_do_under_the_page_title(monkeypatch):
@@ -3584,10 +3585,12 @@ def test_earned_value_vac_delta_starts_with_its_sign_and_indices_read_to_two_dec
     assert pd.isna(series["spi"].iloc[0]) and series["spi"].iloc[-1] > 0  # numbers: the dash is the placeholder's
 
 
-def test_gantt_table_view_writes_a_dash_for_a_missing_float_and_shrinks_to_its_rows(app):
+def test_gantt_table_view_opens_in_the_order_of_the_tasks_with_a_missing_float_and_shrinks_to_its_rows(app, store):
     app.switch_page("views/gantt.py").run()
     _ok(app)
     table = next(d.value for d in app.dataframe if "total_float_d" in d.value.columns)
+    tasks = store.latest.activities
+    assert table["task_code"].tolist() == tasks.loc[~tasks["is_loe"], "task_code"].tolist()
     assert pd.api.types.is_float_dtype(table["total_float_d"]) and table["total_float_d"].isna().any()
     data = _gantt_data(app)
     opened = [r for r in data["rows"] if r["parent"] is None or r["parent"] in data["open"]]

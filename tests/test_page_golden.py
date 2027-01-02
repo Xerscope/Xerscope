@@ -96,8 +96,8 @@ def typed_columns_as_text(element) -> list[str]:
 
 @pytest.fixture(scope="module")
 def visited(sample_dir):
-    """What each page lists, per place the numbers and dates its tables hold as text, and what the Files window
-    writes for a missing value."""
+    """What each page lists, per place the numbers and dates its tables hold as text, and the table of the
+    Files window."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("XERSCOPE_DATA", str(sample_dir))
         patch.delenv("XERSCOPE_BASELINE", raising=False)
@@ -113,7 +113,7 @@ def visited(sample_dir):
         open_files(app)
         in_window = next(table for table in app.dataframe if "selected_by" in table.value.columns)
         as_text["Files window"] = set(typed_columns_as_text(in_window))
-        yield observed, as_text, in_window.proto.placeholder
+        yield observed, as_text, in_window
 
 
 @pytest.fixture(scope="module")
@@ -139,9 +139,12 @@ def test_a_number_or_a_date_reaches_a_table_as_such(visited, place):
 
 
 @pytest.mark.oracle("property")
-def test_the_files_window_writes_a_dash_for_a_missing_status_date(visited):
-    """The date is typed: without a placeholder st.dataframe writes "None"."""
-    assert visited[2] == MISSING
+def test_the_files_window_writes_the_status_date_with_its_month_in_letters_and_a_dash_when_missing(visited):
+    """02 Nov 2026 reads the same everywhere, 11/02/2026 does not. The date is typed: without a placeholder
+    st.dataframe writes "None"."""
+    table = visited[2].proto
+    assert json.loads(table.columns)["data_date"]["type_config"]["format"] == "DD MMM YYYY"
+    assert table.placeholder == MISSING
 
 
 def test_a_number_written_as_text_is_seen():

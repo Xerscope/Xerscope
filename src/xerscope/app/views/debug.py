@@ -84,13 +84,13 @@ def as_stored(frame: pd.DataFrame) -> dict:
     """The ``frame`` and ``overrides`` of ``table`` for a block whose columns may mix numbers, flags and "absent".
 
     Those are written as text, since Arrow needs one type. The columns of numbers alone stay numbers, whatever type
-    the block built them with: they sort as such and keep all their decimals ("plain"; without a format the grid
-    draws four).
+    the block built them with: they sort as such and are drawn as the file holds them ("%g"; without a format the
+    grid draws four decimals, and "plain" draws 47.5 as 47.50000000000001).
     """
     numbers = frame.infer_objects().select_dtypes("number")
     return {
         "frame": frame.astype({column: numbers.dtypes.get(column, str) for column in frame.columns}),
-        "overrides": dict.fromkeys(numbers, st.column_config.NumberColumn(format="plain")),
+        "overrides": dict.fromkeys(numbers, st.column_config.NumberColumn(format="%g")),
     }
 
 
