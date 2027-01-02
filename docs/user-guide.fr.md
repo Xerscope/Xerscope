@@ -126,6 +126,8 @@ Quelques lectures diffèrent de ce que suggère un coup d'œil rapide aux tables
 - **(no value)** (sans valeur), en fin de liste, garde les tâches qui n'ont aucune valeur de ce code. Ce choix est proposé
   quand la mise à jour affichée contient une telle tâche, et s'ajoute aux autres valeurs choisies. Dans une mise à jour qui ne
   contient pas le code, toutes les tâches sont sans valeur.
+  La recherche de la liste le traite comme une valeur : un texte qu'il contient, comme `no` ou `e`, suivi d'Entrée, le
+  choisit aussi. Retirez-le si vous ne voulez pas de ces tâches.
 - **Ask the schedule** lit les codes d'activité, pas les User Defined Fields.
 
 Pour les champs exacts et les valeurs de repli, consultez [docs/formulas.md](formulas.md) (en
@@ -820,10 +822,13 @@ page **PPC & progress** (PPC et avancement) :
    W−1, où les engagements ont été pris, à côté du PPC sans filtre. Le graphique des semaines, le lookahead et le
    travail non planifié ne suivent pas.
 6. Dans **Not completed this week** (Non terminé cette semaine), sous les chiffres, lisez la phrase : combien
-   de fins et de débuts n'ont pas été tenus, et lesquelles de leurs tâches ont une marge totale de 0 ou moins. Quand W−1 ne
-   prévoyait rien pour la semaine, après les filtres, la phrase le dit : ce n'est pas une semaine où tout a été tenu. Demandez d'abord
-   une date de rattrapage pour celles-là. Le tableau a une ligne par fin non terminée et par début non commencé, la plus
-   faible **Total float (wd)** (Marge totale) en tête : la date prévue par W−1, la prévision actuelle et le **Slip (wd)**
+   de fins et de débuts n'ont pas été tenus, et lesquelles de leurs tâches ont une marge totale de 0 ou moins. Demandez d'abord
+   une date de rattrapage pour celles-là. Quand W−1 ne prévoyait aucune tâche pour la semaine, après les filtres, la phrase est
+   **No task was forecast to start or finish this week, milestones and level of effort apart.** (Aucune tâche ne
+   devait commencer ou finir cette semaine, hors jalons et Level of Effort.) Ce n'est pas une semaine où tout a été
+   tenu : un jalon de la semaine figure sous **Milestones committed** (Jalons engagés). Le tableau a une ligne par fin
+   non terminée et par début non commencé, la plus faible **Total float (wd)** (Marge totale) en tête :
+   la date prévue par W−1, la prévision actuelle et le **Slip (wd)**
    (Glissement) entre les deux, en jours ouvrés du calendrier de la tâche, négatif quand la date recule. La marge est
    vide, et non 0, quand la tâche est terminée ou quand le fichier n'en contient pas. Sélectionnez une ligne : le bouton
    au-dessus du tableau ouvre la tâche dans le Gantt, et **Back to** (Retour à) y ramène à cette semaine. **Download what was

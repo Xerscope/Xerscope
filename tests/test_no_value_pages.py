@@ -6,20 +6,18 @@ before the page's other filters. Every list, set of tasks and ratio below is wor
 it.
 """
 
-import re
-
 import pytest
 from test_app import _app_on_two_disciplines, _gantt_data, _ok, _run
 from test_ppc_not_completed_page import SECTION, missed_grids, opened, section, texts, under_way
 from test_ppc_not_completed_page import pick_week as show_week_ending
 from test_ppc_not_completed_page import ppc_page as ppc_on
 from test_ppc_page_code_filter import DD0, DD1, DD2, DONE, counts_line, plan
-from xerkit import done, todo, xer_text
+from xerkit import FM, done, todo, xer_text
 
 pytestmark = pytest.mark.oracle("property")
 
 NO_VALUE = "(no value)"
-NOTHING_FORECAST = "forecast to start or finish this week"
+NOTHING_FORECAST = "No task was forecast to start or finish this week, milestones and level of effort apart."
 KINDS = {"codes": "Trade", "user_fields": "Trade (user defined field)"}
 BOTH_KINDS = pytest.mark.parametrize("file_part", list(KINDS))
 
@@ -117,7 +115,7 @@ def test_a_value_no_task_carries_is_listed_and_no_value_is_not(tmp_path, monkeyp
     assert values_box(at).options == ["B1 · Zone B1", "B1 / L1 · Zone B1/L1"]
 
 
-def test_the_list_ignores_the_other_filters_of_the_page_and_the_help_names_no_value(three_updates, monkeypatch):
+def test_the_list_ignores_the_other_filters_of_the_page(three_updates, monkeypatch):
     """L is hidden and the search keeps A alone: the list stays that of the whole update 1."""
     at = page_on(three_updates("user_fields"), monkeypatch, "gantt")
     show_update(at, 0)
@@ -126,7 +124,14 @@ def test_the_list_ignores_the_other_filters_of_the_page_and_the_help_names_no_va
     _ok(at)
     assert gantt_tasks(at) == {"A"}
     assert values_box(at).options == ["CIV", "ELEC", "(no value)"]
-    assert NO_VALUE in values_box(at).help
+
+
+def test_the_help_says_that_the_list_searches_no_value_like_a_value(three_updates, monkeypatch):
+    """The browser's list matches a typed text on every entry, which AppTest does not run: the help warns of it."""
+    at = page_on(three_updates("user_fields"), monkeypatch, "gantt")
+    choose_code(at, KINDS["user_fields"])
+    assert "(no value) keeps the tasks assigned none; the list searches it like a value" in values_box(at).help
+    assert 'such as "no" or "e", picks it too' in values_box(at).help
 
 
 @BOTH_KINDS
@@ -238,7 +243,7 @@ def test_ppc_counts_the_commitments_without_a_trade(tmp_path, monkeypatch, file_
 def assert_says_nothing_was_forecast(at) -> None:
     """Said once on the whole page, in the section, in place of "No commitment missed"."""
     said = [text for text in texts(at.main) if NOTHING_FORECAST in text]
-    assert len(said) == 1 and re.search(rf"\bnothing\b.* {NOTHING_FORECAST}", said[0], re.IGNORECASE), said
+    assert said == [NOTHING_FORECAST]
     assert said[0] in texts(section(at, SECTION))
     assert not any("No commitment missed" in text for text in texts(at.main))
     assert missed_grids(at) == []
@@ -251,6 +256,17 @@ def test_a_week_with_nothing_forecast_says_so_once(tmp_path, monkeypatch):
     """LATER is forecast to start on 17 March, a week after the week read."""
     later = [opened("LATER", "2026-03-17 08:00")]
     assert_says_nothing_was_forecast(ppc_on(monkeypatch, tmp_path, [(DD0, later), (DD1, later)], "2026-03-09"))
+
+
+def test_a_week_where_only_a_milestone_was_forecast_speaks_of_tasks(tmp_path, monkeypatch):
+    """MS2, a finish milestone, is forecast on 5 March and missed; LATER starts a week after the week read.
+
+    No task commits, and the milestone is counted apart on the same page: 0 kept of 1."""
+    later = opened("LATER", "2026-03-17 08:00")
+    early, late = (todo("MS2", **FM, early_end_date=f"2026-03-{day} 17:00") for day in ("05", "12"))
+    at = ppc_on(monkeypatch, tmp_path, [(DD0, [early, later]), (DD1, [late, later])], "2026-03-09")
+    assert_says_nothing_was_forecast(at)
+    assert any("out of the PPC counts: 0 kept of 1." in text for text in texts(at.main))
 
 
 def test_a_picked_trade_with_nothing_forecast_is_not_read_as_all_kept(tmp_path, monkeypatch):

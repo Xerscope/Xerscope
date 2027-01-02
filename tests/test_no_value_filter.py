@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from test_ppc_code_filter import two_types_snap
 from xerkit import FM, done, snap, todo
 
 import xerscope
@@ -73,6 +74,12 @@ def test_the_activity_code_and_the_field_of_one_name_are_read_apart():
     schedule = snap([todo("A"), todo("B")], codes=[("A", "Trade", "CIV")], user_fields=[("B", "Trade", "CIV")])
     assert CodeFilter("Trade", (NO_VALUE,)).tasks(schedule) == {"B"}
     assert CodeFilter("Trade (user defined field)", (NO_VALUE,)).tasks(schedule) == {"A"}
+
+
+def test_two_codes_of_one_name_are_read_together():
+    """Two Activity Codes "Discipline", global and of the project: A has the first, B the second, C neither."""
+    schedule = two_types_snap([todo("A"), todo("B"), todo("C")], {"A": "CIV"}, {"B": "CIV"}, "2026-03-02 08:00")
+    assert CodeFilter("Discipline", (NO_VALUE,)).tasks(schedule) == {"C"}
 
 
 def test_a_field_that_holds_blanks_only_is_no_value():

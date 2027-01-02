@@ -106,6 +106,8 @@ A few readings differ from what a quick look at the XER tables suggests:
   dropped. A text typed keeps every value containing it.
 - **(no value)**, last in the list, keeps the tasks assigned no value of the code. It is offered when the update shown has
   such a task, and adds to the other values picked. In an update that does not hold the code, every task is without value.
+  The list searches it like a value: a text it contains, such as `no` or `e`, followed by Enter, picks it too. Remove it
+  if you do not want those tasks.
 - **Ask the schedule** reads the activity codes, not the user defined fields.
 
 For the exact fields and fallbacks, see [docs/formulas.md](formulas.md).
@@ -709,8 +711,10 @@ progress** page:
    commitments were made, beside the PPC without them. The chart of the weeks, the lookahead and the unplanned work do
    not follow.
 6. In **Not completed this week**, under the figures, read the sentence: how many finishes and starts were missed, and which of
-   their tasks have a total float of 0 or less. When W−1 forecast nothing for the week, after the filters, it says so:
-   that is not a week where everything was kept. Ask for a recovery date on those first. The table has one row per finish
+   their tasks have a total float of 0 or less. Ask for a recovery date on those first. When W−1 forecast no task
+   for the week, after the filters, it reads **No task was forecast to start or finish this week, milestones and level of
+   effort apart.** That is not a week where everything was kept: a milestone of the week is under **Milestones
+   committed**. The table has one row per finish
    not completed and per start not started, the lowest **Total float (wd)** first: the date W−1 forecast, the forecast
    now and the **Slip (wd)** between them, in working days of the task's calendar, negative when later. The float is
    blank, not 0, when the task is complete, or when the file holds none. Select a row: the button above the table opens

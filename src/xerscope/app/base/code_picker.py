@@ -36,7 +36,11 @@ def _picked_from_the_list(key: str, picks: list[str], labels: Collection[str]) -
 
 
 def _values_offered(snapshot: Snapshot, code_type: str) -> list[str]:
-    """Return the labels of the values of ``code_type``, then `NO_VALUE` when a task of ``snapshot`` has none."""
+    """Return the labels of the values of ``code_type``, then `NO_VALUE` when a task of ``snapshot`` has none.
+
+    Streamlit's list matches a typed text on every entry, and cannot leave one out: Enter on "no" picks `NO_VALUE` too.
+    It comes back as if picked by hand, so the help says it.
+    """
     labels = list(code_value_labels(snapshot, code_type))
     is_offered = NO_VALUE not in labels and tasks_without_value(snapshot, [code_type])
     return [*labels, NO_VALUE] if is_offered else labels
@@ -79,8 +83,9 @@ def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None,
             filter_mode="contains",
             disabled=code_type is None,
             help="The values of the picked code type to keep; a typed text followed by Enter keeps every value "
-            "containing it. (no value) keeps the tasks assigned none. Use it to narrow to a few values when the type "
-            "has many.",
+            "containing it. (no value) keeps the tasks assigned none; the list searches it like a value, so a text it "
+            'contains, such as "no" or "e", picks it too: remove it if you do not want it. Use it to narrow to a few '
+            "values when the type has many.",
             key=key,
         )
         code_filter = _filter_of(snapshot, code_type, picks, _picked_from_the_list(key, picks, values))
