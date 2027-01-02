@@ -1,9 +1,9 @@
-"""The list "Code values" on each page that has it: the entry "(no value)", the number of tasks of each value, and what
-PPC says of a week with nothing forecast.
+"""The list "Code values" on each page that has it: the entry "(no value)", and what PPC says of a week with nothing
+forecast.
 
-Written from the specification of the change, a design decision of 2 January 2027. The number is the tasks the value
-keeps in the update shown, before the page's other filters; it is display only, so every test sets and reads the picks
-without it. Every list, count and ratio below is worked out by hand on the schedule beside it.
+Written from the specification of the change, a design decision of 2 January 2027. The list is that of the update shown,
+before the page's other filters. Every list, set of tasks and ratio below is worked out by hand on the schedule beside
+it.
 """
 
 import re
@@ -68,14 +68,6 @@ def show_update(at, position: int) -> None:
     _ok(at)
 
 
-def assert_no_number_is_kept(at) -> None:
-    """Nothing the session keeps for the list holds a number of tasks: "CIV (2)"."""
-    state = at.session_state._state.filtered_state
-    kept = {key: str(value) for key, value in state.items() if "code_values" in str(key)}
-    assert kept
-    assert not [key for key, value in kept.items() if re.search(r"\(\d+\)", value)], kept
-
-
 # --- the Gantt ---------------------------------------------------------------------------------------------
 
 
@@ -83,10 +75,10 @@ def assert_no_number_is_kept(at) -> None:
 def three_updates(tmp_path):
     """Trade of each task, one update a week; L is a level of effort, which the Gantt hides at first.
 
-         A     B      C      D           L      CIV        ELEC     none
-    1    CIV   CIV    -      CIV, ELEC   -      A B D = 3  D = 1    C L = 2
-    2    CIV   -      -      ELEC        -      A = 1      D = 1    B C L = 3
-    3    CIV   CIV    ELEC   ELEC        ELEC   A B = 2    C D L=3  none, not offered
+         A     B      C      D           L      CIV     ELEC    no value
+    1    CIV   CIV    -      CIV, ELEC   -      A B D   D       C L
+    2    CIV   -      -      ELEC        -      A       D       B C L
+    3    CIV   CIV    ELEC   ELEC        ELEC   A B     C D L   none, not offered
     """
 
     def files(file_part: str):
@@ -99,43 +91,42 @@ def three_updates(tmp_path):
     return files
 
 
-def shown_labels(file_part: str, **counts: int) -> list[str]:
-    return [f"{label(file_part, value)} ({count})" for value, count in counts.items()]
+def labels(file_part: str, *values: str) -> list[str]:
+    return [label(file_part, value) for value in values]
 
 
 @BOTH_KINDS
-def test_the_list_gives_the_tasks_of_each_value_then_those_without(three_updates, monkeypatch, file_part):
-    """D, of two values, counts in both. "(no value)" comes last, and only when a task is in that case."""
+def test_the_list_gives_each_value_then_no_value_when_a_task_has_none(three_updates, monkeypatch, file_part):
+    """ "(no value)" comes last, and only when a task is in that case: updates 1 and 2, not 3."""
     at = page_on(three_updates(file_part), monkeypatch, "gantt")
     for position, expected in (
-        (0, [*shown_labels(file_part, CIV=3, ELEC=1), "(no value) (2)"]),
-        (1, [*shown_labels(file_part, CIV=1, ELEC=1), "(no value) (3)"]),
-        (2, shown_labels(file_part, CIV=2, ELEC=3)),
+        (0, [*labels(file_part, "CIV", "ELEC"), "(no value)"]),
+        (1, [*labels(file_part, "CIV", "ELEC"), "(no value)"]),
+        (2, labels(file_part, "CIV", "ELEC")),
     ):
         show_update(at, position)
         choose_code(at, KINDS[file_part])
         assert values_box(at).options == expected
 
 
-def test_a_value_no_task_carries_counts_none(tmp_path, monkeypatch):
-    """B1 is the parent of the value of A: kept exactly, it has no task of its own."""
+def test_a_value_no_task_carries_is_listed_and_no_value_is_not(tmp_path, monkeypatch):
+    """B1 is the parent of the value of A: kept exactly, it has no task of its own. Every task has a value."""
     (tmp_path / "a.xer").write_text(xer_text([todo("A")], codes=[("A", "Zone", "B1/L1")]), encoding="utf-8")
     at = page_on(tmp_path, monkeypatch, "gantt")
     choose_code(at, "Zone")
-    assert values_box(at).options == ["B1 · Zone B1 (0)", "B1 / L1 · Zone B1/L1 (1)"]
+    assert values_box(at).options == ["B1 · Zone B1", "B1 / L1 · Zone B1/L1"]
 
 
-def test_the_number_ignores_the_other_filters_of_the_page_and_the_help_says_so(three_updates, monkeypatch):
-    """L is hidden and the search keeps A alone: the numbers of update 1 stay those of the whole update."""
+def test_the_list_ignores_the_other_filters_of_the_page_and_the_help_names_no_value(three_updates, monkeypatch):
+    """L is hidden and the search keeps A alone: the list stays that of the whole update 1."""
     at = page_on(three_updates("user_fields"), monkeypatch, "gantt")
     show_update(at, 0)
     choose_code(at, KINDS["user_fields"])
     next(box for box in at.text_input if box.label == "Search").set_value("A").run()
     _ok(at)
     assert gantt_tasks(at) == {"A"}
-    assert values_box(at).options == ["CIV (3)", "ELEC (1)", "(no value) (2)"]
-    said = values_box(at).help
-    assert "number of tasks" in said and "other filters" in said and NO_VALUE in said
+    assert values_box(at).options == ["CIV", "ELEC", "(no value)"]
+    assert NO_VALUE in values_box(at).help
 
 
 @BOTH_KINDS
@@ -152,7 +143,7 @@ def test_the_gantt_keeps_the_tasks_without_value_alone_and_with_another_pick(thr
 
 @BOTH_KINDS
 def test_no_value_stays_picked_when_the_update_changes(three_updates, monkeypatch, file_part):
-    """Picked on update 1 (2 tasks), read on update 2 (3), on update 3 where it is not offered, then back."""
+    """Picked on update 1, read on update 2, on update 3 where it is not offered, then back."""
     at = page_on(three_updates(file_part), monkeypatch, "gantt")
     show_update(at, 0)
     choose_code(at, KINDS[file_part])
@@ -161,24 +152,22 @@ def test_no_value_stays_picked_when_the_update_changes(three_updates, monkeypatc
         show_update(at, position)
         assert values_box(at).value == [NO_VALUE]
         assert gantt_tasks(at) == tasks
-        assert_no_number_is_kept(at)
 
 
 @BOTH_KINDS
-def test_a_value_stays_picked_without_its_number_when_the_number_changes(three_updates, monkeypatch, file_part):
-    """CIV is 3 tasks, then 1, then 2: the number of one update never reaches the filter of the next."""
+def test_a_value_stays_picked_when_the_update_changes(three_updates, monkeypatch, file_part):
+    """Picked on update 1, CIV keeps A alone on update 2, A and B on update 3, then A, B and D again."""
     civ = label(file_part, "CIV")
     at = page_on(three_updates(file_part), monkeypatch, "gantt")
     show_update(at, 0)
     choose_code(at, KINDS[file_part])
     pick(at, civ)
-    assert values_box(at).options[0] == f"{civ} (3)"
-    for position, count, tasks in ((1, 1, {"A"}), (2, 2, {"A", "B"}), (0, 3, {"A", "B", "D"})):
+    assert values_box(at).options[0] == civ
+    for position, tasks in ((1, {"A"}), (2, {"A", "B"}), (0, {"A", "B", "D"})):
         show_update(at, position)
         assert values_box(at).value == [civ]
-        assert values_box(at).options[0] == f"{civ} ({count})"
+        assert values_box(at).options[0] == civ
         assert gantt_tasks(at) == tasks
-        assert_no_number_is_kept(at)
 
 
 def test_no_value_typed_where_it_is_not_offered_means_the_same(three_updates, monkeypatch):
@@ -193,13 +182,13 @@ def test_no_value_typed_where_it_is_not_offered_means_the_same(three_updates, mo
     assert gantt_tasks(at) == {"C"}
 
 
-def test_a_text_typed_on_the_gantt_searches_neither_the_words_nor_the_numbers(three_updates, monkeypatch):
-    """Update 1: "iv" finds CIV; "no", "value" and "(3)", which the list shows, find nothing."""
+def test_a_text_typed_on_the_gantt_does_not_search_the_words_no_value(three_updates, monkeypatch):
+    """Update 1: "iv" finds CIV; "no", "value" and "(no", parts of an entry the list shows, find nothing."""
     at = page_on(three_updates("user_fields"), monkeypatch, "gantt")
     show_update(at, 0)
     choose_code(at, KINDS["user_fields"])
-    assert "CIV (3)" in values_box(at).options
-    for typed, tasks in (("iv", {"A", "B", "D"}), ("no", set()), ("value", set()), ("(3)", set())):
+    assert NO_VALUE in values_box(at).options
+    for typed, tasks in (("iv", {"A", "B", "D"}), ("no", set()), ("value", set()), ("(no", set())):
         pick(at, typed)
         assert gantt_tasks(at) == tasks
 
@@ -229,18 +218,17 @@ def test_ppc_counts_the_commitments_without_a_trade(tmp_path, monkeypatch, file_
     at = page_on(tmp_path, monkeypatch, "ppc")
     show_week_ending(at, "2026-03-09")
     choose_code(at, KINDS[file_part])
-    assert values_box(at).options == [*shown_labels(file_part, CIV=1, ELEC=1), "(no value) (1)"]
+    assert values_box(at).options == [*labels(file_part, "CIV", "ELEC"), "(no value)"]
     pick(at, NO_VALUE)
     assert "PPC W/W−1 = 2 / 4 = " in counts_line(at)
     assert [code for grid in missed_grids(at) for code in grid.value["task_code"]] == ["B", "B"]
 
     show_week_ending(at, "2026-03-16")
     assert values_box(at).value == [NO_VALUE]
-    assert values_box(at).options == shown_labels(file_part, CIV=1, ELEC=2)
+    assert values_box(at).options == labels(file_part, "CIV", "ELEC")
     assert "PPC W/W−1 = 2 / 2 = " in counts_line(at)
     pick(at, label(file_part, "ELEC"))
     assert "PPC W/W−1 = 0 / 2 = " in counts_line(at)
-    assert_no_number_is_kept(at)
 
     show_week_ending(at, "2026-03-09")
     assert values_box(at).value == [label(file_part, "ELEC")]
@@ -301,7 +289,7 @@ def discipline_page(tmp_path, monkeypatch, page: str):
     at = _app_on_two_disciplines(tmp_path, monkeypatch).switch_page(f"views/{page}.py").run()
     _ok(at)
     choose_code(at, "Discipline")
-    assert values_box(at).options == ["CIV · Discipline CIV (2)", "MEC · Discipline MEC (2)", "(no value) (1)"]
+    assert values_box(at).options == ["CIV · Discipline CIV", "MEC · Discipline MEC", "(no value)"]
     return at
 
 
@@ -312,7 +300,6 @@ def test_earned_value_measures_the_tasks_without_a_discipline(tmp_path, monkeypa
         pick(at, *picks)
         shown = {metric.label: metric.value for metric in at.metric}
         assert (shown["Percent complete"], shown["SPI (labor units)"]) == cards
-    assert_no_number_is_kept(at)
 
 
 def test_debug_measures_the_tasks_without_a_discipline(tmp_path, monkeypatch):
@@ -322,4 +309,3 @@ def test_debug_measures_the_tasks_without_a_discipline(tmp_path, monkeypatch):
         pick(at, *picks)
         table = next(table.value for table in at.dataframe if "ev_left_out_hr" in table.value)
         assert table[["bac_hr", "pv_hr", "ev_hr"]].iloc[0].tolist() == hours
-    assert_no_number_is_kept(at)

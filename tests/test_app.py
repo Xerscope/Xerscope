@@ -916,7 +916,7 @@ def test_gantt_filters_by_p6_activity_code_values_or_text(app, tmp_path, monkeyp
     assert code_type.value is None  # nothing picked by default
     code_type.set_value("Zone").run()
     search = at.multiselect(key="gantt_code_values:Zone")
-    assert "B1 · Zone B1 (1)" in search.options  # path · description, then D, its one task
+    assert "B1 · Zone B1" in search.options  # path · description
 
     def shown(picks):
         search.set_value(picks).run()
