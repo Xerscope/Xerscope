@@ -1003,7 +1003,10 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    longue et F9 ; le fichier n'est pas modifié. La page donne la fin du projet avant et après, puis les activités
    qui finissent plus tard de 1 jour ouvré ou plus, celle qui commence le plus tôt en premier, avec leurs dates,
    leur marge totale dans le planning et si elles sont des successeurs immédiats. Quand aucune activité ne
-   bouge, elle donne la marge libre à la place. Les lignes sous la réponse disent ce qu'il faut garder en tête :
+   bouge, elle le dit, et donne la marge libre quand celle-ci couvre les jours demandés. Si l'activité a une fin
+   prévue (Expected Finish) prise en compte, la page dit que cette date est mise de côté : P6 ramènerait la durée
+   restante à cette date, et aucune activité ne bougerait. Les lignes sous la réponse disent ce qu'il faut garder
+   en tête :
    une date obligatoire ou une fin prévue (Expected Finish) qui arrête le retard, du travail fait hors séquence
    et l'option de calcul lue, des dates du fichier qui ne sont pas celles recalculées, des ressources qui ne
    sont pas nivelées. Une activité terminée, un jalon, un Level of Effort, une activité sans durée restante et

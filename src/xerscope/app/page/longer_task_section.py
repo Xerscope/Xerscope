@@ -22,6 +22,7 @@ TITLE = "If this task lasts longer"
 ASKED_KEY = "longer_asked"  # the question of the last press: the update, the task and the working days
 DAYS = 5  # proposed: one week of work
 MAX_DAYS = 250  # about one year of work
+NAME_WIDTH = 160  # pixels of the task names, longer ones cut: a click on the cell shows them whole
 NAMED = 5  # tasks named in a sentence, the others counted
 
 
@@ -80,21 +81,24 @@ def _show_answer(
     pick_task: Callable[[str], None] | None,
 ) -> None:
     task = ui.md_text(task_code)
+    if answer.expected_finish is not None:
+        st.markdown(
+            f"{task} has an expected finish, {ui.fmt_date(answer.expected_finish)}, put aside here: P6 would set the "
+            "Remaining Duration back to it, and no task would move."
+        )
     st.markdown(_project_finish_sentence(answer))
     if answer.starts_earlier_d > 0:
         st.markdown(
             f"{task} starts {answer.starts_earlier_d:.1f} working days earlier: a link or a date holds its finish."
         )
     if answer.moved.empty:
-        st.markdown(
-            "No other task finishes later by 1 working day or more: "
-            f"{task} has {answer.free_float_d:.1f} working days of free float."
-        )
+        st.markdown(_nobody_moves_sentence(task, answer))
     else:
         ui.table(
             answer.moved,
             key=f"longer_task:{task_code}",
             reading="longer_task",
+            overrides=_narrow_columns(),
             open_task=open_task,
             pick_task=pick_task,
         )
@@ -113,6 +117,24 @@ def _project_finish_sentence(answer: LongerTask) -> str:
         f"The project finish goes from {before} to {after}: "
         f"{abs(answer.project_finish_later_d):.1f} working days {direction}."
     )
+
+
+def _nobody_moves_sentence(task: str, answer: LongerTask) -> str:
+    """Say that no other task finishes later, with the free float when it is the reason: it covers the days asked."""
+    sentence = "No other task finishes later by 1 working day or more"
+    if answer.free_float_d < answer.days:
+        return f"{sentence}."
+    return f"{sentence}: {task} has {answer.free_float_d:.1f} working days of free float."
+
+
+def _narrow_columns() -> dict:
+    """Return the two columns that take less room here, so that the last, Immediate successor, is in view at 1440 px."""
+    return {
+        "task_name": st.column_config.TextColumn(ui.COLUMNS["task_name"][0], width=NAME_WIDTH),
+        "float_before_d": st.column_config.NumberColumn(
+            "Total float (wd)", format=ui.NUMBER_FORMATS["d1"], help="In the plan recalculated as it is."
+        ),
+    }
 
 
 def _reservations(answer: LongerTask) -> list[str]:

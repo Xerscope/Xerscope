@@ -12,7 +12,7 @@ import pandas as pd
 
 from ....xer import Snapshot
 from ....xer.model import SCHEDULE_OPTIONS
-from ..cpm import Schedule, compare_with_stored, hours_given_up, pinned_by_a_mandatory_date, schedule
+from ..cpm import Schedule, compare_with_stored, hours_given_up, schedule
 from ..populations import as_flag, constrained_by, links_between, predecessors_ahead
 
 MOVED_COLUMNS = [
@@ -40,8 +40,10 @@ class LongerTask:
     finish_before: pd.Timestamp  # of the project
     finish_after: pd.Timestamp
     project_finish_later_d: float  # the project's calendar; below 0 when the project finishes earlier
+    days: float  # asked
     free_float_d: float  # of the task made longer, in the plan
     starts_earlier_d: float  # of the task made longer, 0 unless a link or a date holds its finish
+    expected_finish: pd.Timestamp | None  # in force on the task made longer, and put aside: P6 would take the days back
     held_by: list[tuple[str, str]]  # (Task ID, "mandatory date" or "expected finish") where the delay stops
     scheduling_option: str  # P6's name of the option for progressed work, "" without work out of sequence
     tasks_dated_otherwise: int  # open tasks whose start or finish in the file is not the recalculated one
@@ -78,9 +80,12 @@ def recalculate_longer(snapshot: Snapshot, task_code: str, days: float) -> Longe
         finish_before=plan.finish,
         finish_after=longer.finish,
         project_finish_later_d=snapshot.project_working_days(plan.finish, longer.finish),
+        days=days,
         free_float_d=plan.frame.at[task_code, "ff_hr"] / task["hours_per_day"],
         starts_earlier_d=max(0.0, snapshot.activity_working_days(task["clndr_id"], start_after, start_before)),
-        held_by=_held_by(snapshot, task_code, plan, longer),
+        # the remaining hours an expected finish sets are in the plan only when it is in force
+        expected_finish=task["expect_end_date"] if pd.notna(plan.frame.at[task_code, "rem_override_hr"]) else None,
+        held_by=_held_by(task_code, plan, longer),
         scheduling_option=_scheduling_option(snapshot, plan),
         tasks_dated_otherwise=_tasks_dated_otherwise(snapshot, plan),
     )
@@ -112,38 +117,18 @@ def _moved(snapshot: Snapshot, task_code: str, plan: Schedule, longer: Schedule)
     return moved[is_listed].sort_values(["start_before", "task_code"], ignore_index=True)
 
 
-def _held_by(snapshot: Snapshot, task_code: str, plan: Schedule, longer: Schedule) -> list[tuple[str, str]]:
-    """Return the tasks whose date stops the delay, by the two reasons of the critical path test.
+def _held_by(task_code: str, plan: Schedule, longer: Schedule) -> list[tuple[str, str]]:
+    """Return the tasks whose date stops the delay, with the reason.
 
-    A mandatory date is named only where the delay runs into it, an expected finish where it takes remaining
-    duration back.
+    A mandatory date is named where the logic goes past it, and further than in the plan; an expected finish where it
+    takes remaining duration back, as in the critical path test. The task made longer is left out: when a date holds
+    its own finish, it starts earlier.
     """
-    reached = _reached_without_float(snapshot, task_code, longer)
-    mandatory = [row["task_code"] for row in pinned_by_a_mandatory_date(snapshot.activities)]
+    past_in_plan = plan.past_mandatory_hr
+    reached = {code for code, hours in longer.past_mandatory_hr.items() if hours > past_in_plan.get(code, 0) + 1e-6}
+    mandatory = longer.frame.index[longer.frame.index.isin(reached - {task_code})]
     shortened = hours_given_up(plan, longer, task_code).sort_values(ascending=False).index
-    return [(code, "mandatory date") for code in mandatory if code in reached] + [
-        (code, "expected finish") for code in shortened
-    ]
-
-
-def _reached_without_float(snapshot: Snapshot, task_code: str, longer: Schedule) -> set[str]:
-    """Return the tasks the longer one leads to through work whose total float is then below 0.
-
-    A date that cannot move leaves negative float on all the work that pushes against it: with float left on the
-    way, the delay does not get there. A complete task passes the delay on; a level of effort does not.
-    """
-    tasks, links = snapshot.by_code, snapshot.relationships
-    passes_on = (longer.frame["tf_hr"] < 0) | as_flag(tasks["is_complete"]).reindex(longer.frame.index)
-    passes_on &= ~as_flag(tasks["is_loe"]).reindex(longer.frame.index)
-    passing = set(passes_on.index[passes_on])
-    successors = links[links["pred_code"].isin(passing)].groupby("pred_code")["succ_code"].agg(list)
-    reached: set[str] = set()
-    to_read = [task_code]
-    while to_read:
-        following = set(successors.get(to_read.pop(), [])) - reached
-        reached |= following
-        to_read.extend(following)
-    return reached
+    return [(code, "mandatory date") for code in mandatory] + [(code, "expected finish") for code in shortened]
 
 
 def _scheduling_option(snapshot: Snapshot, plan: Schedule) -> str:

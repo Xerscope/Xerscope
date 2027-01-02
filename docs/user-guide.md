@@ -856,8 +856,10 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    **Tasks** page), set **Working days longer** and click **Recalculate**. The whole schedule is recalculated as P6
    does with a longer Remaining Duration and F9; the file is not changed. The page gives the project finish
    before and after, then the tasks that finish later by 1 working day or more, the soonest start first, with
-   their dates, their total float in the plan and whether they are immediate successors. When no task moves, it
-   gives the free float instead. The lines under the answer say what to keep in mind: a mandatory date or an
+   their dates, their total float before and whether they are immediate successors. When no task moves, it
+   says so, and gives the free float when that covers the days asked. If the task has an expected finish in use,
+   the page says that the date is put aside: P6 would set the Remaining Duration back to it, and no task would
+   move. The lines under the answer say what to keep in mind: a mandatory date or an
    expected finish that stops the delay, work done out of sequence and the scheduling option read, dates in the
    file that are not the recalculated ones, resources that are not levelled. A complete task, a milestone, a
    level of effort, a task with no remaining duration and an As Late As Possible task have a sentence that says

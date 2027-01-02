@@ -107,6 +107,45 @@ def test_the_soonest_start_comes_first_whatever_the_order_of_the_file():
     assert result.moved["immediate_successor"].tolist() == [True, False, False]
 
 
+def test_the_order_is_by_start_not_by_finish():
+    """After A (5), B (10) and C (1) both start Mon 9, D (1) after C on Tue 10; C and D finish long before B."""
+    tasks = [lasting("A", 5), lasting("D", 1), lasting("C", 1), lasting("B", 10)]
+    result = longer_task.recalculate_longer(snap(tasks, [*following("A", "B"), *following("A", "C", "D")]), "A", 5)
+    assert result.moved["task_code"].tolist() == ["B", "C", "D"]
+
+
+def test_the_float_shown_is_the_total_float_not_the_free_float():
+    """A, B and C (1 each) run Mon 2 to Wed 4, X (5) ends Fri 6 and Z (1) waits for both until Mon 9.
+
+    B and C have Thu and Fri, 2 days of total float; B has no free float, as C follows it at once.
+    """
+    tasks = [lasting("A", 1), lasting("B", 1), lasting("C", 1), lasting("X", 5), lasting("Z", 1)]
+    plan = snap(tasks, [*following("A", "B", "C", "Z"), *following("X", "Z")])
+    result = longer_task.recalculate_longer(plan, "A", 2)
+    assert result.moved[["task_code", "float_before_d"]].values.tolist() == [["B", 2], ["C", 2]]
+
+
+def test_the_total_float_is_in_days_of_the_calendar_of_the_task():
+    """On C10, 10 h a day: A and B (1 day each) are on Mon 2 and Tue 3, X (5) ends Fri 6, Z (1) is on Mon 9.
+
+    B has Wed, Thu and Fri: 30 h, 3 days of 10 h (3.75 days of 8 h).
+    """
+    tasks = [todo(code, clndr_id="C10", **hours(hr)) for code, hr in (("A", 10), ("B", 10), ("X", 50), ("Z", 10))]
+    plan = snap(tasks, [*following("A", "B", "Z"), *following("X", "Z")])
+    result = longer_task.recalculate_longer(plan, "A", 2)
+    assert result.moved[["task_code", "float_before_d"]].values.tolist() == [["B", 3]]
+
+
+def test_an_immediate_successor_is_one_by_any_type_of_link():
+    """A (5) ends Fri 6, then Fri 13. F (2) finishes with A (FF); S (1) follows F and is linked to A start to start,
+    which alone would not move it; N (1) follows F only."""
+    tasks = [lasting("A", 5), lasting("F", 2), lasting("S", 1), lasting("N", 1)]
+    links = [("A", "F", "FF", 0), ("A", "S", "SS", 0), *following("F", "S"), *following("F", "N")]
+    moved = longer_task.recalculate_longer(snap(tasks, links), "A", 5).moved
+    immediate = dict(zip(moved["task_code"], moved["immediate_successor"], strict=True))
+    assert immediate == {"F": True, "N": False, "S": True}
+
+
 def test_a_milestone_is_listed():
     """A (5) ends Fri 6, M with it, Z is on Mon 9. A, 5 days longer, ends Fri 13: M on Fri 13, Z on Mon 16."""
     tasks = [lasting("A", 5), todo("M", **FM), lasting("Z", 1)]
@@ -117,6 +156,18 @@ def test_a_level_of_effort_is_not_listed():
     """L spans A's start to Z's finish: it ends Fri 20 instead of Fri 13 and is left out, Z (5) is listed."""
     tasks = [lasting("A", 5), lasting("Z", 5), todo("L", task_type="TT_LOE")]
     assert effect(tasks, [*following("A", "Z"), ("A", "L", "SS", 0), ("Z", "L", "FF", 0)], 5) == ({"Z": 5}, 5)
+
+
+def test_a_level_of_effort_does_not_pass_the_delay_on():
+    """L spans A (5) and ends with it, Fri 6 then Fri 13; Y (1) and Z (1, mandatory start Wed 4) follow L alone.
+
+    A level of effort drives nothing: Y does not move, and the date of Z stops nothing.
+    """
+    held = lasting("Z", 1, cstr_type="CS_MANDSTART", cstr_date="2026-03-04 08:00")
+    tasks = [lasting("A", 5), lasting("L", 1, task_type="TT_LOE"), lasting("Y", 1), held]
+    links = [("A", "L", "SS", 0), ("A", "L", "FF", 0), *following("L", "Y"), *following("L", "Z")]
+    result = longer_task.recalculate_longer(snap(tasks, links), "A", 5)
+    assert (days_later(result), result.held_by) == ({}, [])
 
 
 # --- listed from 1 working day --------------------------------------------------------------------
@@ -163,6 +214,11 @@ def test_a_task_moves_in_days_of_its_own_calendar_and_the_project_in_days_of_its
     Fri, Sat, Sun and Mon are 4 days of Z's week. Fri 6 16:00 to Tue 10 16:00 is 2 days of C8, the project's.
     """
     assert effect([lasting("A", 4), lasting("Z", 1, clndr_id="C7D")], following("A", "Z"), 2) == ({"Z": 4}, 2)
+
+
+def test_the_project_finish_is_counted_on_the_calendar_of_the_project():
+    """A (5, 7 days a week) ends Fri 6; 5 days longer, Wed 11. The project works on C8: Mon, Tue and Wed, 3 days."""
+    assert effect([lasting("A", 5, clndr_id="C7D")], [], 5) == ({}, 3)
 
 
 def test_the_days_added_are_days_of_the_calendar_of_the_task():
@@ -272,6 +328,48 @@ def test_a_mandatory_date_the_delay_does_not_reach_is_not_named(days, expected):
     assert longer_task.recalculate_longer(plan, "A", days).held_by == expected
 
 
+def held_on(code: str, day: str) -> dict:
+    """A task of 1 day whose mandatory start is ``day``, a month-day of 2026."""
+    return lasting(code, 1, cstr_type="CS_MANDSTART", cstr_date=f"2026-{day} 08:00")
+
+
+@pytest.mark.parametrize(("days", "reached"), [(5, ["Z1"]), (15, ["Z1"]), (16, ["Z1", "Z2"])])
+def test_of_two_mandatory_dates_only_the_one_reached_is_named(days, reached):
+    """A (5) leads to Z1, held on Mon 9 March, and to Z2, held on Mon 30 March.
+
+    5 days longer, A ends Fri 13, past Z1 only; 15 days longer, Fri 27, just before Z2; 16 days longer, Mon 30.
+    """
+    tasks = [lasting("A", 5), held_on("Z1", "03-09"), held_on("Z2", "03-30")]
+    plan = snap(tasks, [*following("A", "Z1"), *following("A", "Z2")])
+    held_by = longer_task.recalculate_longer(plan, "A", days).held_by
+    assert held_by == [(code, "mandatory date") for code in reached]
+
+
+@pytest.mark.parametrize(("days", "expected"), [(3, []), (4, [("Z", "mandatory date")])])
+def test_the_lag_counts_in_what_reaches_a_mandatory_date(days, expected):
+    """Z is held on Mon 16, 2 days of lag after A (5). 3 days longer, A ends Wed 11 and the lag Fri 13: in time.
+    4 days longer, A ends Thu 12 and the lag Mon 16: past the date."""
+    plan = snap([lasting("A", 5), held_on("Z", "03-16")], [("A", "Z", "FS", 16)])
+    assert longer_task.recalculate_longer(plan, "A", days).held_by == expected
+
+
+@pytest.mark.parametrize(("days", "expected"), [(1, []), (2, [("Z", "mandatory date")])])
+def test_a_mandatory_finish_is_reached_through_a_finish_to_finish_link(days, expected):
+    """Z (1) finishes on Mon 9 whatever the logic, and not before A (5). A, 1 day longer, ends Mon 9; 2, Tue 10."""
+    held = lasting("Z", 1, cstr_type="CS_MANDFIN", cstr_date="2026-03-09 17:00")
+    plan = snap([lasting("A", 5), held], [("A", "Z", "FF", 0)])
+    assert longer_task.recalculate_longer(plan, "A", days).held_by == expected
+
+
+@pytest.mark.parametrize(("days", "expected"), [(5, []), (6, [("Z", "mandatory date")])])
+def test_a_mandatory_date_another_task_goes_past_already_is_named_once_this_one_goes_further(days, expected):
+    """X (10) ends Fri 13, past the date of Z, Mon 9. A (5), 5 days longer, ends Fri 13 too: nothing changes for Z.
+    6 days longer, A ends Mon 16 and pushes further."""
+    tasks = [lasting("X", 10), lasting("A", 5), held_on("Z", "03-09")]
+    plan = snap(tasks, [*following("X", "Z"), *following("A", "Z")])
+    assert longer_task.recalculate_longer(plan, "A", days).held_by == expected
+
+
 def test_an_expected_finish_downstream_stops_the_delay():
     """A (5), 3 days longer, ends Wed 11: Z starts Thu 12 instead of Mon 9 and still ends on its expected finish,
     Fri 13. Its finish does not move, so it is not listed."""
@@ -289,6 +387,16 @@ def test_a_mandatory_date_the_task_does_not_lead_to_stops_nothing():
         snap([lasting("A", 5), lasting("Z", 5), elsewhere], following("A", "Z")), "A", 5
     )
     assert (days_later(result), result.held_by) == ({"Z": 5}, [])
+
+
+@pytest.mark.parametrize(("in_use", "expected"), [("Y", at("03-13 17:00")), ("N", None)])
+def test_the_expected_finish_of_the_task_itself_is_given_when_it_is_in_force(in_use, expected):
+    """A (5), expected finish Fri 13: with the option on, P6 ends it Fri 13 whatever its Remaining Duration, so the
+    date is put aside. A goes from Fri 13 to Fri 20, or from Fri 6 to Fri 13 with the option off: 5 days each."""
+    tasks = [lasting("A", 5, expect_end_date="2026-03-13 17:00"), lasting("Z", 5)]
+    plan = snap(tasks, following("A", "Z"), sched={"sched_use_expect_end_flag": in_use})
+    result = longer_task.recalculate_longer(plan, "A", 5)
+    assert (result.expected_finish, days_later(result)) == (expected, {"Z": 5})
 
 
 # --- the finish of the task itself is held --------------------------------------------------------
@@ -309,6 +417,17 @@ def test_a_task_held_by_a_finish_date_starts_earlier():
     held = lasting("A", 5, cstr_type="CS_MEOA", cstr_date="2026-03-13 17:00")
     result = longer_task.recalculate_longer(snap([held, lasting("Z", 5)], following("A", "Z")), "A", 5)
     assert (days_later(result), result.project_finish_later_d, result.starts_earlier_d) == ({}, 0, 5)
+
+
+def test_the_task_held_by_its_own_mandatory_finish_is_not_named_as_stopping_the_delay():
+    """P (5) ends Fri 6 and A (5), mandatory finish Fri 13, runs Mon 9 to Fri 13; 5 days longer, Mon 2 to Fri 13.
+
+    A starts before P ends, as a mandatory date overrides the logic: the page says it starts earlier, and that is all.
+    """
+    held = lasting("A", 5, cstr_type="CS_MANDFIN", cstr_date="2026-03-13 17:00")
+    plan = snap([lasting("P", 5), held, lasting("Z", 5)], following("P", "A", "Z"))
+    result = longer_task.recalculate_longer(plan, "A", 5)
+    assert (days_later(result), result.starts_earlier_d, result.held_by) == ({}, 5, [])
 
 
 def test_a_task_whose_finish_is_free_starts_no_earlier():
@@ -333,14 +452,16 @@ def test_the_project_can_finish_earlier():
 
 
 @pytest.mark.parametrize(
-    ("finish_of_z", "expected"), [("2026-03-13 17:00", 0), ("2026-03-16 17:00", 1)], ids=["the same", "1 day later"]
+    ("start_of_z", "finish_of_z", "expected"),
+    [("03-09", "03-13", 0), ("03-09", "03-16", 1), ("03-10", "03-13", 1), ("03-10", "03-16", 1)],
+    ids=["the same", "another finish", "another start", "both others"],
 )
-def test_the_tasks_whose_dates_in_the_file_are_others_are_counted(finish_of_z, expected):
+def test_the_tasks_whose_dates_in_the_file_are_others_are_counted(start_of_z, finish_of_z, expected):
     """A (5) runs Mon 2 to Fri 6, Z (5) Mon 9 to Fri 13. The file holds no late date: only start and finish count,
     and a task with one of them different counts once."""
     tasks = [
         lasting("A", 5, early_start_date="2026-03-02 08:00", early_end_date="2026-03-06 17:00"),
-        lasting("Z", 5, early_start_date="2026-03-09 08:00", early_end_date=finish_of_z),
+        lasting("Z", 5, early_start_date=f"2026-{start_of_z} 08:00", early_end_date=f"2026-{finish_of_z} 17:00"),
     ]
     assert longer_task.recalculate_longer(snap(tasks, following("A", "Z")), "A", 5).tasks_dated_otherwise == expected
 

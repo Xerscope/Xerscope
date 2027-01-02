@@ -993,16 +993,16 @@ Decision: [ADR-0054](adr/0054-who-a-longer-task-moves-is-recalculated.md).
 
 | Quantity | Definition |
 |---|---|
-| before, after | the plan recalculated as it is, and the same with N × the hours per day of the task's calendar added to its remaining duration. An expected finish on that task is put aside: it would take the days back |
+| before, after | the plan recalculated as it is, and the same with N × the hours per day of the task's calendar added to its remaining duration. An expected finish in force on that task is put aside, and the page says so: P6 would set the remaining duration back to it, and no task would move (`expected_finish`) |
 | tasks listed | open tasks and milestones, As Late As Possible included, whose early finish is later by 1 working day or more; level of effort, complete tasks and the task itself left out. The 1 working day is xerscope's: no source sets one |
 | `finish_later_d` | working days between the two early finishes, on the calendar of the task listed |
 | `start_before`, `start_after` | start of the remaining work: an actual start does not move |
 | `float_before_d` | total float in the plan recalculated, days of the task's calendar |
 | `immediate_successor` | a relationship goes straight from the task made longer to this one |
 | `project_finish_later_d` | working days of the project calendar between the two project finishes; below 0 when the project finishes earlier |
-| `free_float_d` | free float of the task made longer, in the plan |
+| `free_float_d` | free float of the task made longer, in the plan; given as the reason why no task moves only when it covers the days asked |
 | `starts_earlier_d` | working days by which that task starts earlier, when an FF or SF link or a date holds its finish |
-| `held_by` | where the delay stops: a mandatory date the delay runs into (the work that leads to it then has a total float below 0), or an expected finish that takes remaining duration back, as in the critical path test (2.6) |
+| `held_by` | where the delay stops: a mandatory date the logic goes past, further than in the plan: the date a predecessor gives through its link, lag included, is later than the one the constraint sets; or an expected finish that takes remaining duration back, as in the critical path test (2.6) |
 | `scheduling_option` | the option for progressed work, given when a task is out of sequence (INT-02) |
 | `tasks_dated_otherwise` | open tasks whose early start or early finish in the file is not the one recalculated, to the minute |
 
@@ -1017,8 +1017,8 @@ Limits:
 
 - Resources are not levelled: two tasks that share a crew do not delay each other.
 - The dates before are the recalculated ones. The page says how many tasks have others in the file.
-- Where negative float comes from something else (Must Finish By), a mandatory date further on can be named although the
-  delay does not reach it.
+- A mandatory date that another predecessor already goes past is named only when the longer task pushes further than
+  that predecessor.
 - The engine's own limits (section 6) apply.
 
 ### 5.7 Days held by one task (analysis/schedule/recovery/finish_levers.py)

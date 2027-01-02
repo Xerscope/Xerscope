@@ -7,6 +7,7 @@ ones (``dated``) unless the test is about a file that differs. C8, links and sta
 from __future__ import annotations
 
 import io
+import json
 
 import pandas as pd
 import pytest
@@ -29,6 +30,8 @@ MARKS = {
     "dates": "other dates in the file",
     "earlier": "working days earlier: a link or a date holds its finish",
     "nobody": "No other task finishes later",
+    "free float": "working days of free float",
+    "expected finish": "has an expected finish",
 }
 
 
@@ -122,7 +125,26 @@ def test_the_answer_of_one_task_is_not_shown_under_another(tmp_path, monkeypatch
     pick(at, "Z")
     assert tables(at) == [] and RESOURCES not in text_of(at)
     ask(at)
-    assert "No other task finishes later by 1 working day or more: Z has " in text_of(at)
+    assert "No other task finishes later by 1 working day or more" in text_of(at)
+
+
+def test_the_answer_of_one_update_is_not_shown_under_another(tmp_path, monkeypatch):
+    """Two updates hold A and Z: asked on the second, one week later, then the first is shown: nothing until asked.
+
+    In the second Z goes from Mon 16 - Fri 20 to Mon 23 - Fri 27, in the first from Mon 9 - Fri 13 to Mon 16 - Fri 20.
+    """
+    earlier = xer_text(TWO_TASKS, TWO_LINKS)
+    (tmp_path / "earlier.xer").write_text(earlier, encoding="utf-8")
+    later = [dated(lasting("A", 5), "03-09", "03-13"), dated(lasting("Z", 5), "03-16", "03-20")]
+    at = ask(gantt_on(tmp_path, monkeypatch, later, TWO_LINKS, data_date="2026-03-09 08:00"))
+    assert tables(at)[0]["finish_after"].tolist() == [pd.Timestamp("2026-03-27 17:00")]
+    update = next(box for box in at.main.selectbox if box.key == "gantt_snap")
+    update.set_value(update.options[0]).run()
+    pick(at, "A")
+    assert len(recalculate_buttons(at)) == 1
+    assert tables(at) == [] and RESOURCES not in text_of(at)
+    ask(at)
+    assert tables(at)[0]["finish_after"].tolist() == [pd.Timestamp("2026-03-20 17:00")]
 
 
 def test_the_project_finish_that_does_not_move_is_said(tmp_path, monkeypatch):
@@ -168,6 +190,10 @@ WITH_FREE_FLOAT = [
     dated(lasting("X", 5), "03-02", "03-06"),
     dated(lasting("Z", 1), "03-09", "03-09"),
 ]
+EXPECTED_FINISH = [
+    dated(lasting("A", 5, expect_end_date="2026-03-13 17:00"), "03-02", "03-13"),
+    dated(lasting("Z", 5), "03-16", "03-20"),
+]
 OTHER_DATES = [*TWO_TASKS[:1], dated(lasting("Z", 5), "03-10", "03-16"), dated(lasting("Y", 1), "03-17", "03-17")]
 
 
@@ -180,32 +206,52 @@ OTHER_DATES = [*TWO_TASKS[:1], dated(lasting("Z", 5), "03-10", "03-16"), dated(l
                     "Retained Logic."}),
         (HELD_BY_A_DATE, TWO_LINKS, 5,
          {"held": "The delay stops at a date: Z (mandatory date).",
-          "nobody": "No other task finishes later by 1 working day or more: A has 0.0 working days of free float."}),
+          "nobody": "No other task finishes later by 1 working day or more."}),
         (OTHER_DATES, following("A", "Z", "Y"), 5,
          {"dates": "2 tasks have other dates in the file: the dates before are recalculated here, not P6's."}),
         (STARTS_EARLIER, [("X", "A", "FF", 0), *following("A", "Z")], 5,
          {"earlier": "A starts 5.0 working days earlier: a link or a date holds its finish.",
-          "nobody": "No other task finishes later by 1 working day or more: A has 0.0 working days of free float."}),
+          "nobody": "No other task finishes later by 1 working day or more."}),
+        (TWO_TASKS[:1] + [dated(lasting("Z", 5), "03-02", "03-06")], [("A", "Z", "SS", 0)], 5,
+         {"nobody": "No other task finishes later by 1 working day or more."}),
+        (EXPECTED_FINISH, TWO_LINKS, 5,
+         {"expected finish": "A has an expected finish, 13 Mar 2026, put aside here: P6 would set the Remaining "
+                             "Duration back to it, and no task would move."}),
         (WITH_FREE_FLOAT, [*following("A", "Z"), *following("X", "Z")], 4,
-         {"nobody": "No other task finishes later by 1 working day or more: A has 4.0 working days of free float."}),
+         {"nobody": "No other task finishes later by 1 working day or more: A has 4.0 working days of free float.",
+          "free float": "A has 4.0 working days of free float."}),
     ],
     ids=["none but the resources", "out of sequence", "mandatory date", "other dates in the file", "starts earlier",
-         "nobody moves"],
+         "start to start", "expected finish", "nobody moves"],
 )  # fmt: skip
 def test_each_sentence_is_said_when_it_applies_and_only_then(tmp_path, monkeypatch, tasks, links, days, expected):
     """One schedule per sentence; the one on resources is always there.
 
     Out of sequence: B has started, its predecessor A is open. Mandatory date: Z starts Mon 9 whatever the logic.
     Other dates: Z and Y are one day later in the file than Mon 9 - Fri 13 and Mon 16. Starts earlier: X (10) holds the
-    finish of A (5) on Fri 13. Nobody: A (1) has Tue 3 to Fri 6 free, as X (5) holds Z. Nobody moves for a date too.
+    finish of A (5) on Fri 13. Nobody: A (1) has Tue 3 to Fri 6 free, as X (5) holds Z. Nobody moves for a date or
+    a start to start link too: the free float is given only when it covers the days asked. Expected finish: Fri 13 is
+    the finish of A in P6 whatever its Remaining Duration.
     """
-    options = {"sched_retained_logic": "Y", "sched_progress_override": "N"}
+    options = {"sched_retained_logic": "Y", "sched_progress_override": "N", "sched_use_expect_end_flag": "Y"}
     at = ask(gantt_on(tmp_path, monkeypatch, tasks, links, sched=options), days)
     text = text_of(at)
     assert RESOURCES in text
     assert [sentence for sentence in expected.values() if sentence not in text] == []
     assert {name for name, mark in MARKS.items() if mark in text} == set(expected)
     assert len(tables(at)) == (0 if "nobody" in expected else 1)  # a sentence, not an empty table
+
+
+@pytest.mark.parametrize(
+    ("count", "ending"), [(5, "Z5 (mandatory date)."), (7, "Z5 (mandatory date) and 2 other tasks.")]
+)
+def test_five_dates_are_named_and_the_others_counted(tmp_path, monkeypatch, count, ending):
+    """A (5) leads to ``count`` tasks held on Mon 9 March: A, 5 days longer, goes past each date."""
+    held = [TWO_TASKS[1] | HELD_BY_A_DATE[1] | {"task_code": f"Z{number}"} for number in range(1, count + 1)]
+    links = [("A", task["task_code"], "FS", 0) for task in held]
+    at = ask(gantt_on(tmp_path, monkeypatch, [TWO_TASKS[0], *held], links))
+    named = ", ".join(f"Z{number} (mandatory date)" for number in range(1, 5))
+    assert f"The delay stops at a date: {named}, {ending}" in text_of(at)
 
 
 def test_the_option_named_is_the_one_of_the_file(tmp_path, monkeypatch):
@@ -270,10 +316,20 @@ def test_the_columns_are_labelled():
         "start_after": "Start after",
         "finish_before": "Finish before",
         "finish_after": "Finish after",
-        "finish_later_d": "Finish later by (wd)",
+        "finish_later_d": "Later by (wd)",
         "float_before_d": "Total float before (wd)",
         "immediate_successor": "Immediate successor",
     }
+
+
+def test_a_long_task_name_does_not_push_the_last_column_out_of_view(tmp_path, monkeypatch):
+    """Nine columns in about 1,010 pixels: the name has a set width, and the float the short title of P6."""
+    tasks = [TWO_TASKS[0], TWO_TASKS[1] | {"task_name": "Masonry of the north wall, second floor, " * 3}]
+    at = ask(gantt_on(tmp_path, monkeypatch, tasks, TWO_LINKS))
+    (grid,) = [grid for grid in at.main.dataframe if "finish_later_d" in grid.value.columns]
+    shown = json.loads(grid.proto.columns)
+    assert shown["task_name"]["width"] <= 160
+    assert shown["float_before_d"]["label"] == "Total float (wd)"
 
 
 def test_the_tasks_page_has_the_section_too(tmp_path, monkeypatch):

@@ -24,15 +24,20 @@ answers by a longer Remaining Duration in a copy of the project, scheduled again
 
 ## Decision
 
-- `recalculate_longer` calls `cpm.schedule` once, that task alone made longer, and compares with the plan. The engine is
-  not changed, nor is the file.
+- `recalculate_longer` calls `cpm.schedule` once, that task alone made longer, and compares with the plan. No date the
+  engine calculates is changed, nor is the file.
 - A task is listed when its early finish is later by 1 working day or more of its own calendar. No source sets this
   threshold: it is xerscope's, and part of the definition, not a setting.
-- A mandatory date is named only where the delay runs into it: the work that leads to it then has a total float below 0.
+- A mandatory date is named only where the logic, lag included, goes past it and further than in the plan. The engine
+  gives the hours past each such date (`Schedule.past_mandatory_hr`), read from the bounds of its forward pass. The
+  total float of the work on the way was tried first: one date reached made every other one downstream look reached.
   The critical path test names every open task with a mandatory date, as dates that may absorb the delay; the sentence
   on the page states that the delay stops there.
 - The question is refused, with its reason, for a task that has no duration to lengthen, and for an As Late As Possible
   task, which would start earlier. As Late As Possible tasks are listed when another task moves them.
+- An expected finish in force on the task made longer is put aside, and the page says so: P6 would set the Remaining
+  Duration back to it and no task would move, which answers nothing.
+- The free float is given as the reason why no task moves only when it covers the days asked.
 - Nothing is calculated before the reader asks.
 
 ## Consequences

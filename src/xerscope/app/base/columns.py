@@ -516,7 +516,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "start_after": ("Start after", "date", "The same, with the task made longer."),
     "finish_before": ("Finish before", "date", "Early finish in the plan recalculated as it is."),
     "finish_after": ("Finish after", "date", "Early finish with the task made longer."),
-    "finish_later_d": ("Finish later by (wd)", "d1", "Working days of its own calendar between the two finishes."),
+    "finish_later_d": ("Later by (wd)", "d1", "Working days of its own calendar between the two finishes."),
     "immediate_successor": (
         "Immediate successor",
         "bool",

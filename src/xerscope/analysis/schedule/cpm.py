@@ -304,6 +304,8 @@ class Schedule:
     # the plain recalculation (file options, no delay), the one cached on the snapshot: its
     # comparisons with the stored dates are cached too (compare_with_stored, compare_assignments)
     plain: bool = False
+    # Task ID -> hours, above 0, by which the logic goes past the mandatory date that overrides it
+    past_mandatory_hr: dict[str, float] = field(default_factory=dict)
 
     def copy(self) -> Schedule:
         return replace(
@@ -313,6 +315,7 @@ class Schedule:
             assignments=self.assignments.copy(),
             assignment_minutes=dict(self.assignment_minutes),
             links=self.links.copy(),
+            past_mandatory_hr=dict(self.past_mandatory_hr),
         )
 
 
@@ -581,6 +584,7 @@ class Recalculation:
         self.carry: dict[str, pd.Timestamp] = {}  # finished activity -> early date it passes on
         self.lcarry: dict[str, pd.Timestamp] = {}  # finished activity -> late date it passes back
         self.external: set[str] = set()  # activities bounded by an external date
+        self.past_mandatory_hr: dict[str, float] = {}  # activity -> hours the logic goes past its mandatory date
         self.unapplied: list[str] = []  # in-progress activities whose constraints the forward pass skips
 
     # --- network ---------------------------------------------------------------------------
@@ -1038,7 +1042,24 @@ class Recalculation:
             ),
             default=None,
         )
+        self.past_mandatory_hr = self.hours_past_mandatory_dates()
         self.show_second_placements()
+
+    def hours_past_mandatory_dates(self) -> dict[str, float]:
+        """Hours of its calendar by which the logic goes past the date of each task a mandatory date holds.
+
+        The logic is what ``early_bounds`` gives: the predecessors through their links, lag included. Only the tasks
+        where it goes past the date are returned.
+        """
+        past_hr = {}
+        for code in filter(self.is_pinned, self.open_):
+            axis = self.cal_ax[code]
+            start_bounds, finish_bounds = self.early_bounds(code, started=False)
+            minutes_past = [axis.work(bound) - axis.work(self.remaining_start[code]) for bound in start_bounds]
+            minutes_past += [axis.work(bound) - axis.work(self.early_finish[code]) for bound in finish_bounds]
+            if max(minutes_past) > 0:
+                past_hr[code] = max(minutes_past) / 60
+        return past_hr
 
     def forward_open(self, code) -> None:
         """Early dates of one open activity: its bounds, its constraints, the placement, then what a
@@ -2242,6 +2263,7 @@ class Recalculation:
             self.assignment_dates(),
             self.assignment_minutes,
             links=self.driving_links() if with_links else pd.DataFrame(columns=LINK_COLS),
+            past_mandatory_hr=self.past_mandatory_hr,
         )
 
     def _report(self) -> None:
@@ -2651,7 +2673,7 @@ def _calendar_reading(snapshot: Snapshot, outcome: _DelayOutcome) -> str:
     )
 
 
-def pinned_by_a_mandatory_date(activities: pd.DataFrame) -> list[dict]:
+def _pinned_by_a_mandatory_date(activities: pd.DataFrame) -> list[dict]:
     """Open activities with a mandatory date: only open work can absorb a delay, a finished
     activity's mandatory date is history."""
     mandatory = activities["cstr_type"].isin(MANDATORY) | activities["cstr_type2"].isin(MANDATORY)
@@ -2684,7 +2706,7 @@ def _what_stops_the_delay(snapshot: Snapshot, outcome: _DelayOutcome) -> tuple[l
     follows_the_finish = links[(links["pred_code"] == code) & links["type"].isin(["FS", "FF"])]
     if not outcome.is_reached and follows_the_finish.empty:
         note += f"; {code} has no FS or FF successor: nothing follows its finish"
-    pinned = pinned_by_a_mandatory_date(snapshot.activities)
+    pinned = _pinned_by_a_mandatory_date(snapshot.activities)
     if pinned:
         note += f"; mandatory constraints may absorb it: {', '.join(pin['task_code'] for pin in pinned[:5])}"
     absorbing = _absorbing_expected_finishes(snapshot.activities, outcome)

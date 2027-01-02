@@ -1367,7 +1367,7 @@ READINGS: dict[str, Reading] = {
             "one row per open task or milestone that finishes later by 1 working day or more of its own calendar, the "
             "soonest start first; level of effort left out. Before: the plan recalculated as it is. After: the same "
             "with the working days asked added to the Remaining Duration of the task shown, and to no other. Total "
-            "float before: what the task has in the plan. Immediate successor: a relationship goes straight from the "
+            "float: what the task has before. Immediate successor: a relationship goes straight from the "
             "task shown to this one."
         ),
         conclude="warn the immediate successors first, the soonest start at the top; then look at the project finish.",
