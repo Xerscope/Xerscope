@@ -95,9 +95,7 @@ def shown(at) -> dict[str, set[str]]:
 
 
 def pick(at, text: str) -> None:
-    at.selectbox[[box.label for box in at.selectbox].index("Task code (P6 activity code)")].set_value(
-        "Discipline"
-    ).run()
+    next(box for box in at.selectbox if box.label.startswith("Task code")).set_value("Discipline").run()
     at.multiselect(key="ppc_code_values:Discipline").set_value([text]).run()
     assert not at.exception
 

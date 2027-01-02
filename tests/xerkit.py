@@ -82,6 +82,7 @@ def xer_text(
     assign=(),
     resources=(),
     codes=(),
+    user_fields=(),
     calendars=(),
     header: str = "23.12\t2026-03-02",
 ) -> str:
@@ -91,8 +92,9 @@ def xer_text(
     TASKRSRC rows (``task_code`` instead of task_id); ``resources``: RSRC rows. ``costs``: an
     activity code per PROJCOST row, or a dict (``task_code`` plus the row's columns). ``codes``:
     P6 activity code assignments ``(task_code, code type, "B1/L2")``, a path of values, each
-    value the child of the one before it (ACTVTYPE, ACTVCODE, TASKACTV). ``calendars``: more
-    CALENDAR rows, after C8, C10 and C7D.
+    value the child of the one before it (ACTVTYPE, ACTVCODE, TASKACTV). ``user_fields``:
+    text user defined fields of the tasks, ``(task_code, title, text)`` (UDFTYPE, UDFVALUE);
+    ``with_user_fields`` writes the other shapes. ``calendars``: more CALENDAR rows, after C8, C10 and C7D.
     """
     ids = {}
     task_rows = []
@@ -178,6 +180,12 @@ def xer_text(
         lines += _table("TASKRSRC", rows)
     if codes:
         lines += _code_tables(codes, ids)
+    if user_fields:
+        type_ids = {title: str(70 + i) for i, title in enumerate(dict.fromkeys(title for _, title, _ in user_fields))}
+        lines += _user_field_tables(
+            [(type_id, title, "TASK", "FT_TEXT") for title, type_id in type_ids.items()],
+            [(type_ids[title], ids[task_code], "1", {"udf_text": text}) for task_code, title, text in user_fields],
+        )
     if costs:
         lines += _table(
             "PROJCOST",
@@ -224,6 +232,27 @@ def _code_tables(codes, ids: dict[str, str]) -> list[str]:
         for n, (name, i) in enumerate(types.items())
     ]
     return _table("ACTVTYPE", type_rows) + _table("ACTVCODE", list(values.values())) + _table("TASKACTV", links)
+
+
+def _user_field_tables(fields, values) -> list[str]:
+    """UDFTYPE and UDFVALUE, with the columns of the Oracle data map that ``model._udf_fields`` cites."""
+    type_rows = [
+        {"udf_type_id": type_id, "table_name": table, "udf_type_label": title, "logical_data_type": data_type}
+        for type_id, title, table, data_type in fields
+    ]
+    no_value = {"udf_date": "", "udf_number": "", "udf_text": "", "udf_code_id": ""}
+    value_rows = [
+        {"udf_type_id": type_id, "fk_id": object_id, "proj_id": project_id, **no_value, **value}
+        for type_id, object_id, project_id, value in values
+    ]
+    return (_table("UDFTYPE", type_rows) if type_rows else []) + (_table("UDFVALUE", value_rows) if value_rows else [])
+
+
+def with_user_fields(text: str, fields, values) -> str:
+    """``text`` plus user defined fields ``(udf_type_id, title, table_name, logical_data_type)`` and their
+    values ``(udf_type_id, fk_id, proj_id, {"udf_text": ...})``, before the end line."""
+    tables = "\n".join(_user_field_tables(fields, values))
+    return text.removesuffix("%E\n") + tables + "\n%E\n"
 
 
 def snap(tasks, preds=(), **kw) -> Snapshot:

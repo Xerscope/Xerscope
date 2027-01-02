@@ -904,7 +904,7 @@ def test_gantt_filters_by_p6_activity_code_values_or_text(app, tmp_path, monkeyp
     """Two steps: the code type, then values picked from the suggestions (exact, as P6's
     "equals") or text typed (every value containing it, as "contains")."""
     app.switch_page("views/gantt.py").run()
-    assert not [box for box in app.selectbox if box.label == "Task code (P6 activity code)"]  # the demo has no codes
+    assert not [box for box in app.selectbox if box.label.startswith("Task code")]  # the demo has no codes
 
     codes = [("A", "Zone", "B1/L1"), ("B", "Zone", "B1/L2"), ("C", "Zone", "B2"), ("D", "Zone", "B1")]
     tasks = [todo(code) for code in "ABCD"]
@@ -912,7 +912,7 @@ def test_gantt_filters_by_p6_activity_code_values_or_text(app, tmp_path, monkeyp
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
     _ok(at)
-    code_type = next(box for box in at.selectbox if box.label == "Task code (P6 activity code)")
+    code_type = next(box for box in at.selectbox if box.label.startswith("Task code"))
     assert code_type.value is None  # nothing picked by default
     code_type.set_value("Zone").run()
     search = at.multiselect(key="gantt_code_values:Zone")
@@ -948,7 +948,7 @@ def _app_on_two_disciplines(tmp_path, monkeypatch):
 
 
 def _pick_discipline(at, key_prefix: str, text: str) -> None:
-    next(box for box in at.selectbox if box.label == "Task code (P6 activity code)").set_value("Discipline").run()
+    next(box for box in at.selectbox if box.label.startswith("Task code")).set_value("Discipline").run()
     at.multiselect(key=f"{key_prefix}_code_values:Discipline").set_value([text]).run()
     _ok(at)
 
@@ -1082,7 +1082,7 @@ def test_gantt_code_search_scales_to_a_thousand_values(tmp_path, monkeypatch):
     (tmp_path / "rooms.xer").write_text(xer_text(tasks, codes=codes), encoding="utf-8")
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
-    next(box for box in at.selectbox if box.label == "Task code (P6 activity code)").set_value("Room").run()
+    next(box for box in at.selectbox if box.label.startswith("Task code")).set_value("Room").run()
     search = at.multiselect(key="gantt_code_values:Room")
     assert len(search.options) == 1000
     search.set_value(["r012"]).run()  # R0120..R0129
