@@ -6,6 +6,8 @@ snapshot shown; nothing but the picked labels and typed texts comes back from th
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
 import streamlit as st
 
 from xerscope.analysis.schedule.task_filters import (
@@ -13,15 +15,37 @@ from xerscope.analysis.schedule.task_filters import (
     CodeFilter,
     code_types_to_group_by,
     code_value_labels,
-    matching_code_ids,
 )
 from xerscope.app.base import ui
 from xerscope.xer.model import Snapshot
 
 
-def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None, dict[str, str], list[str]]:
-    """Draw the two widgets; return the code type picked (the file's label), its value labels and the picks."""
-    code_type, by_label, picks = None, {}, []
+def _picked_from_the_list(key: str, picks: list[str], labels: Collection[str]) -> frozenset[str]:
+    """Return the ``picks`` of the widget ``key`` taken from its list, not typed.
+
+    Settled when a pick appears, on the ``labels`` offered then, and kept in the session while it stays: the update
+    shown next may not hold the value.
+    """
+    memory = f"{key}:from_list"
+    known = st.session_state.get(memory, {})
+    from_list = {pick: known.get(pick, pick in labels) for pick in picks}
+    st.session_state[memory] = from_list
+    return frozenset(pick for pick, is_listed in from_list.items() if is_listed)
+
+
+def _filter_of(
+    snapshot: Snapshot, code_type: str | None, picks: list[str], listed: frozenset[str]
+) -> CodeFilter | None:
+    """Return the filter on ``picks``, which names ``code_type`` by its P6 name; None when nothing is picked."""
+    if not picks:
+        return None
+    values = snapshot.code_values
+    return CodeFilter(values.loc[values["code_type"] == code_type, "type_name"].iloc[0], tuple(picks), listed)
+
+
+def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None, CodeFilter | None]:
+    """Draw the two widgets; return the code type picked (the file's label) and the filter, None without a value."""
+    code_type, code_filter = None, None
     if not snapshot.code_values.empty:  # the file's task codes, if it has any
         type_column, value_column = st.columns([1, 2])
         code_type = type_column.selectbox(
@@ -34,6 +58,7 @@ def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None,
             "every task.",
         )
         by_label = code_value_labels(snapshot, code_type) if code_type else {}
+        key = f"{key_prefix}_code_values:{code_type}"  # another code type starts with nothing picked
         placeholder = "Pick a task code first"
         if code_type:
             placeholder = "Type to search; pick a value, or press Enter to keep every value containing the text"
@@ -46,9 +71,10 @@ def _draw_code_widgets(snapshot: Snapshot, key_prefix: str) -> tuple[str | None,
             disabled=code_type is None,
             help="The values of the picked code type to keep; a typed text followed by Enter keeps every value "
             "containing it. Use it to narrow to a few values when the type has many.",
-            key=f"{key_prefix}_code_values:{code_type}",  # another code type starts with nothing picked
+            key=key,
         )
-    return code_type, by_label, picks
+        code_filter = _filter_of(snapshot, code_type, picks, _picked_from_the_list(key, picks, by_label))
+    return code_type, code_filter
 
 
 def types_to_group_by(snapshot: Snapshot) -> list[str]:
@@ -65,16 +91,16 @@ def types_to_group_by(snapshot: Snapshot) -> list[str]:
 def pick_activity_code(snapshot: Snapshot, key_prefix: str) -> tuple[str | None, set[str] | None]:
     """Draw the two widgets; return the code type picked and the ``code_id`` of the values it keeps.
 
-    A value picked from the suggestions is that value exactly ("equals"); a text typed keeps every
-    value containing it ("contains"). Returns ``(None, None)`` when the file has no task code,
+    A value picked from the suggestions is that value exactly ("equals"), also once another update is
+    shown, which may not hold it; a text typed keeps every value containing it ("contains").
+    Returns ``(None, None)`` when the file has no task code,
     and ``code_ids`` None when no value is picked: no filter on the code. ``key_prefix`` names the
     page, so that each page keeps its own picks.
     """
-    code_type, by_label, picks = _draw_code_widgets(snapshot, key_prefix)
-    if not picks:  # nothing picked: no filter on the code
+    code_type, code_filter = _draw_code_widgets(snapshot, key_prefix)
+    if code_type is None or code_filter is None:  # nothing picked: no filter on the code
         return code_type, None
-    values = snapshot.code_values[snapshot.code_values["code_type"] == code_type]
-    return code_type, matching_code_ids(values, by_label, picks)
+    return code_type, code_filter.code_ids(snapshot)[code_type]
 
 
 def pick_code_filter(snapshot: Snapshot, key_prefix: str) -> CodeFilter | None:
@@ -82,12 +108,4 @@ def pick_code_filter(snapshot: Snapshot, key_prefix: str) -> CodeFilter | None:
 
     The filter names the code type by its P6 name, so it holds in every file of the series.
     """
-    code_type, by_label, picks = _draw_code_widgets(snapshot, key_prefix)
-    if not picks:
-        return None
-    values = snapshot.code_values
-    return CodeFilter(
-        values.loc[values["code_type"] == code_type, "type_name"].iloc[0],
-        tuple(picks),
-        frozenset(by_label) & set(picks),
-    )
+    return _draw_code_widgets(snapshot, key_prefix)[1]

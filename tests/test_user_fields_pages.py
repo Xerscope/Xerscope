@@ -10,7 +10,7 @@ from test_delay_by_code import PARALLEL_LATER, PARALLEL_LINKS, PARALLEL_PLAN, TW
 from test_earned_schedule import planned, progressed
 from test_evm_code_filter import DISCIPLINE, PLAN, WEEK_1, WEEK_2
 from test_pace_by_part import NO_CODE, PLAN_DATE, STATUS_DATE, _page, _parts, every_task, three_parts, trade_codes
-from test_ppc_page_code_filter import DD0, DD1, DONE, counts_line, plan
+from test_ppc_page_code_filter import DD0, DD1, DD2, DONE, counts_line, plan
 from test_site_alerts import COLUMNS
 from test_site_items_page import checked, upload
 from test_variance_by_group import _shown as earned_value_page
@@ -59,7 +59,7 @@ def test_the_gantt_filters_on_a_field(two_updates, monkeypatch):
     assert task_code_box(at).options == [TRADE]
     pick(at, "gantt", TRADE, "ELEC")
     assert at.multiselect(key=f"gantt_code_values:{TRADE}").options == ["CIV", "ELEC"]
-    assert {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"} == {"E"}
+    assert gantt_tasks(at) == {"E"}
 
 
 def test_the_gantt_lists_the_fields_after_the_activity_codes(tmp_path, monkeypatch):
@@ -83,6 +83,92 @@ def test_ppc_counts_the_commitments_of_a_field_value(tmp_path, monkeypatch):
     for value, counted in (("CIV", "2 / 2"), ("ELEC", "0 / 2")):
         pick(at, "ppc", TRADE, value)
         assert f"PPC W/W−1 = {counted} = " in counts_line(at)
+
+
+def gantt_tasks(at) -> set[str]:
+    return {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"}
+
+
+def show_week(at, key: str, position: int) -> None:
+    """Show another update, by its place in the list of the page."""
+    at.selectbox(key=key).set_value(at.selectbox(key=key).options[position]).run()
+    _ok(at)
+
+
+LOT = "Lot (user defined field)"
+
+
+@pytest.fixture
+def lots(tmp_path):
+    """A is of Lot 10 in the first two updates, when B has no lot; in the third, A is of Lot 1 and B of Lot 10.
+    A is planned in each week, and done in none."""
+    only_10, with_1 = [("A", "Lot", "Lot 10")], [("A", "Lot", "Lot 1"), ("B", "Lot", "Lot 10")]
+    weeks = (("a", "03", "06", DD0, only_10), ("b", "10", "13", DD1, only_10), ("c", "17", "20", DD2, with_1))
+    for name, start, end, date, fields in weeks:
+        tasks = [todo("A", **plan(start, end)), todo("B", **plan(start, end))]
+        write(tmp_path, name, tasks, user_fields=fields, data_date=date)
+    return tmp_path
+
+
+def test_a_value_picked_on_the_gantt_stays_that_value_on_another_update(lots, monkeypatch):
+    """Lot 1, picked on the third update, is not in the first, which holds Lot 10 alone: no task, then A again."""
+    at = _run(lots, monkeypatch)
+    at.switch_page("views/gantt.py").run()
+    show_week(at, "gantt_snap", -1)
+    pick(at, "gantt", LOT, "Lot 1")
+    assert gantt_tasks(at) == {"A"}
+    for week, tasks in ((0, set()), (-1, {"A"}), (0, set())):
+        show_week(at, "gantt_snap", week)
+        assert at.multiselect(key=f"gantt_code_values:{LOT}").value == ["Lot 1"]
+        assert gantt_tasks(at) == tasks
+
+
+def test_the_same_text_typed_on_the_gantt_keeps_what_contains_it(lots, monkeypatch):
+    """Typed on the first update, which has no Lot 1, the text keeps Lot 10, also after a look at the third. Picked
+    there once the text is removed, Lot 1 is a value: the first update then has none."""
+    at = _run(lots, monkeypatch)
+    at.switch_page("views/gantt.py").run()
+    show_week(at, "gantt_snap", 0)
+    pick(at, "gantt", LOT, "Lot 1")
+    assert gantt_tasks(at) == {"A"}
+    show_week(at, "gantt_snap", -1)
+    show_week(at, "gantt_snap", 0)
+    assert gantt_tasks(at) == {"A"}
+    show_week(at, "gantt_snap", -1)
+    pick(at, "gantt", LOT)
+    pick(at, "gantt", LOT, "Lot 1")
+    show_week(at, "gantt_snap", 0)
+    assert gantt_tasks(at) == set()
+
+
+def test_an_activity_code_picked_on_the_gantt_is_followed_when_its_description_changes(tmp_path, monkeypatch):
+    """North is described otherwise in the second update: picked on the first, it keeps the same task there."""
+    tasks, codes = [todo("A"), todo("B")], [("A", "Area", "North"), ("B", "Area", "South")]
+    first = xer_text(tasks, codes=codes, data_date=DD0)
+    second = xer_text(tasks, codes=codes, data_date=DD1).replace("Area North", "Area North zone")
+    (tmp_path / "a.xer").write_text(first, encoding="utf-8")
+    (tmp_path / "b.xer").write_text(second, encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/gantt.py").run()
+    show_week(at, "gantt_snap", 0)
+    pick(at, "gantt", "Area", "North · Area North")
+    assert gantt_tasks(at) == {"A"}
+    show_week(at, "gantt_snap", -1)
+    assert gantt_tasks(at) == {"A"}
+
+
+def test_a_value_picked_on_ppc_stays_that_value_on_another_week(lots, monkeypatch):
+    """Week 2 is read against the second update, week 1 against the first: both commit A to Lot 10, none to Lot 1."""
+    at = _run(lots, monkeypatch)
+    at.switch_page("views/ppc.py").run()
+    latest = at.selectbox(key="ppc_week").value
+    pick(at, "ppc", LOT, "Lot 1")
+    earlier = next(week for week in at.selectbox(key="ppc_week").options if week != latest)
+    at.selectbox(key="ppc_week").set_value(earlier).run()
+    _ok(at)
+    metrics = {metric.label: metric.value for metric in at.metric}
+    assert at.multiselect(key=f"ppc_code_values:{LOT}").value == ["Lot 1"]
+    assert (metrics["Starts kept"], metrics["PPC Start"]) == ("0 / 0", "–")
 
 
 def test_the_completion_rate_groups_by_a_field(tmp_path, monkeypatch):

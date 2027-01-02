@@ -178,17 +178,23 @@ class CodeFilter:
 
     def tasks(self, snapshot: Snapshot) -> set[str]:
         """Activity IDs of ``snapshot`` assigned a value picked; none when it has no such code type."""
+        tasks: set[str] = set()
+        for code_type, code_ids in self.code_ids(snapshot).items():
+            tasks |= snapshot.tasks_with_codes(code_type, code_ids)
+        return tasks
+
+    def code_ids(self, snapshot: Snapshot) -> dict[str, set[str]]:
+        """Values picked (``code_id``) of each code type of ``snapshot`` with this name, by the file's label of it."""
         values = snapshot.code_values
         code_types = values.loc[values["type_name"] == self.type_name, "code_type"].unique()
         labels = {code_type: code_value_labels(snapshot, code_type) for code_type in code_types}
         code_picks = _picks_in_file(self.picks, {label for by_label in labels.values() for label in by_label})
-        tasks: set[str] = set()
+        code_ids: dict[str, set[str]] = {}
         for code_type, by_label in labels.items():
             rows = values[values["code_type"] == code_type]
             picks = self._field_picks(by_label) if is_user_field(rows["code_id"]).all() else code_picks
-            code_ids = matching_code_ids(rows, by_label, picks)
-            tasks |= snapshot.tasks_with_codes(code_type, code_ids)
-        return tasks
+            code_ids[code_type] = matching_code_ids(rows, by_label, picks)
+        return code_ids
 
     def _field_picks(self, values: Collection[str]) -> list[str]:
         """Return the picks a user defined field holding ``values`` reads: not one taken from another file's list."""

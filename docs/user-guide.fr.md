@@ -120,6 +120,8 @@ Quelques lectures diffèrent de ce que suggère un coup d'œil rapide aux tables
 - Un User Defined Field de plus de 200 valeurs différentes filtre le Gantt, le PPC et la valeur acquise, mais n'est pas
   proposé pour regrouper (**Group by**, **Share the variance by**, **Read the slip by**) : la page le nomme. Un code
   d'activité n'a pas cette limite.
+- Une valeur choisie dans la liste reste cette valeur quand on affiche une autre mise à jour : si celle-ci ne la
+  contient pas, aucune tâche n'est gardée. Un texte saisi garde toutes les valeurs qui le contiennent.
 - **Ask the schedule** lit les codes d'activité, pas les User Defined Fields.
 
 Pour les champs exacts et les valeurs de repli, consultez [docs/formulas.md](formulas.md) (en
