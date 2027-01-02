@@ -91,6 +91,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/backlog.md` | (introduction) | developer | record | `docs/backlog.md` | keep |
 | `docs/backlog.md` | Proof: get an oracle for what has none | developer | record | `docs/backlog.md` | keep |
 | `docs/backlog.md` | DECM conformance | developer | record | `docs/backlog.md` | keep |
+| `docs/backlog.md` | CPM: measure the rules in P6 26.8 | developer | record | `docs/backlog.md` | keep |
 | `docs/backlog.md` | CPM: where the engine still differs from P6 23.12 | developer | record | `docs/backlog.md` | keep |
 | `docs/backlog.md` | Checks and earned value | developer | record | `docs/backlog.md` | keep |
 | `docs/backlog.md` | Delay analysis | developer | record | `docs/backlog.md` | keep |
@@ -435,6 +436,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
 | `docs/cpm.md` | (introduction) | developer | explanation | `docs/explanation/cpm-engine.md` | move |
+| `docs/cpm.md` | Which version of P6 | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Validation | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Time: `TimeAxis` (`xer/calendar.py`) | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Options read from the file (P6 Professional 24, Schedule Options › General) | developer | explanation | `docs/explanation/cpm-engine.md` | move |

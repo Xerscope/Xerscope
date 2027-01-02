@@ -7,6 +7,10 @@
 | Scope | `src/xerscope/analysis/cpm.py`, `src/xerscope/analysis/p6/`, `analysis/dcma/`, `analysis/decm/`, `analysis/integrity.py`, `src/xerscope/standards/*.toml`, `src/xerscope/verify/`, `docs/standards.md`, `docs/cpm.md`, `docs/backlog.md` |
 | Sources | Oracle P6 Professional 24 User Guide, Check Schedule (101393) and client help 101248; P6 EPPM help 46277-46291; DCMA DECM v8.0; DCMA-EA PAM 200.1 (14-Point); `69d6f99` "Validate the CPM against P6 23.12 (held-out corpus), MPXJ's scheduler and two new P6 exports"; `6a72be9` "... P6-12, P6-13 and P6-15..17 follow a P6 Professional report (#18)"; `d53f4f4` "P6 checks against a P6 Professional 26.8 Check Schedule report: P6-01, P6-10a/b, INT-08 (#80)"; `9ef651d` (#22, `CONTRIBUTING.md`) |
 
+**Amended 2027-01-02.** The maintainer sets P6 Professional 26.8 as the target, in place of 24. What P6 23.12.1
+computed stays the reference for a behaviour nobody has measured in 26.8. Where both are measured and differ, 26.8
+wins. The sections below are the decision as it was first taken.
+
 ## Context
 
 xerscope recomputes what planners otherwise read in Primavera P6: early and late dates, float,

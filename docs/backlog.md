@@ -48,6 +48,12 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 - Still open, the sheets do not settle them: 06A205a leads (negative lags); 06A506b, for a forecast
   finish only: block 6 reads "on or before", block 10 step 3 "before" (for a start, step 2 reads "on or before").
 
+## CPM: measure the rules in P6 26.8
+
+- [ ] **The 12 probes where P6 26.8 and 23.12.1 differed** (docs/cpm.md, "Which version of P6"): schedule them in
+      26.8, each project with its own options. If the difference holds, the rule changes: 26.8 is the target.
+- [ ] **The other probes**, by group of identical options, to replace the 15,882 values compared so far.
+
 ## CPM: where the engine still differs from P6 23.12
 
 Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.9 %

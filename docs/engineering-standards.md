@@ -43,7 +43,7 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 
 | ID | Rule | Source | Applies to | Guard |
 |---|---|---|---|---|
-| DOM-01 | Calculation behaviour follows P6 Professional; checks follow the P6 Check Schedule help, DCMA DECM v8.0 or DCMA 14-Point (EA PAM 200.1); Integrity follows the P6 scheduling log. | CONTRIBUTING.md rule 2; ADR-0005; `docs/standards.md` | `analysis/`, `standards/` | `tests/test_p6_heldout.py`; `tests/test_p6_check_schedule.py`; `tests/test_standards_conformity.py` |
+| DOM-01 | Calculation behaviour aims at P6 Professional 26.8, with 23.12.1 where 26.8 is not measured; checks follow the P6 Check Schedule help, DCMA DECM v8.0 or DCMA 14-Point (EA PAM 200.1); Integrity follows the P6 scheduling log. | CONTRIBUTING.md rule 2; ADR-0005; `docs/standards.md` | `analysis/`, `standards/` | `tests/test_p6_heldout.py`; `tests/test_p6_check_schedule.py`; `tests/test_standards_conformity.py` |
 | DOM-02 | Each metric names its source in the TOML `source` field and in the docstring of its function. | CONTRIBUTING.md rule 2; ADR-0009 | `standards/*.toml`, checks | `tests/test_standards_conformity.py` |
 | DOM-03 | Identity is `task_code` (Activity ID), never `task_id`. | ADR-0003 | model, analyses, pages | Review |
 | DOM-04 | Durations and floats are stored in hours; `_d` columns are working days of the activity's own calendar. | ADR-0004 | model, analyses | `tests/test_calendar_and_standards.py`; `tests/test_model.py` |
@@ -62,7 +62,7 @@ Open questions (2026-12-14), each to be settled by the reading named:
 | Q-04 | Three differences found against the P6 EPPM help. | A P6 EPPM reading of each |
 | Q-05 | Threshold of the near-critical set. | AACE RP 49R-06 (not yet read) |
 | Q-06 | Float of the driving path, aligned on P6 or not. | A P6 Professional reading on a hand-built schedule |
-| Q-07 | Whether P6 Professional 26.8 replaces 24 as the reference where they differ (section 10, D1). | Maintainer decision |
+| Q-07 | Whether P6 Professional 26.8 replaces 24 as the reference where they differ (section 10, D1). | Settled on 2027-01-02: yes, 26.8 is the target |
 
 ## 4. Architecture
 
@@ -217,7 +217,7 @@ working rules; an ADR wins over both for what it decided.
 
 | ID | Difference | Settled as |
 |---|---|---|
-| D1 | P6 reference: CONTRIBUTING.md rule 2 names P6 Professional 24; the working rules name 24 and 26.8 with 26.8 as reference; the held-out corpus is P6 23.12.1 (ADR-0008); P6-01, P6-10a/b are held to a 26.8 report. | CONTRIBUTING.md stands (DOM-01); 26.8 reports are P6 evidence under EVD-02. Whether 26.8 becomes the reference is Q-07. |
+| D1 | P6 reference: CONTRIBUTING.md rule 2 names P6 Professional 24; the working rules name 24 and 26.8 with 26.8 as reference; the held-out corpus is P6 23.12.1 (ADR-0008); P6-01, P6-10a/b are held to a 26.8 report. | Settled by the maintainer on 2027-01-02: 26.8 is the target, 23.12.1 the reference where 26.8 is not measured (ADR-0005, amended). |
 | D2 | Order of trust: ADR-0008 puts P6 first; the working rules put "a P6 reading by the maintainer" first and the official text before Oracle help; the draft put the maintainer's decision first. | ADR-0008 (EVD-02). A maintainer's P6 reading is P6 evidence; a maintainer's decision settles an open question (EVD-06), it is not evidence of a value. |
 | D3 | Oracle kinds: `tests/conftest.py` accepts five (`p6`, `mpxj`, `standard`, `property`, `characterization`); the stabilisation plan adds `hand` and `differential`. | Five kinds stand (EVD-01); the two new kinds are ADP-07. |
 | D4 | Bandit: the working rules run it unpinned; CONTRIBUTING.md and `tests.yml:audit` pin 1.9.4. | Pinned (SUP-03). |
