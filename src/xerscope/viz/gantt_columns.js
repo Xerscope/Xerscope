@@ -16,7 +16,10 @@ const COLUMN_HELP = {
 function gridColumns(root, columns, kept, gridPx, onResize) {
   const widthOf = (column) => kept[column.key] || COLUMN_PX[column.kind];
   const totalPx = () => columns.reduce((total, column) => total + widthOf(column), 0);
-  const apply = () => root.style.setProperty("--cols", ["1fr", ...columns.map((column) => widthOf(column) + "px")].join(" "));
+  const apply = () => {
+    root.style.setProperty("--cols", ["1fr", ...columns.map((column) => widthOf(column) + "px")].join(" "));
+    root.style.setProperty("--cols-px", totalPx() + "px"); // the grid alone, scrolled sideways, is as wide
+  };
   const mostPx = (column) => Math.max(LEAST_COLUMN_PX, gridPx() - LEAST_NAME_PX - (totalPx() - widthOf(column)));
   const setPx = (column, px) => {
     kept[column.key] = Math.round(Math.min(mostPx(column), Math.max(LEAST_COLUMN_PX, px)));

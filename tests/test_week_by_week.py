@@ -12,11 +12,17 @@ import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 from test_app import APP
+from test_earned_schedule import planned
+from test_evm_code_filter import CIV, DISCIPLINE, PLAN, WEEK_1, WEEK_2, end_of_week_2, update_on
 from test_evm_weekly import FRIDAYS, PLAN_1, PROGRESS, tasks_at, two_plans
 from xerkit import snap, xer_text
 
 from xerscope.analysis.against_baseline.evm import spi_by_window
-from xerscope.analysis.against_baseline.week_by_week import weeks_on_their_schedule, work_of_the_week
+from xerscope.analysis.against_baseline.week_by_week import (
+    tasks_of_the_weeks,
+    weeks_on_their_schedule,
+    work_of_the_week,
+)
 from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")
@@ -69,6 +75,34 @@ def test_a_task_added_or_deleted_in_the_week_is_left_out():
     tasks = tasks_at(PLAN_1, {})
     opening, closing = snap(tasks[:3], data_date=FRIDAYS[0]), snap(tasks[1:], data_date=FRIDAYS[1])
     assert work_of_the_week(opening, closing).index.tolist() == ["B", "C"]
+
+
+def opening_of_week_2():
+    """Friday 03-06 17:00: A half done (20 h left), C a quarter done; the five tasks of ``test_evm_code_filter``."""
+    return update_on(WEEK_1[1], {"A": (50, 20, 20), "C": (25, 10, 30)})
+
+
+def test_the_weeks_of_a_discipline_count_its_tasks_only():
+    """CIV is A and B. Asked: the 20 h left of A, late, and the 40 h of B: 60. Earned: A from 50 to 100 %, 20, and
+    B to 50 %, 20: 40. The project adds C (30 asked, 10 earned), D (40, 0) and E (40, 40): 170 and 90."""
+    store = SnapshotStore([opening_of_week_2(), end_of_week_2()])
+    civ, whole = weeks_on_their_schedule(store, CIV), weeks_on_their_schedule(store)
+    assert civ[["pv_gain_hr", "ev_gain_hr"]].to_numpy().tolist() == [[60, 40]]
+    assert whole[["pv_gain_hr", "ev_gain_hr"]].to_numpy().tolist() == [[170, 90]]
+    assert tasks_of_the_weeks(store, civ, CIV).index.tolist() == ["A", "B"]
+    assert tasks_of_the_weeks(store, whole).index.tolist() == ["A", "B", "C", "D", "E"]
+
+
+def test_a_discipline_is_read_at_the_opening_of_the_week_and_keeps_a_task_added_to_it():
+    """In the week B leaves CIV for MEC, C joins CIV, F is added in CIV and G with no discipline. The week of CIV is
+    still A and B, the codes of the schedule in force, 60 and 40; its tasks are those and F, which it did not hold."""
+    codes = {**DISCIPLINE, "B": "MEC", "C": "CIV", "F": "CIV"}
+    tasks = [planned(code, *dates) for code, dates in {**PLAN, "F": PLAN["B"], "G": PLAN["B"]}.items()]
+    closing = snap(tasks, codes=[(code, "Discipline", value) for code, value in codes.items()], data_date=WEEK_2[1])
+    store = SnapshotStore([opening_of_week_2(), closing])
+    weeks = weeks_on_their_schedule(store, CIV)
+    assert weeks["pv_gain_hr"].tolist() == [60]
+    assert tasks_of_the_weeks(store, weeks, CIV).index.tolist() == ["A", "B", "F"]
 
 
 def test_a_single_update_has_no_week():

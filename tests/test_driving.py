@@ -243,7 +243,7 @@ def _assert_same_links(path: Path) -> int:
     return int(recalculated.sum())
 
 
-@pytest.mark.oracle("p6")
+@pytest.mark.oracle("property")  # both sides are flags xerscope computes: P6 gives the dates only
 @pytest.mark.parametrize("name", REFERENCE)
 def test_reference_files_drive_the_same_on_stored_and_recalculated_dates(name):
     """Hotel, Terminal, PV: every relationship drives on the recalculated dates exactly when it
@@ -264,7 +264,7 @@ def _corpus_cases(set_dir: Path) -> Iterator[tuple[str, Snapshot]]:
         yield str(case), build_snapshot(raw)
 
 
-@pytest.mark.oracle("p6")
+@pytest.mark.oracle("property")  # both sides are flags xerscope computes: P6 gives the dates only
 @pytest.mark.parametrize("name", HELD_OUT_SETS)
 def test_p6_corpus_drives_the_same_wherever_the_recalculated_dates_are_p6s(name):
     """P6 23.12 held-out corpus, the rule on P6's dates against the rule on the recalculated ones. Measured

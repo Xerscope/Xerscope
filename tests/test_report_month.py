@@ -26,6 +26,7 @@ from xerkit import MON_FRI_8H, active, done, hours, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.updates.changelog import changelog, summary, weekly_change_counts, weekly_change_matrix
+from xerscope.analysis.updates.delay_by_code import delay_by_code
 from xerscope.analysis.updates.forensics import half_step
 from xerscope.analysis.updates.longest_path import next_lowest_float, open_path
 from xerscope.analysis.updates.progress import missed_commitments, past_late_dates
@@ -189,6 +190,49 @@ def test_the_demo_month_adds_up_to_the_move_of_its_finish(sample_dir):
 def test_a_month_without_baseline_or_code_says_so(store):
     page = render(builtin_layout("monthly"), read(store, code_type=None, baseline=False))
     assert "no baseline" in page and "no task code was picked" in page
+
+
+@pytest.mark.oracle("property")
+def test_the_ppc_of_the_month_counts_the_commitments_of_every_week(figures):
+    """Week to 9 March: A to start and to finish, both kept, and B to start, not kept: 2 of 3. Week to 16 March:
+    B to start, kept: 1 of 1. Week to 23 March: none. The month: 3 of 4, 75 %."""
+    assert headline(figures)[2] == ("PPC of the month", "75 %", "3 of 4 commitments")
+
+
+@pytest.mark.oracle("property")
+def test_the_slip_no_task_explains_adds_up_the_weeks_whatever_its_sign(store, monkeypatch):
+    """The three weeks leave +1, -2 and 0 wd of slip to no task: 3 wd in the month."""
+    left_wd = iter([1.0, -2.0, 0.0])
+
+    def with_a_part_of_no_task(old, new, code_type):
+        read = delay_by_code(old, new, code_type)
+        return replace(read, together_wd=read.slip_wd - next(left_wd))
+
+    monkeypatch.setattr("xerscope.report.month.delay_by_code", with_a_part_of_no_task)
+    assert read(store).unattributed_wd == 3.0
+
+
+@pytest.mark.oracle("property")
+def test_the_milestones_of_the_month_are_those_still_open():
+    """M1 was due on Friday 6 March and is now due on Tuesday 10: 2 wd lost. M2 is finished and M4 deleted in the
+    month: neither is open. M3 is new: no date at the start of the month, no move."""
+
+    def milestone(code: str, day: str) -> dict:
+        finish = f"2026-{day} 17:00"
+        return todo(code, task_type="TT_FinMile", early_end_date=finish, reend_date=finish, **hours(0))
+
+    finished = done("M2", task_type="TT_FinMile", act_end_date="2026-03-06 17:00")
+    plan = [milestone(code, "03-06") for code in ("M1", "M2", "M4")]
+    now = [milestone("M1", "03-10"), finished, milestone("M3", "03-12")]
+    updates = [
+        replace(snap(tasks, data_date=date), source=f"{date[:10]}.xer")
+        for tasks, date in ((plan, "2026-02-27 17:00"), (now, "2026-03-09 08:00"))
+    ]
+    listed = read(SnapshotStore(updates), code_type=None).milestones.set_index("task_code")
+    assert listed.index.tolist() == ["M1", "M3"]
+    assert listed.loc["M1", ["bl_finish", "month_start", "latest_forecast"]].dt.day.tolist() == [6, 6, 10]
+    assert listed.loc["M1", ["month_wd", "baseline_wd"]].tolist() == [-2.0, -2.0]
+    assert listed.loc["M3", ["bl_finish", "month_start", "month_wd", "baseline_wd"]].isna().all()
 
 
 # --- the analyses it adds -------------------------------------------------------------------------------

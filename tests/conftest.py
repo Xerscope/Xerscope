@@ -65,7 +65,7 @@ P6_CORPUS_HINT = "uv run python tests/reference/fetch_p6_heldout.py"
 
 
 def missing(what: str, hint: str) -> None:
-    """Skip the test for want of ``what`` (reference, p6-corpus, mpxj); fail instead when
+    """Skip the test for want of ``what`` (reference, p6-corpus, mpxj, witness, root); fail instead when
     XERSCOPE_REQUIRE names it, so CI cannot pass by skipping its evidence."""
     msg = f"{what} missing: {hint}"
     if what in os.environ.get("XERSCOPE_REQUIRE", "").split(","):

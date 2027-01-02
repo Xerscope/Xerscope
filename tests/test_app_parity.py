@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 from conftest import baseline_box, notices, read_folder
 from streamlit.testing.v1 import AppTest
+from test_audit import NO_CHECKED_SET, NO_EXCLUDED_LIST
 from xerkit import done, hours, snap, todo, xer_text
 
 import xerscope
@@ -316,14 +317,16 @@ def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
         assert shown["Standard status"] == status_label(result.status), metric.id
         assert "Audit" not in shown, metric.id  # nothing changed: one result only
         sets = split(result, snapshot)
-        if sets is None:
-            assert not app.tabs, metric.id
+        if metric.id in NO_CHECKED_SET:
+            assert sets is None and not app.tabs, metric.id
             continue
         tabs = _shown_sets(app)
         assert tabs["Checked, not counted"] == len(sets.not_counted), metric.id
         if result.numerator is not None:
             assert tabs["Counted"] == result.numerator, metric.id
-        if sets.excluded is not None:
+        if metric.id in NO_EXCLUDED_LIST:
+            assert "Excluded" not in tabs, metric.id
+        else:
             assert tabs["Excluded"] == len(sets.excluded), metric.id
 
 

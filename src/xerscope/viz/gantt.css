@@ -16,7 +16,7 @@
   display: flex; flex-direction: column; gap: 10px; position: relative; /* the separator is placed in it */
   font: 13.5px/1.3 var(--st-font); color: var(--ink); background: var(--background);
 }
-button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-visible, .panel h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* the grid of rows from the keyboard (gantt_keys.js): a frame round it, a heavier one round its row */
 .gcol:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
@@ -284,13 +284,41 @@ svg.links { transition: opacity var(--motion); }
   .find { width: 150px; }
 }
 @media (max-width: 640px) {
-  .cols { grid-template-columns: 1fr; }
-  .ghead > div + div, .row .num { display: none; } /* the columns after the name */
   .ghead { overflow: hidden; }
   .overview { display: none; }
   .main { flex-direction: column; }
   .panel { width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--axis); }
   .find { width: 100%; }
+
+  /* The columns after the name stay readable (WCAG 2.2 SC 1.4.10). Beside a timeline, which keeps the width,
+     the Gantt's two stand under the name, on the row's second line. --under-name tells gantt.js. */
+  #gantt:not(.grid-only, .whole) .cols { grid-template-columns: auto 1fr; align-content: end; }
+  #gantt:not(.grid-only, .whole) .row { align-content: center; }
+  #gantt:not(.grid-only, .whole) .ghead { --under-name: 1; }
+  #gantt:not(.grid-only, .whole) :is(.ghead > div:first-child, .row > .name) { grid-column: 1 / -1; line-height: 13px; }
+  #gantt:not(.grid-only, .whole) .ghead > div:first-child { line-height: 18px; }
+  #gantt:not(.grid-only, .whole) :is(.ghead > div + div, .row .num) { display: block; padding: 0 3px; line-height: 13px; }
+  #gantt:not(.grid-only, .whole) .ghead > div + div { padding-bottom: 4px; white-space: nowrap; letter-spacing: 0; }
+  #gantt:not(.grid-only, .whole) .row > .name { font-size: 12px; }
+  #gantt:not(.grid-only, .whole) .row .num { font-size: 10.5px; }
+  #gantt:not(.grid-only, .whole) .mark { line-height: 13px; }
+  #gantt:not(.grid-only) .splitter.column { display: none; }
+
+  /* The grid alone (Tasks), a data table, scrolls sideways under its names, which stay in place and leave at least
+     110 px, a column whole, beside them */
+  #gantt.grid-only .scroll { overflow-x: auto; }
+  #gantt.grid-only :is(.ghead, .gcol) { flex: none; width: calc(clamp(140px, 100cqw - 110px, 260px) + var(--cols-px)); position: relative; left: auto; overflow: visible; }
+  #gantt.grid-only .cols { grid-template-columns: var(--cols); }
+  #gantt.grid-only :is(.ghead > div + div, .row .num) { display: block; }
+  #gantt.grid-only :is(.ghead > div:first-child, .row > .name) { position: sticky; left: 0; z-index: 5; background: var(--background); }
+  #gantt.grid-only .ghead > div:first-child { align-self: stretch; height: auto; padding-top: 46px; }
+  #gantt.grid-only .row > .name { align-self: stretch; box-shadow: inherit; }
+  #gantt.grid-only .row.hover { background: color-mix(in srgb, var(--ink) 5%, var(--background)); }
+  #gantt.grid-only .row:is([class*="band"], .hover) > .name { background: inherit; } /* the row's shade, opaque */
+  /* the frame of the row the keys are on goes round its name too, which is drawn over the row's own */
+  #gantt.grid-only .gcol:focus-visible .row.active > .name {
+    box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; animation: none !important; }

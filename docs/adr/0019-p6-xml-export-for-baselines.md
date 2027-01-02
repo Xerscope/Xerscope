@@ -144,7 +144,7 @@ Negative:
   `::test_a_file_damaged_inside_an_activity_is_indexed_and_refused_when_its_baseline_is_read`.
 - `tests/test_reference_pmxml.py::test_the_xml_gives_the_baseline_the_xer_gives`,
   `::test_an_update_measured_against_the_xml_baseline_reads_as_against_the_xer_baseline` (public
-  MPXJ pairs, P6 as oracle; they skip without the fetched reference files, ADR-0014).
+  MPXJ pairs P6 exported in both formats; they skip without the fetched reference files, ADR-0014).
 - `tests/test_baseline_resolution.py` (the order of the resolution, versions by ObjectId,
   `content_digest`).
 - `tests/test_app.py::test_a_baseline_xer_of_the_baselines_subfolder_is_picked_under_the_name_of_an_update`,
