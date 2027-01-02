@@ -144,8 +144,8 @@ filters = filters_column.popover(
     "Filters",
     icon=":material/filter_alt:",
     width="stretch",
-    help="WBS branch, status, float, text and P6 code: the tasks drawn. Use it to read one trade or the critical "
-    "work alone.",
+    help="WBS branch, status, float, text and task code: the tasks drawn. Use it to read one trade or the "
+    "critical work alone.",
 )
 path_labels = {
     wbs_id: " › ".join(labels[a] for a in reversed(ancestors) if a != ROOT) or labels[ROOT]
