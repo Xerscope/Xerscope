@@ -916,15 +916,14 @@ def test_gantt_filters_by_p6_activity_code_values_or_text(app, tmp_path, monkeyp
     assert code_type.value is None  # nothing picked by default
     code_type.set_value("Zone").run()
     search = at.multiselect(key="gantt_code_values:Zone")
-    labels = search.options
+    assert "B1 · Zone B1 (1)" in search.options  # path · description, then D, its one task
 
     def shown(picks):
         search.set_value(picks).run()
         _ok(at)
         return {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"}
 
-    b1 = next(label for label in labels if label.split(" · ")[0] == "B1")  # path · description
-    assert shown([b1]) == {"D"}  # picked value: exactly B1, not its sub-values L1, L2
+    assert shown(["B1 · Zone B1"]) == {"D"}  # picked value: exactly B1, not its sub-values L1, L2
     assert shown(["l"]) == {"A", "B"}  # typed text: values L1, L2 (case ignored)
 
 

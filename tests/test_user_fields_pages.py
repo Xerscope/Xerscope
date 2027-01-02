@@ -58,7 +58,7 @@ def test_the_gantt_filters_on_a_field(two_updates, monkeypatch):
     _ok(at)
     assert task_code_box(at).options == [TRADE]
     pick(at, "gantt", TRADE, "ELEC")
-    assert at.multiselect(key=f"gantt_code_values:{TRADE}").options == ["CIV", "ELEC"]
+    assert at.multiselect(key=f"gantt_code_values:{TRADE}").options == ["CIV (1)", "ELEC (1)", "(no value) (1)"]  # Z
     assert gantt_tasks(at) == {"E"}
 
 
