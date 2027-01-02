@@ -85,8 +85,6 @@ COST_COLUMNS = ["bac_cost", "pv_cost", "ev_cost", "spi_cost"]
 COST_MEASURES = ["BAC cost", "PV cost", "EV cost", "SPI"]  # the rows of the calculation table that read costs
 BEI_METRIC_IDS = {"P6": "P6-13", "DCMA": "DCMA-14"}  # the BEI check of each built-in standard
 NO_WINDOW = "Last 4 weeks: no update dated at least 28 days before this one, nothing to read."
-# ratios, missing on the first update (spi_4w: until an update is 28 days old)
-INDEX_COLUMNS = ["spi", "spi_4w", "spi_cost", "productivity", "cpi", "bei_p6", "bei_dcma"]
 ACTIVITY_COLUMNS = [
     "task_code",
     "bl_name",
@@ -590,9 +588,7 @@ def show_charts(
         st.info(f"The indices on each side of a new baseline are not one trend.\n{told}", icon=":material/flag:")
     # VAC and the actual hours of baselined work are read above, for the update shown
     hidden = ["bac_hr", "vac_hr", "ac_baselined_hr"] + ([] if costs else COST_COLUMNS)
-    # the first update has no PV yet: its indices are missing, written as a dash
-    shown, overrides = ui.numbers_as_text(series.drop(columns=[*hidden, "baseline_changed"]), INDEX_COLUMNS)
-    ui.table(shown, overrides=overrides, key="ev_updates", reading="ev_updates")
+    ui.table(series.drop(columns=[*hidden, "baseline_changed"]), key="ev_updates", reading="ev_updates")
 
 
 def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame) -> None:

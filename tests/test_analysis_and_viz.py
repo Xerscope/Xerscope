@@ -392,17 +392,15 @@ def test_chart_writes_the_hover_text_colour_of_the_running_theme(monkeypatch, mo
 def test_the_spi_over_four_weeks_is_titled_and_written_as_the_other_indices_in_a_table():
     """Without its line in ``ui.COLUMNS`` the column is titled after its name ("Spi 4w") and written with
     one decimal: 0.5 for 0.48."""
-    frame = pd.DataFrame({"spi_4w": [None, 0.4799], "spi": [None, 0.9412]})
-    shown, overrides = ui.numbers_as_text(frame, ["spi", "spi_4w"])
-    assert list(shown["spi_4w"]) == ["–", "0.48"] and list(shown["spi"]) == ["–", "0.94"]
-    assert (overrides["spi"]["label"], overrides["spi_4w"]["label"]) == ("SPI (labor units)", "SPI (4 weeks)")
+    config = ui.column_config(pd.DataFrame({"spi_4w": [None, 0.4799], "spi": [None, 0.9412]}))
+    assert [config[column]["type_config"]["format"] for column in ("spi", "spi_4w")] == ["%.2f", "%.2f"]
+    assert (config["spi"]["label"], config["spi_4w"]["label"]) == ("SPI (labor units)", "SPI (4 weeks)")
 
 
 def test_fmt_number_and_tables_write_a_dash_for_a_missing_value():
     assert ui.fmt_number(1.26) == "1.3" and ui.fmt_number(None) == "–" and ui.fmt_number(float("nan"), "{:d}", "") == ""
     frame = pd.DataFrame({"total_float_d": [2.0, None], "spi": [None, 0.896], "note": [None, "x"]})
-    shown, overrides = ui.numbers_as_text(frame, ["total_float_d", "spi", "absent"])
-    assert list(shown["total_float_d"]) == ["2.0", "–"] and list(shown["spi"]) == ["–", "0.90"]
-    assert set(overrides) == {"total_float_d", "spi"}
-    assert list(ui.blank_missing(frame)["note"]) == ["–", "x"]
-    assert ui.blank_missing(frame)["spi"].isna().sum() == 1  # numbers are left to numbers_as_text
+    shown = ui.blank_missing(frame.assign(beyond_pct=[None, None]))
+    assert list(shown["note"]) == ["–", "x"]
+    assert shown["spi"].isna().sum() == 1  # the placeholder of ui.table writes the dash of a number
+    assert shown["beyond_pct"].isna().all()  # declared a percentage: no text in it, though no value tells its type

@@ -19,12 +19,16 @@ import difflib
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
+import pandas as pd
 import pytest
-from conftest import read_folder
+from conftest import open_files, read_folder
 from streamlit.testing.v1 import AppTest
 
 import xerscope
+from xerscope.app.base.columns import COLUMNS
+from xerscope.app.base.ui import TYPED_KINDS
 
 pytestmark = pytest.mark.oracle("characterization")
 
@@ -79,19 +83,41 @@ def shown(block) -> list[str]:
     return lines
 
 
+def typed_columns_as_text(element) -> list[str]:
+    """The columns of a table that ``ui.COLUMNS`` declares as numbers or dates and that hold text."""
+    table = element.value
+    return [
+        column
+        for column in table.columns
+        if COLUMNS.get(column, ("", "", ""))[1] in TYPED_KINDS
+        and any(isinstance(value, str) for value in table[column])
+    ]
+
+
 @pytest.fixture(scope="module")
-def pages(sample_dir):
+def visited(sample_dir):
+    """What each page lists, and per place the numbers and dates its tables hold as text."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("XERSCOPE_DATA", str(sample_dir))
         patch.delenv("XERSCOPE_BASELINE", raising=False)
         patch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
         app = read_folder(AppTest.from_file(APP, default_timeout=180).run())
         observed = {"sidebar": shown(app.sidebar)}
+        as_text = {}
         for page in PAGES:
             app.switch_page(page_file(page)).run()
             assert not app.exception, (page, [e.value for e in app.exception])
             observed[page] = shown(app.main)
-        yield observed
+            as_text[page] = {column for table in app.dataframe for column in typed_columns_as_text(table)}
+        open_files(app)
+        in_window = next(table for table in app.dataframe if "selected_by" in table.value.columns)
+        as_text["Files window"] = set(typed_columns_as_text(in_window))
+        yield observed, as_text
+
+
+@pytest.fixture(scope="module")
+def pages(visited):
+    return visited[0]
 
 
 def test_the_listing_reads_every_kind_of_element_the_pages_use(pages):
@@ -102,6 +128,19 @@ def test_the_listing_reads_every_kind_of_element_the_pages_use(pages):
         assert first.startswith("title: "), page
     bare = {line for lines in pages.values() for line in lines if ": " not in line}
     assert bare == {"popover", "bidi_component"}  # the help window of a block; the Gantt component
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("place", [*PAGES, "Files window"])
+def test_a_number_or_a_date_reaches_a_table_as_such(visited, place):
+    """A click on a heading sorts text letter by letter: -10 before -2, "02 Nov 2026" before "05 Oct 2026"."""
+    assert visited[1][place] == set()
+
+
+def test_a_number_written_as_text_is_seen():
+    """What the test above looks for, planted: one value written as text among the numbers is enough."""
+    table = pd.DataFrame({"total_float_d": [-1.0, "–"], "finish": ["02 Nov 2026", None], "spi": [0.9, None]})
+    assert typed_columns_as_text(SimpleNamespace(value=table)) == ["total_float_d", "finish"]
 
 
 @pytest.mark.parametrize("page", ["sidebar", *PAGES])

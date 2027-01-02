@@ -121,28 +121,22 @@ def fmt_number(value, template: str = "{:.1f}", missing: str = MISSING) -> str:
     return missing if value is None or pd.isna(value) else template.format(value)
 
 
-def numbers_as_text(frame: pd.DataFrame, columns: Iterable[str], missing: str = MISSING) -> tuple[pd.DataFrame, dict]:
-    """``columns`` written as text in their usual format, ``missing`` for NaN: st.dataframe writes
-    "None" for a missing number. Returns the frame and the column_config overrides for ``table``
-    (right-aligned text under the usual label)."""
-    frame = frame.copy()
-    overrides = {}
-    for column in columns:
-        if column not in frame.columns:
-            continue
-        label, kind, _ = COLUMNS.get(column, (str(column).replace("_", " ").capitalize(), "", ""))
-        template = PY_FORMATS.get(kind or _infer_kind(frame[column]), "{:.1f}")
-        frame[column] = [fmt_number(value, template, missing) for value in frame[column]]
-        overrides[column] = st.column_config.TextColumn(label, alignment="right", help=column_help(column, label))
-    return frame, overrides
+def _is_text(column: str, values: pd.Series) -> bool:
+    """Whether a column holds text; one declared as numbers or dates never does, though empty it has no type."""
+    if COLUMNS.get(column, ("", "", ""))[1] in TYPED_KINDS:
+        return False
+    return pd.api.types.is_object_dtype(values) or pd.api.types.is_string_dtype(values)
 
 
 def blank_missing(frame: pd.DataFrame, missing: str = MISSING) -> pd.DataFrame:
-    """None / NaN in the text columns written as ``missing``: st.dataframe would write "None"."""
+    """None / NaN in the text columns written as ``missing``: st.dataframe would write "None".
+
+    Numbers and dates keep theirs, which the ``placeholder`` of ``table`` shows: a text among them would make the grid
+    sort the column letter by letter."""
     out = None
     for column in frame.columns:
         values = frame[column]
-        if (pd.api.types.is_object_dtype(values) or pd.api.types.is_string_dtype(values)) and values.isna().any():
+        if _is_text(column, values) and values.isna().any():
             out = frame.copy() if out is None else out
             out[column] = values.astype(object).where(values.notna(), missing)
     return frame if out is None else out
@@ -476,17 +470,7 @@ NUMBER_FORMATS = {
     "signed": "%+.1f",
     "int": "%d",
 }
-# The same formats for Python (numbers_as_text writes a column as text).
-PY_FORMATS = {
-    "d0": "{:.0f}",
-    "d1": "{:.1f}",
-    "d2": "{:.2f}",
-    "d3": "{:.3f}",
-    "h0": "{:,.0f}",
-    "pct": "{:.1f} %",
-    "signed": "{:+.1f}",
-    "int": "{:.0f}",
-}
+TYPED_KINDS = {*NUMBER_FORMATS, "date", "datetime"}  # the kinds of COLUMNS that sort as numbers or dates
 
 
 def column_help(column: str, label: str) -> str | None:

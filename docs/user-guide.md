@@ -1305,6 +1305,8 @@ The following elements are on every page:
   reads `>2026-11-01`, `2026-11` or `2026-11..2026-12`.
 - A table or chart has a **How to read** control. A row selected in a table of activities gives
   a button that opens the activity in the Gantt. A missing value is written `–`.
+- A click on a column heading sorts the table on it: ascending, then descending, then as it opened. A missing number is
+  sorted with the zeros.
 - The tables cannot be exported or copied through their own toolbar; the download buttons are
   the way out.
 

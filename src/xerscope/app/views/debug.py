@@ -80,6 +80,19 @@ def table(frame: pd.DataFrame, *, key: str, reason: str = NO_ROW, **kwargs) -> N
     ui.caption_why_empty(frame, reason)
 
 
+def one_type_per_column(frame: pd.DataFrame) -> pd.DataFrame:
+    """A block whose columns may mix numbers, flags and "absent": written as text, since Arrow needs one type.
+
+    The columns of numbers alone stay numbers, and sort as such.
+    """
+    return frame.astype(dict.fromkeys(frame.select_dtypes(exclude="number").columns, str))
+
+
+def as_stored(frame: pd.DataFrame) -> dict:
+    """The ``overrides`` of ``table`` that write the numbers of a block with all their decimals."""
+    return {column: st.column_config.NumberColumn(column) for column in frame.select_dtypes("number").columns}
+
+
 def zip_tag(anonymous: bool, *extra: object) -> tuple:
     """What a zip is built from: files, projects, update, the anonymous switch, then ``extra``."""
     return (*data_identity(), *snapshot_identity(snapshot), anonymous, *extra)
@@ -328,9 +341,7 @@ with st.expander("7 · Costs in the file (TASKRSRC, PROJCOST)", key="debug_costs
         "Whether the file carries costs: P6 computes its cost-based Schedule Performance Index from them, "
         "xerscope's SPI (labor units) from hours. absent: the column is missing or blank on every row."
     )
-    table(
-        frames["07_costs"].astype(str), key="debug_07_costs"
-    )  # numbers and "absent" in one column: Arrow needs one type
+    table(one_type_per_column(frames["07_costs"]), key="debug_07_costs", overrides=as_stored(frames["07_costs"]))
 
 with st.expander("8 · Earned Value settings of the WBS (PROJWBS)", key="debug_ev_settings"):
     st.caption(
@@ -554,8 +565,10 @@ with st.expander("11 · Project settings (PROJECT, TASK.complete_pct_type)", key
         "Below, what each field is in P6 and where that is written; unverified where no source settles it."
     )
     table(
-        frames["11_project_settings"].astype(str), key="debug_11_project_settings"
-    )  # flags, dates, counts and "absent": one type for Arrow
+        one_type_per_column(frames["11_project_settings"]),
+        key="debug_11_project_settings",
+        overrides=as_stored(frames["11_project_settings"]),
+    )
     table(diagnostic.project_settings_meaning_table(), key="debug_11_project_settings_meaning")
 
 # not on a deployed instance: the block names the server's folders, the package path and versions
@@ -578,8 +591,10 @@ with st.expander("13 · Calendar detail (CALENDAR.clndr_data, hours per time per
     )
     calendar_frames = {name: frame for name, frame in frames.items() if name.startswith("13_")}
     table(
-        calendar_frames["13_calendar_summary"].astype(str), key="debug_13_calendar_summary"
-    )  # numbers, flags and blanks: one type for Arrow
+        one_type_per_column(calendar_frames["13_calendar_summary"]),
+        key="debug_13_calendar_summary",
+        overrides=as_stored(calendar_frames["13_calendar_summary"]),
+    )
     table(calendar_frames["13_calendar_week"], key="debug_13_calendar_week")
     table(
         calendar_frames["13_calendar_exceptions"],

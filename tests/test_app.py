@@ -3560,7 +3560,7 @@ def test_gantt_table_view_writes_a_dash_for_a_missing_float_and_shrinks_to_its_r
     app.switch_page("views/gantt.py").run()
     _ok(app)
     table = next(d.value for d in app.dataframe if "total_float_d" in d.value.columns)
-    assert "–" in set(table["total_float_d"]) and "None" not in table.astype(str).to_numpy()
+    assert pd.api.types.is_float_dtype(table["total_float_d"]) and table["total_float_d"].isna().any()
     data = _gantt_data(app)
     opened = [r for r in data["rows"] if r["parent"] is None or r["parent"] in data["open"]]
     assert len(opened) < 20 and data["height"] < 680  # a short tree takes less than the cap

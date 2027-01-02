@@ -799,11 +799,9 @@ with st.expander("Table view"):
         "labor_budget_hr",
         "constraint",
     ]
-    # a finished task has no float or remaining duration: a dash, not "None"
-    shown, overrides = ui.numbers_as_text(tasks[table_columns], ["total_float_d", "remaining_d"])
     ui.table(
-        shown,
-        overrides=overrides,
+        tasks,
+        columns=table_columns,
         key="gantt_tasks",
         reading="gantt_tasks",
         empty=f"No task of {snapshot.label} matches the filters above: widen the WBS branch, the status, the "

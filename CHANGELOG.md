@@ -182,6 +182,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Tables: a click on a heading sorts numbers as numbers and dates as dates where it sorted them as text (-10 before -2,
+  "02 Nov 2026" before "05 Oct 2026"): total float and remaining duration in the Gantt's **Table view**, the indices of
+  **Updates** on Earned value, the status date of **Selection details** in the Files window, the counts and hours of
+  blocks 7, 11 and 13 of Debug. **Filter columns** now reads `<0` or `-10..0` on the two columns of the Gantt, as in the
+  other tables. A missing number still shows as a dash; a sort places it with the zeros.
 - PPC & progress: under the task code filter or Ask, the progress of the week is named **Progress of the tasks picked**,
   not "Project progress"; with Ask, the page says which blocks Ask does not filter, no longer that they "are not filtered",
   false under the task code filter.

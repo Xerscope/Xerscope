@@ -309,15 +309,16 @@ def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
         )
         table = store.selection()
         st.dataframe(
-            table.assign(data_date=table["data_date"].map(ui.fmt_date)),
+            table,
             hide_index=True,
+            placeholder=ui.MISSING,
             key="files_selection",
             column_config={
                 "file": "File",
                 "project": "Project",
                 "selected_by": "Picked by",
                 "projects_in_file": "Projects in file (TASK rows)",
-                "data_date": "Status date",
+                "data_date": st.column_config.DateColumn("Status date", format="DD MMM YYYY"),
                 "data_date_from": "Status date from",
                 "baseline": "Baseline (P6 Project Baseline)",
                 "activities": "Tasks",

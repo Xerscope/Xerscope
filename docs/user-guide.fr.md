@@ -1476,6 +1476,8 @@ Les éléments suivants figurent sur chaque page :
 - Un tableau ou un graphique dispose d'un élément **How to read** (Comment lire). Une ligne
   sélectionnée dans un tableau d'activités donne un bouton qui ouvre l'activité dans le Gantt. Une
   valeur manquante s'écrit `–`.
+- Un clic sur l'en-tête d'une colonne trie le tableau sur elle : ordre croissant, puis décroissant, puis celui de
+  l'ouverture. Un nombre manquant est trié avec les zéros.
 - Les tableaux ne peuvent être ni exportés ni copiés par leur propre barre d'outils. Pour en sortir
   les données, utilisez les boutons de téléchargement.
 
