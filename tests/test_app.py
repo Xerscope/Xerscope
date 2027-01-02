@@ -915,7 +915,7 @@ def test_gantt_filters_by_p6_activity_code_values_or_text(app, tmp_path, monkeyp
     code_type = next(box for box in at.selectbox if box.label.startswith("Task code"))
     assert code_type.value is None  # nothing picked by default
     code_type.set_value("Zone").run()
-    search = at.multiselect(key="gantt_code_values:Zone")
+    search = _code_values(at)
     labels = search.options
 
     def shown(picks):
@@ -947,9 +947,14 @@ def _app_on_two_disciplines(tmp_path, monkeypatch):
     return _run(data, monkeypatch, baseline=other / "plan.xer")
 
 
-def _pick_discipline(at, key_prefix: str, text: str) -> None:
+def _code_values(at):
+    """The list of the values of the task code picked, found by its label: one filter serves several pages."""
+    return next(box for box in at.multiselect if box.label == "Code values")
+
+
+def _pick_discipline(at, text: str) -> None:
     next(box for box in at.selectbox if box.label.startswith("Task code")).set_value("Discipline").run()
-    at.multiselect(key=f"{key_prefix}_code_values:Discipline").set_value([text]).run()
+    _code_values(at).set_value([text]).run()
     _ok(at)
 
 
@@ -965,7 +970,7 @@ def test_earned_value_on_a_task_code_counts_the_tasks_of_its_values(tmp_path, mo
 
     assert (card("Percent complete"), card("SPI (labor units)")) == ("60.0 %", "0.60")
     assert card("BEI (P6 / DCMA)") == "0.40 / 0.40"
-    _pick_discipline(at, "ev", "CIV")
+    _pick_discipline(at, "CIV")
     assert (card("Percent complete"), card("SPI (labor units)")) == ("75.0 %", "0.75")
     assert card("BEI (P6 / DCMA)") == "0.50 / 0.50"
     assert any(text.startswith("Filtered on Discipline") for text in _caption_texts(at))
@@ -984,7 +989,7 @@ def test_earned_value_shows_the_date_the_plan_is_reached_and_the_gap_in_days(tmp
         return next(metric.value for metric in at.metric if metric.label == label)
 
     assert (card("Plan reached"), card("Time gap")) == ("09 Mar 2026", "-4 cal. d")
-    _pick_discipline(at, "ev", "CIV")
+    _pick_discipline(at, "CIV")
     assert (card("Plan reached"), card("Time gap"), card("SPI(t)")) == ("11 Mar 2026", "-2 cal. d", "0.750")
 
 
@@ -1054,7 +1059,7 @@ def test_debug_reads_the_earned_schedule_on_a_task_code(tmp_path, monkeypatch):
         return next(frame.value for frame in at.dataframe if column in frame.value.columns)
 
     assert table_with("es_plan_d")["ev_hr"].tolist() == [120.0]
-    _pick_discipline(at, "debug_es", "CIV")
+    _pick_discipline(at, "CIV")
     assert table_with("es_plan_d")["ev_hr"].tolist() == [60.0]
     assert table_with("behind_hr")["tasks"].sum() == 2
 
@@ -1083,7 +1088,7 @@ def test_gantt_code_search_scales_to_a_thousand_values(tmp_path, monkeypatch):
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
     next(box for box in at.selectbox if box.label.startswith("Task code")).set_value("Room").run()
-    search = at.multiselect(key="gantt_code_values:Room")
+    search = _code_values(at)
     assert len(search.options) == 1000
     search.set_value(["r012"]).run()  # R0120..R0129
     _ok(at)

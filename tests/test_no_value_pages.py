@@ -69,7 +69,7 @@ def tick(at, is_ticked: bool = True) -> None:
 
 def counts_said(at) -> list[str]:
     """The captions that count the tasks of the values, as the page writes them."""
-    return [text for text in texts(at.main) if "without a value " in text]
+    return [text for text in texts(at.main) if "n this update: " in text]
 
 
 def gantt_tasks(at) -> set[str]:

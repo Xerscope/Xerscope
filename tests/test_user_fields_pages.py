@@ -9,6 +9,7 @@ from test_app import _gantt_data, _ok, _run
 from test_delay_by_code import PARALLEL_LATER, PARALLEL_LINKS, PARALLEL_PLAN, TWO_WEEKS_LATER
 from test_earned_schedule import planned, progressed
 from test_evm_code_filter import DISCIPLINE, PLAN, WEEK_1, WEEK_2
+from test_no_value_pages import values_box
 from test_pace_by_part import NO_CODE, PLAN_DATE, STATUS_DATE, _page, _parts, every_task, three_parts, trade_codes
 from test_ppc_page_code_filter import DD0, DD1, DD2, DONE, counts_line, plan
 from test_site_alerts import COLUMNS
@@ -46,9 +47,9 @@ def says_user_defined_fields(box) -> bool:
     return "user defined field" in f"{box.label} {box.help}".lower()
 
 
-def pick(at, key_prefix: str, code_type: str, *picks: str) -> None:
+def pick(at, code_type: str, *picks: str) -> None:
     task_code_box(at).set_value(code_type).run()
-    at.multiselect(key=f"{key_prefix}_code_values:{code_type}").set_value(list(picks)).run()
+    values_box(at).set_value(list(picks)).run()
     _ok(at)
 
 
@@ -57,8 +58,8 @@ def test_the_gantt_filters_on_a_field(two_updates, monkeypatch):
     at.switch_page("views/gantt.py").run()
     _ok(at)
     assert task_code_box(at).options == [TRADE]
-    pick(at, "gantt", TRADE, "ELEC")
-    assert at.multiselect(key=f"gantt_code_values:{TRADE}").options == ["CIV", "ELEC"]
+    pick(at, TRADE, "ELEC")
+    assert values_box(at).options == ["CIV", "ELEC"]
     assert gantt_tasks(at) == {"E"}
 
 
@@ -81,7 +82,7 @@ def test_ppc_counts_the_commitments_of_a_field_value(tmp_path, monkeypatch):
     _ok(at)
     assert "PPC W/W−1 = 2 / 4 = " in counts_line(at)
     for value, counted in (("CIV", "2 / 2"), ("ELEC", "0 / 2")):
-        pick(at, "ppc", TRADE, value)
+        pick(at, TRADE, value)
         assert f"PPC W/W−1 = {counted} = " in counts_line(at)
 
 
@@ -115,11 +116,11 @@ def test_a_value_picked_on_the_gantt_stays_that_value_on_another_update(lots, mo
     at = _run(lots, monkeypatch)
     at.switch_page("views/gantt.py").run()
     show_week(at, "gantt_snap", -1)
-    pick(at, "gantt", LOT, "Lot 1")
+    pick(at, LOT, "Lot 1")
     assert gantt_tasks(at) == {"A"}
     for week, tasks in ((0, set()), (-1, {"A"}), (0, set())):
         show_week(at, "gantt_snap", week)
-        assert at.multiselect(key=f"gantt_code_values:{LOT}").value == ["Lot 1"]
+        assert values_box(at).value == ["Lot 1"]
         assert gantt_tasks(at) == tasks
 
 
@@ -129,14 +130,14 @@ def test_the_same_text_typed_on_the_gantt_keeps_what_contains_it(lots, monkeypat
     at = _run(lots, monkeypatch)
     at.switch_page("views/gantt.py").run()
     show_week(at, "gantt_snap", 0)
-    pick(at, "gantt", LOT, "Lot 1")
+    pick(at, LOT, "Lot 1")
     assert gantt_tasks(at) == {"A"}
     show_week(at, "gantt_snap", -1)
     show_week(at, "gantt_snap", 0)
     assert gantt_tasks(at) == {"A"}
     show_week(at, "gantt_snap", -1)
-    pick(at, "gantt", LOT)
-    pick(at, "gantt", LOT, "Lot 1")
+    pick(at, LOT)
+    pick(at, LOT, "Lot 1")
     show_week(at, "gantt_snap", 0)
     assert gantt_tasks(at) == set()
 
@@ -151,7 +152,7 @@ def test_an_activity_code_picked_on_the_gantt_is_followed_when_its_description_c
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
     show_week(at, "gantt_snap", 0)
-    pick(at, "gantt", "Area", "North · Area North")
+    pick(at, "Area", "North · Area North")
     assert gantt_tasks(at) == {"A"}
     show_week(at, "gantt_snap", -1)
     assert gantt_tasks(at) == {"A"}
@@ -162,12 +163,12 @@ def test_a_value_picked_on_ppc_stays_that_value_on_another_week(lots, monkeypatc
     at = _run(lots, monkeypatch)
     at.switch_page("views/ppc.py").run()
     latest = at.selectbox(key="ppc_week").value
-    pick(at, "ppc", LOT, "Lot 1")
+    pick(at, LOT, "Lot 1")
     earlier = next(week for week in at.selectbox(key="ppc_week").options if week != latest)
     at.selectbox(key="ppc_week").set_value(earlier).run()
     _ok(at)
     metrics = {metric.label: metric.value for metric in at.metric}
-    assert at.multiselect(key=f"ppc_code_values:{LOT}").value == ["Lot 1"]
+    assert values_box(at).value == ["Lot 1"]
     assert (metrics["Starts kept"], metrics["PPC Start"]) == ("0 / 0", "–")
 
 
@@ -204,7 +205,7 @@ def test_earned_value_reads_a_field(tmp_path, monkeypatch):
     _ok(at)
     assert _variances(at) == {"CIV": -40.0, "MEC": -80.0, "(no value)": -40.0}
     assert spi() == "0.20"
-    pick(at, "ev", DISCIPLINE_FIELD, "CIV")
+    pick(at, DISCIPLINE_FIELD, "CIV")
     assert spi() == "0.50"
     assert says_user_defined_fields(at.selectbox(key="ev_variance_group"))
 
