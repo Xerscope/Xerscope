@@ -22,7 +22,7 @@ from xerscope.analysis.updates.relationship_changes import (
 )
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
-from xerscope.app.base.code_picker import pick_activity_code
+from xerscope.app.base.code_picker import pick_activity_code, say_code_filter
 from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
 from xerscope.app.baseline.baselines import baseline_for_checks
 from xerscope.app.page.activity_details import logic, recalculated_links, show_card
@@ -263,7 +263,7 @@ with filters:
         max_chars=ui.FILTER_CHARS,
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
-    code_type, code_ids, without_value = pick_activity_code(snapshot, "gantt")
+    code_type, code_ids, without_value = pick_activity_code(snapshot)
     period_date, period = pick_period()
     is_driving_only = st.toggle(
         "Driving tasks only",
@@ -282,6 +282,7 @@ with filters:
             help="P6 only: the tasks P6 flagged (Longest Path column, TASK.driving_path_flag), none when the file "
             "flags none. P6, else recalculated: xerscope's longest path when the file flags none.",
         )
+say_code_filter(snapshot, "Only these tasks are drawn.", reads_one_code=True)
 show_links = filters.toggle(
     "Logic links",
     value=True,
@@ -742,6 +743,12 @@ def chart_and_task() -> None:
 chart_and_task()
 
 with st.expander("Figures"), st.container(key="gantt_hero"):
+    if code_ids is not None or without_value:
+        figures_of = "the whole project"
+        if current != ROOT:
+            branch_name = ui.md_text(labels[current])
+            figures_of = f"the whole branch {branch_name}; SPI, BEI and CPLI are those of the whole project"
+        st.caption(f"Not filtered on the task code: these are the figures of {figures_of}.")
     ui.kpis(
         [
             (

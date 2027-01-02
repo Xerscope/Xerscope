@@ -403,6 +403,8 @@ def test_an_update_without_the_code_is_read_whole_then_the_pages_agree(tmp_path,
     pick(at, CIV)
     show_week(at, "gantt_snap", 0)
     assert_whole(at, "gantt")
+    waiting = "The task code Trade is not in this update"
+    assert any(element.type in TEXTS and plain(element).startswith(waiting) for element, _ in leaves(at.main))
     for page in ("earned_value", "ppc", "gantt"):  # Earned value is on the update the Gantt shows
         go(at, page)
         if page != "ppc":  # its weeks start at the second update
@@ -516,6 +518,30 @@ def test_back_from_the_gantt_the_page_left_says_what_it_reads(site):
     _ok(site)
     states = {assert_figure_and_sentence_agree(go(site, page), page) for page in ("ppc", "earned_value")}
     assert len(states) == 1
+
+
+def test_back_from_the_gantt_the_filter_of_the_page_left_is_in_force_again(site, monkeypatch):
+    """PPC on CIV, left for the Gantt by the row of C, not started: whole there, CIV again by "Back to"."""
+    go(site, "ppc")
+    choose_code(site, "Trade")
+    pick(site, CIV)
+    drawn = ui.st.dataframe
+
+    def with_the_first_row_selected(data=None, **options):
+        shown = drawn(data, **options)
+        return SimpleNamespace(selection=SimpleNamespace(rows=[0])) if "on_select" in options else shown
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ui.st, "dataframe", with_the_first_row_selected)
+        site.run()
+        next(button for button in site.button if button.label == "Open C in the Gantt").click().run()
+    go(site, "gantt")
+    assert_whole(site, "gantt")
+    site.button(key="gantt_back").click().run()
+    _ok(site)
+    for page in ("ppc", "gantt", "earned_value"):
+        go(site, page)
+        assert_filtered(site, page, OF_CIV, "Trade", "CIV")
 
 
 def test_a_task_the_filter_hides_is_found_by_ask_once_the_filter_said_in_view_is_cleared(site):

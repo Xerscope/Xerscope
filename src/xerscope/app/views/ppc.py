@@ -38,7 +38,7 @@ from xerscope.analysis.updates.progress import (
     unplanned_work,
 )
 from xerscope.app.base import ui
-from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.code_picker import pick_code_filter, say_code_filter
 from xerscope.app.base.columns import COLUMNS
 from xerscope.app.base.session import counted
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
@@ -281,14 +281,15 @@ def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFr
             )
 
 
-def show_renumbered(pairs: pd.DataFrame) -> None:
+def show_renumbered(pairs: pd.DataFrame, scope: str) -> None:
+    """Name the tasks renumbered since last week; ``scope``: the words that say where, "" on a page not filtered."""
     if pairs.empty:
         return
     listed = ", ".join(f"{ui.md_text(a)} → {ui.md_text(b)}" for a, b in pairs.itertuples(index=False))
     ui.notices(
         [
             ui.Notice(
-                f"{counted(len(pairs), 'Task ID')} changed since last week: their commitments leave the PPC.",
+                f"{counted(len(pairs), 'Task ID')} changed since last week{scope}: their commitments leave the PPC.",
                 f"Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. {listed}",
             )
         ]
@@ -437,13 +438,12 @@ with top:
         "listed apart. Weekly progress = actual in W minus actual in W−1.",
     )
 
-code_filter = pick_code_filter(current, "ppc")
-if code_filter is not None:
-    st.caption(
-        f"Filtered on {ui.md_text(code_filter.type_name)}: every block below counts only the tasks "
-        "picked, in the update that makes each figure (W−1 for the commitments, W for the rest). "
-        "In a file without this code type, every task is without a value."
-    )
+code_filter = pick_code_filter(current)
+say_code_filter(
+    current,
+    "Every block below counts only the tasks picked, in the update that makes each figure (W−1 for the commitments, "
+    "W for the rest). In a file without this code type, no task has a value.",
+)
 ppc = ppc_by_week(store, include_overdue, code_filter)
 planned_tasks = previous.activities if code_filter is None else code_filter.keep(previous.activities, previous)
 asked = asked_funnel(
@@ -516,7 +516,7 @@ lookahead = memo(
 )
 show_lookahead(lookahead_of_week(lookahead, week_index), lookahead)
 show_asked_by_baseline(store, current, code_filter)
-show_renumbered(renumbered_tasks)
+show_renumbered(renumbered_tasks, "" if code_filter is None else " in the whole project")
 show_progress_by_wbs(wbs_progress)
 show_milestones_and_unplanned(milestones, unplanned)
 show_progress_by_activity(progress, previous, current)

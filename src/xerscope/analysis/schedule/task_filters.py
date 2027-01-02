@@ -203,7 +203,8 @@ class CodeFilter:
     keeps no task, unless ``without_value``, which adds the tasks assigned no value of the code.
 
     ``listed``: the picks taken from the list, not typed. The label of a user defined field's value is the value alone,
-    so only this tells "Lot 1" picked from "Lot 1" typed: picked, it keeps nothing in a file that holds "Lot 10" only.
+    so only this tells "Lot 1" picked from "Lot 1" typed: picked, it keeps nothing in a file that holds "Lot 10" only;
+    typed, it keeps both in a file that holds both.
     """
 
     type_name: str
@@ -224,13 +225,17 @@ class CodeFilter:
         code_ids: dict[str, set[str]] = {}
         for code_type, by_label in labels.items():
             rows = values[values["code_type"] == code_type]
-            picks = self._field_picks(by_label) if is_user_field(rows["code_id"]).all() else code_picks
-            code_ids[code_type] = matching_code_ids(rows, by_label, picks)
+            if is_user_field(rows["code_id"]).all():
+                code_ids[code_type] = self._field_code_ids(rows, by_label)
+            else:
+                code_ids[code_type] = matching_code_ids(rows, by_label, code_picks)
         return code_ids
 
-    def _field_picks(self, values: Collection[str]) -> list[str]:
-        """Return the picks a user defined field holding ``values`` reads: not one taken from another file's list."""
-        return [pick for pick in self.picks if pick in values or pick not in self.listed]
+    def _field_code_ids(self, rows: pd.DataFrame, by_label: dict[str, str]) -> set[str]:
+        """Return the values of a user defined field picked: those ``listed`` exactly, every one containing a text."""
+        typed = [pick for pick in self.picks if pick not in self.listed]
+        exact = {by_label[pick] for pick in self.picks if pick in self.listed and pick in by_label}
+        return exact | matching_code_ids(rows, {}, typed)
 
     def keep(self, rows: pd.DataFrame, snapshot: Snapshot) -> pd.DataFrame:
         """Return the rows of ``rows`` (column ``task_code``) whose task `tasks` holds, in their order."""

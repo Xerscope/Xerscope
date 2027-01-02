@@ -538,7 +538,8 @@ deleted`, `in_update` false) and left out of both counts. `unplanned_work`: acti
 not milestone nor LOE, with an actual start on or before W's data date, out of the counts.
 `code_filter`: the commitments of the tasks an activity code holds in W-1's file; with "Tasks
 without a value" ticked, also those assigned no value of the code there, all of them when that file has no such code
-(`CodeFilter.without_value`). `note`
+(`CodeFilter.without_value`). A value taken from the list of a user defined field is that value exactly; a text typed
+keeps every value containing it, also in a file where it is itself a value (`CodeFilter.listed`). `note`
 (`_notes`): a pair more than 7 calendar days apart (`PPC_WEEK_DAYS`, dates compared at midnight: an
 update missing, the point holds the commitments of every week between the two data dates), a W
 without a data date (no commitment), a W-1 whose open activities have no date at all, Activity IDs

@@ -449,8 +449,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `remote_server` reads `access.sign_in`;
   `base.columns` reads no app module;
   `base.ui` reads `base.columns`, `base.glossary`, `base.table_filters` and `base.theme`;
-  `page.explanation_panel`, `page.task_panel`, `baseline.xml_baselines`, `base.session`,
-  `base.file_headers` and `base.code_picker` read `base.ui`;
+  `page.explanation_panel`, `page.task_panel`, `baseline.xml_baselines`, `base.session` and `base.file_headers` read
+  `base.ui`; `base.code_picker` reads `base.session` and `base.ui`;
   `page.activity_details` reads `base.ui` and `page.longer_task_section`;
   `page.longer_task_section` reads `baseline.baselines`, `base.session`, `base.ui`, `page.cache` and `page.downloads`;
   `baseline.kept_baselines` reads `base.session`;
@@ -527,6 +527,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   column (`keep_mask`); no Streamlit.
 - **`base/code_picker.py`:** the widgets that pick a task code (a P6 activity code or a text user defined
   field), then its values or the tasks without one, with the number of tasks of each, and the task codes a page may group by.
+  What is picked is held in the session (`CODE_FILTER`), one filter for the Gantt, PPC & progress and Earned value, which
+  `say_code_filter` says in view with the button that clears it; the widgets show it, and no page copies it.
 - **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
   their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
 

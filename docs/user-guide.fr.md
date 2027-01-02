@@ -121,8 +121,18 @@ Quelques lectures diffèrent de ce que suggère un coup d'œil rapide aux tables
   proposé pour regrouper (**Group by**, **Share the variance by**, **Read the slip by**) : la page le nomme. Un code
   d'activité n'a pas cette limite.
 - Une valeur choisie dans la liste reste cette valeur quand on affiche une autre mise à jour : si celle-ci ne la
-  contient pas, aucune tâche n'est gardée. Si elle ne contient aucune valeur de ce code, la liste ne le propose plus et le filtre
-  est retiré. Un texte saisi garde toutes les valeurs qui le contiennent.
+  contient pas, aucune tâche n'est gardée. Un texte saisi garde toutes les valeurs qui le contiennent, dans chaque mise à jour.
+- Le code de tâche, ses valeurs et **Tasks without a value** forment un seul filtre pour la session : choisi dans
+  **Gantt & WBS**, **PPC & progress** ou **Earned value**, il s'applique aux trois pages et s'y trouve encore au retour.
+  Chacune le dit au-dessus de ses chiffres (`Filtered on Discipline: CIV. …`), avec le bouton **Clear the filter**
+  (Effacer le filtre), qui le retire des trois. Les **Figures** (Chiffres) du Gantt restent ceux du projet entier, et le
+  disent. La page Debug garde son propre filtre.
+- Une mise à jour qui ne contient aucune valeur du code est lue en entier, et une ligne le dit. Le filtre s'applique de
+  nouveau dans une mise à jour qui contient le code, même dans une autre série de fichiers : utilisez-y **Clear the
+  filter**, ou choisissez un autre code sur n'importe laquelle des trois pages.
+- Une tâche ou un ensemble de tâches ouvert dans le Gantt depuis une autre page s'affiche sans le filtre, qui pourrait
+  le masquer. **Back to …** (Retour à) remet le filtre tel qu'il était ; le menu ne le remet pas. **Ask the schedule**
+  s'ajoute au filtre.
 - **Tasks without a value** (Tâches sans valeur), sous la liste, ajoute les tâches qui n'ont aucune valeur de ce code à
   celles des valeurs choisies ; seule, la case ne garde qu'elles. Dans une mise à jour qui ne contient pas le code, toutes
   les tâches sont sans valeur.

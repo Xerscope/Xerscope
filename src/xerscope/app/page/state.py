@@ -17,6 +17,7 @@ from xerscope.app.base.session import (
     BASELINE_SET,
     BL_EACH,
     BL_FILE,
+    CODE_FILTER,
     COMPARE_BL,
     COMPARE_FIRST,
     COMPARE_NONE,
@@ -326,12 +327,16 @@ def keep_picks(*keys: str) -> None:
 
 
 def _leave_for_gantt(snapshot: Snapshot | None, **state) -> None:
-    """Open the Gantt, on ``snapshot``'s update when given, with the page left and its picks to come back to."""
+    """Open the Gantt, on ``snapshot``'s update when given, with the page left and its picks to come back to.
+
+    The task code filter goes: it could hide the tasks asked for. "Back to" sets it again with the page's picks.
+    """
     if snapshot is not None:
         state[SNAP_CHOICE] = snapshot.label
     left = st.session_state[PAGE_SHOWN]
-    picks = {key: st.session_state[key] for key in left["keys"] if key in st.session_state}
-    go_to("gantt", **state, **{GANTT_ORIGIN: {"page": left["page"], "title": left["title"], "picks": picks}})
+    picks = {key: st.session_state[key] for key in (*left["keys"], CODE_FILTER) if key in st.session_state}
+    origin = {"page": left["page"], "title": left["title"], "picks": picks}
+    go_to("gantt", **state, **{CODE_FILTER: None, GANTT_ORIGIN: origin})
 
 
 def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:

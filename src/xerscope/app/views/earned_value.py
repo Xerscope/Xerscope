@@ -60,7 +60,7 @@ from xerscope.analysis.readings import (
 )
 from xerscope.analysis.schedule.baseline import EV_BASES
 from xerscope.app.base import ui
-from xerscope.app.base.code_picker import pick_code_filter, types_to_group_by
+from xerscope.app.base.code_picker import pick_code_filter, say_code_filter, types_to_group_by
 from xerscope.app.base.session import counted
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.page.cache import (
@@ -740,7 +740,11 @@ with top:
         rule=checks_rule(baseline),
     )
     baseline_warnings(snapshot, baseline)
-code_filter = pick_code_filter(snapshot, "ev")
+code_filter = pick_code_filter(snapshot)
+say_code_filter(
+    snapshot,
+    "BAC, PV, EV, AC, ETC, BEI, ESmin, ESmax and the curves count only the tasks picked, read in each update.",
+)
 link = st.session_state.get("guid_link", False)
 # the chain of the updates, each true until the next: the same for whichever update is shown
 weeks = memo(("weeks_on_their_schedule", code_filter), weeks_on_their_schedule, store, code_filter, link)
@@ -765,14 +769,9 @@ if baseline.bac_hours <= 0:
     st.stop()
 
 part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filter)
-if code_filter is not None:
-    st.caption(
-        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI, ESmin, ESmax and the curves "
-        "count only the tasks picked, read in each update."
-    )
-    if part_baseline.bac_hours <= 0:
-        ui.notices([ui.Notice("The tasks picked have no labor hours in the baseline: nothing to earn.", "", "info")])
-        st.stop()
+if code_filter is not None and part_baseline.bac_hours <= 0:
+    ui.notices([ui.Notice("The tasks picked have no labor hours in the baseline: nothing to earn.", "", "info")])
+    st.stop()
 
 # which baseline: its label alone is not unique (two baselines of one P6 XML export with the same data
 # date); its source and the project it was read from are ("planned dates" baselines differ per update);

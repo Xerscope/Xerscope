@@ -102,8 +102,15 @@ A few readings differ from what a quick look at the XER tables suggests:
   to group by (**Group by**, **Share the variance by**, **Read the slip by**): the page names it. An activity code
   has no such limit.
 - A value picked from the list stays that value when another update is shown: an update that does not hold it keeps no
-  task. When that update holds no value of the code at all, the list no longer offers the code, and the filter is
-  dropped. A text typed keeps every value containing it.
+  task. A text typed keeps every value containing it, in every update.
+- The task code, its values and **Tasks without a value** are one filter for the session: picked on **Gantt & WBS**,
+  **PPC & progress** or **Earned value**, it is in force on the three, and still there when you come back. Each says so
+  above its figures (`Filtered on Discipline: CIV. …`), with the button **Clear the filter**, which removes it from the
+  three. The **Figures** of the Gantt stay those of the whole project, and say it. The Debug page keeps its own filter.
+- An update that holds no value of the code is read whole, and one line says so. The filter applies again in an update
+  that holds the code, also in another series of files: **Clear the filter** there, or pick another code on any of the three pages.
+- A task or a set of tasks opened in the Gantt from another page is shown without the filter, which could hide it.
+  **Back to …** sets the filter again as it was; the menu does not. **Ask the schedule** adds to the filter.
 - **Tasks without a value**, under the list, adds the tasks assigned no value of the code to those of the values picked;
   alone, it keeps only them. In an update that does not hold the code, every task is without a value.
 - The line under it counts the tasks of each value in the update shown, before the page's other filters:
