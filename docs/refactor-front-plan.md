@@ -30,7 +30,7 @@ executor).
 | P11a layer rules, computations out of pages | Open | `app/diagnostic.py` and `expected_finish_forms.py` still in `app/` (`cli` imports `app.diagnostic`, `LAYERS` in `tests/test_architecture.py`); `INDEX_ALERT`, `PPC_TARGET` still in `viz/charts.py`; no `Settings.index_alert` |
 | P11b export data date from the model | Open | `views/export._data_date` still reads `last_recalc_date` only |
 | P12a `ui.py` split | Partial | `app/theme.py` (`apply_style`, `font_fallback_css`), `app/table_filters.py`, `app/base/columns.py` (`COLUMNS`); `ui.py` keeps `runtime_table` and the entry point `filter_rows`, and is 749 lines. Differs from the Choice: the dispatch is `table_filters.keep_mask(kind, text, values)`, not `_mask`, and `tests/test_table_filters.py` still imports `ui`, not the new module |
-| P12b one missing-value mechanism | Open | `ui.blank_missing`, `ui.numbers_as_text` and the `placeholder` all still in `ui.py` |
+| P12b one missing-value mechanism | Open | `ui.numbers_as_text` is gone: the `placeholder` writes the dash of a number or a date; `ui.blank_missing` still writes that of a text column |
 | P13 readings | Done | `analysis/explain.py` `Reading`, `READINGS` (51 keys); `ui.chart(figure, reading=…)`, `ui.reading_popover`, `ui.table(…, reading=…)`; `tests/test_readings.py`; `XERSCOPE_STRICT_READINGS` set by `tests/conftest.py` |
 | P14 widget help texts | Done | `tests/test_widget_help.py` (every page, the Files window, every widget call of `app/`) |
 | P15 Panel, Download, Table contracts | Done | `explanation_panel.metric_panel`; `help_text` on `downloads.show_download` / `built_download`; `ui.COLUMNS` entries are `(label, kind, help)`; `ui.table(…, empty=…)`; `tests/test_table_contract.py` |

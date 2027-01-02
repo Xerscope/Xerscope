@@ -80,17 +80,18 @@ def table(frame: pd.DataFrame, *, key: str, reason: str = NO_ROW, **kwargs) -> N
     ui.caption_why_empty(frame, reason)
 
 
-def one_type_per_column(frame: pd.DataFrame) -> pd.DataFrame:
-    """A block whose columns may mix numbers, flags and "absent": written as text, since Arrow needs one type.
-
-    The columns of numbers alone stay numbers, and sort as such.
-    """
-    return frame.astype(dict.fromkeys(frame.select_dtypes(exclude="number").columns, str))
-
-
 def as_stored(frame: pd.DataFrame) -> dict:
-    """The ``overrides`` of ``table`` that write the numbers of a block with all their decimals."""
-    return {column: st.column_config.NumberColumn(column) for column in frame.select_dtypes("number").columns}
+    """The ``frame`` and ``overrides`` of ``table`` for a block whose columns may mix numbers, flags and "absent".
+
+    Those are written as text, since Arrow needs one type. The columns of numbers alone stay numbers, whatever type
+    the block built them with: they sort as such and keep all their decimals ("plain"; without a format the grid
+    draws four).
+    """
+    numbers = frame.infer_objects().select_dtypes("number")
+    return {
+        "frame": frame.astype({column: numbers.dtypes.get(column, str) for column in frame.columns}),
+        "overrides": dict.fromkeys(numbers, st.column_config.NumberColumn(format="plain")),
+    }
 
 
 def zip_tag(anonymous: bool, *extra: object) -> tuple:
@@ -341,7 +342,7 @@ with st.expander("7 · Costs in the file (TASKRSRC, PROJCOST)", key="debug_costs
         "Whether the file carries costs: P6 computes its cost-based Schedule Performance Index from them, "
         "xerscope's SPI (labor units) from hours. absent: the column is missing or blank on every row."
     )
-    table(one_type_per_column(frames["07_costs"]), key="debug_07_costs", overrides=as_stored(frames["07_costs"]))
+    table(**as_stored(frames["07_costs"]), key="debug_07_costs")
 
 with st.expander("8 · Earned Value settings of the WBS (PROJWBS)", key="debug_ev_settings"):
     st.caption(
@@ -564,11 +565,7 @@ with st.expander("11 · Project settings (PROJECT, TASK.complete_pct_type)", key
         "baseline_names_to_export: number of names only. tasks_*: the project's tasks by % complete type. "
         "Below, what each field is in P6 and where that is written; unverified where no source settles it."
     )
-    table(
-        one_type_per_column(frames["11_project_settings"]),
-        key="debug_11_project_settings",
-        overrides=as_stored(frames["11_project_settings"]),
-    )
+    table(**as_stored(frames["11_project_settings"]), key="debug_11_project_settings")
     table(diagnostic.project_settings_meaning_table(), key="debug_11_project_settings_meaning")
 
 # not on a deployed instance: the block names the server's folders, the package path and versions
@@ -590,11 +587,7 @@ with st.expander("13 · Calendar detail (CALENDAR.clndr_data, hours per time per
         "weekday it replaces. 24:00 is the end of the day."
     )
     calendar_frames = {name: frame for name, frame in frames.items() if name.startswith("13_")}
-    table(
-        one_type_per_column(calendar_frames["13_calendar_summary"]),
-        key="debug_13_calendar_summary",
-        overrides=as_stored(calendar_frames["13_calendar_summary"]),
-    )
+    table(**as_stored(calendar_frames["13_calendar_summary"]), key="debug_13_calendar_summary")
     table(calendar_frames["13_calendar_week"], key="debug_13_calendar_week")
     table(
         calendar_frames["13_calendar_exceptions"],

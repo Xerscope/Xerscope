@@ -400,6 +400,7 @@ def test_the_spi_over_four_weeks_is_titled_and_written_as_the_other_indices_in_a
 def test_fmt_number_and_tables_write_a_dash_for_a_missing_value():
     assert ui.fmt_number(1.26) == "1.3" and ui.fmt_number(None) == "–" and ui.fmt_number(float("nan"), "{:d}", "") == ""
     frame = pd.DataFrame({"total_float_d": [2.0, None], "spi": [None, 0.896], "note": [None, "x"]})
+    assert ui.column_config(frame)["total_float_d"]["type_config"]["format"] == "%.1f"  # 2.0, not 2
     shown = ui.blank_missing(frame.assign(beyond_pct=[None, None]))
     assert list(shown["note"]) == ["–", "x"]
     assert shown["spi"].isna().sum() == 1  # the placeholder of ui.table writes the dash of a number

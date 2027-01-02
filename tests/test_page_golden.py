@@ -28,7 +28,7 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.app.base.columns import COLUMNS
-from xerscope.app.base.ui import TYPED_KINDS
+from xerscope.app.base.ui import MISSING, TYPED_KINDS
 
 pytestmark = pytest.mark.oracle("characterization")
 
@@ -96,7 +96,8 @@ def typed_columns_as_text(element) -> list[str]:
 
 @pytest.fixture(scope="module")
 def visited(sample_dir):
-    """What each page lists, and per place the numbers and dates its tables hold as text."""
+    """What each page lists, per place the numbers and dates its tables hold as text, and what the Files window
+    writes for a missing value."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("XERSCOPE_DATA", str(sample_dir))
         patch.delenv("XERSCOPE_BASELINE", raising=False)
@@ -112,7 +113,7 @@ def visited(sample_dir):
         open_files(app)
         in_window = next(table for table in app.dataframe if "selected_by" in table.value.columns)
         as_text["Files window"] = set(typed_columns_as_text(in_window))
-        yield observed, as_text
+        yield observed, as_text, in_window.proto.placeholder
 
 
 @pytest.fixture(scope="module")
@@ -135,6 +136,12 @@ def test_the_listing_reads_every_kind_of_element_the_pages_use(pages):
 def test_a_number_or_a_date_reaches_a_table_as_such(visited, place):
     """A click on a heading sorts text letter by letter: -10 before -2, "02 Nov 2026" before "05 Oct 2026"."""
     assert visited[1][place] == set()
+
+
+@pytest.mark.oracle("property")
+def test_the_files_window_writes_a_dash_for_a_missing_status_date(visited):
+    """The date is typed: without a placeholder st.dataframe writes "None"."""
+    assert visited[2] == MISSING
 
 
 def test_a_number_written_as_text_is_seen():

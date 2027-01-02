@@ -854,6 +854,35 @@ def test_the_app_skips_a_file_without_a_status_date(tmp_path, monkeypatch):
     ]
 
 
+@pytest.mark.oracle("property")
+def test_debug_keeps_counts_as_numbers_and_writes_them_with_all_their_decimals(tmp_path, monkeypatch):
+    """Two projects, of 9 tasks and of 10: as text, a click on a count gives 10 before 9. A cost of 83.33333333 is
+    stored: without a format the grid draws 83.3333."""
+    text = xer_text(
+        [todo(f"A{i}", complete_pct_type="CP_Phys") for i in range(10)],
+        assign=[{"task_code": "A0", "rsrc_id": "900", "target_cost": "83.33333333"}],
+        costs=[{"task_code": "A0", "target_cost": "300"}],
+    )
+    text = with_second_project(text, "COPY", [f"B{i}" for i in range(9)], "2026-03-02 08:00")
+    (tmp_path / "w1.xer").write_text(text, encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/debug.py").run()
+    _ok(at)
+    tables = {
+        name: next(d for d in at.dataframe if name in d.value.columns)
+        for name in ("tasks_CP_Phys", "target_cost_total", "day_lengths_from_periods")
+    }
+    settings = tables["tasks_CP_Phys"].value
+    counts = ["tasks_CP_Phys", "tasks_CP_Drtn", "tasks_CP_Units", "tasks_pct_blank", "tasks_pct_other"]
+    assert all(pd.api.types.is_integer_dtype(settings[column]) for column in counts)
+    assert sorted(settings["tasks_CP_Phys"] + settings["tasks_CP_Drtn"]) == [9, 10]
+    assert tables["target_cost_total"].value["target_cost_total"].tolist() == [83.33333333, 300.0]
+    for element in tables.values():
+        config = json.loads(element.proto.columns)
+        numbers = element.value.select_dtypes("number").columns
+        assert len(numbers) and all(config[column]["type_config"]["format"] == "plain" for column in numbers)
+
+
 def test_empty_state_explains_what_to_do_under_the_page_title(monkeypatch):
     monkeypatch.delenv("XERSCOPE_DATA", raising=False)
     at = AppTest.from_file(APP, default_timeout=60).run()
@@ -3552,8 +3581,7 @@ def test_earned_value_vac_delta_starts_with_its_sign_and_indices_read_to_two_dec
     assert re.fullmatch(r"\d\.\d\d", metrics["SPI (labor units)"].value)
     assert metrics["SPI (labor units)"].delta == ""
     series = next(d.value for d in app.dataframe if {"data_date", "spi"} <= set(d.value.columns))
-    assert series["spi"].iloc[0] == "–" and re.fullmatch(r"\d\.\d\d", series["spi"].iloc[-1])
-    assert "None" not in series.astype(str).to_numpy()
+    assert pd.isna(series["spi"].iloc[0]) and series["spi"].iloc[-1] > 0  # numbers: the dash is the placeholder's
 
 
 def test_gantt_table_view_writes_a_dash_for_a_missing_float_and_shrinks_to_its_rows(app):
