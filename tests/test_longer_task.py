@@ -12,7 +12,8 @@ import pandas as pd
 import pytest
 from xerkit import FM, SM, active, done, hours, snap, todo
 
-from xerscope.analysis.schedule import cpm, longer_task
+from xerscope.analysis.schedule import cpm
+from xerscope.analysis.schedule.what_if import longer_task
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -138,6 +139,12 @@ def test_a_task_is_listed_from_one_working_day_later(hours_of_a, expected):
     assert project_finish_later_d == pytest.approx(hours_of_a / 8, abs=0.01)
 
 
+def test_two_minutes_short_of_a_day_is_not_a_day():
+    """Z (1) waits for X (5) until Mon 9. A (7 h 58 min), 40 h longer, ends Mon 9 16:58 and holds Z 7 h 58 min later."""
+    tasks = [lasting("X", 5), todo("A", **hours(8 - 2 / 60)), lasting("Z", 1)]
+    assert effect(tasks, [*following("X", "Z"), *following("A", "Z")], 5)[0] == {}
+
+
 @pytest.mark.parametrize(("days", "expected"), [(4, ({}, 0)), (5, ({"Z": 1}, 1))])
 def test_nobody_moves_up_to_the_free_float(days, expected):
     """A (1) is on Mon 2 and Z (1) waits for X (5) until Mon 9: 4 days of free float. 5 days longer, Z is on Tue 10."""
@@ -252,6 +259,17 @@ def test_a_mandatory_date_downstream_stops_the_delay():
     result = longer_task.recalculate_longer(held_by_a_mandatory_start(), "A", 5)
     assert (days_later(result), result.project_finish_later_d) == ({}, 0)
     assert result.held_by == [("Z", "mandatory date")]
+
+
+@pytest.mark.parametrize(("days", "expected"), [(4, []), (5, [("Z", "mandatory date")])])
+def test_a_mandatory_date_the_delay_does_not_reach_is_not_named(days, expected):
+    """A (1) is on Mon 2, C after it is complete, and Z starts Mon 9 whatever the logic: Tue 3 to Fri 6 are free.
+
+    4 days longer, A ends Fri 6: the float takes the whole delay. 5 days longer, A ends Mon 9, past the date of Z.
+    """
+    held = lasting("Z", 5, cstr_type="CS_MANDSTART", cstr_date="2026-03-09 08:00")
+    plan = snap([lasting("A", 1), done("C"), held], following("A", "C", "Z"))
+    assert longer_task.recalculate_longer(plan, "A", days).held_by == expected
 
 
 def test_an_expected_finish_downstream_stops_the_delay():

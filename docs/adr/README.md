@@ -88,6 +88,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0049](0049-analysis-foldered-by-what-is-compared.md) | The modules of analysis are foldered by what they compare | Accepted | 2026-12-23 |
 | [ADR-0052](0052-finishes-asked-beside-the-most-ever-done.md) | The finishes a plan asks for are read beside the most the site ever finished, and beside the baseline's busiest window | Accepted | 2026-12-25 |
 | [ADR-0053](0053-critical-path-drag-by-recalculation-recovery-by-minimum-cut.md) | Critical path drag by recalculation, recovery by minimum cut | Accepted | 2026-12-25 |
+| [ADR-0054](0054-who-a-longer-task-moves-is-recalculated.md) | Who a longer task moves is recalculated, one task at a time | Accepted | 2027-01-02 |
 
 ## Pending
 

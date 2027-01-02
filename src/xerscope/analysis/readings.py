@@ -1362,6 +1362,20 @@ READINGS: dict[str, Reading] = {
     ),
     "task_resources": TASK_TABLES_READING,
     "task_logic": TASK_TABLES_READING,
+    "longer_task": Reading(
+        how=(
+            "one row per open task or milestone that finishes later by 1 working day or more of its own calendar, the "
+            "soonest start first; level of effort left out. Before: the plan recalculated as it is. After: the same "
+            "with the working days asked added to the Remaining Duration of the task shown, and to no other. Total "
+            "float before: what the task has in the plan. Immediate successor: a relationship goes straight from the "
+            "task shown to this one."
+        ),
+        conclude="warn the immediate successors first, the soonest start at the top; then look at the project finish.",
+        source=(
+            "xerscope CPM (`longer_task.recalculate_longer`), on the scheduling options of the file; the 1 working day "
+            "is xerscope's (docs/formulas.md §5.6)."
+        ),
+    ),
     "tasks_table": Reading(
         how=(
             "P6's Activities view without its bars: the WBS tree, each node followed by its tasks, in P6's WBS "

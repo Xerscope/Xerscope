@@ -239,6 +239,7 @@ carry no pointer logic of their own.
 | `updates/longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated; `driving_tasks`: the same, or P6's flag alone) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series; `open_path`, `next_lowest_float` | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
 | `schedule/ev_techniques.py` | snapshot → the earned value technique of each WBS node (`ev_technique`) and the Performance % Complete of each activity (`performance_pct`) | one update alone: `evm.py` earns with it, `progress.py` reads the week's earned hours from it; 0/100, 50/50 and custom are modelled, the other techniques earn on the activity % complete and are listed (`NOT_MODELLED_TECHNIQUES`) |
 | `schedule/event_fragnet.py` | snapshot + an `Event` typed by the planner → the plan with the event inserted as new activities (`with_event`), or `EventError` with the reason | FS links without lag, the first step on or after the event's first day; the plan given and the engine are unchanged; nothing is kept ([ADR-0057](adr/0057-an-event-is-typed-and-not-kept.md)) |
+| `schedule/what_if/longer_task.py` | snapshot + one task + working days → the open tasks that finish later by 1 working day or more when that task lasts longer, the project finish before and after, and what limits the answer (`recalculate_longer`); or the sentence that says why the question is not offered (`why_not_offered`) | One recalculation beyond the plan, the engine and the file unchanged ([formulas.md](formulas.md) 5.6, [ADR-0054](adr/0054-who-a-longer-task-moves-is-recalculated.md)) |
 | `schedule/recovery/replay.py` | snapshot → the forward pass, as the update stands or with no work left on a task (`plain_run`, `without_work`, `finish_of`, `days_won`) | one update alone; `cpm.Recalculation` without the backward pass, which does not move the project finish |
 | `schedule/recovery/driving_network.py` | a forward pass → `DrivingNetwork` (`driving_network`: the ends of the tasks that lead to the finish, and what gives each its date); `is_only_way` | read on the bounds of the forward pass, not on `is_driving_link`: work done out of sequence passes a date on ([ADR-0053](adr/0053-critical-path-drag-by-recalculation-recovery-by-minimum-cut.md)) |
 | `schedule/recovery/finish_levers.py` | snapshot → `FinishLevers` (`finish_levers`: the working days each driving task, lag or constraint holds the finish) | critical path drag by recalculation ([formulas.md](formulas.md) 5.7); printed by `xerscope recovery` |
@@ -448,8 +449,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `remote_server` reads `access.sign_in`;
   `base.columns` reads no app module;
   `base.ui` reads `base.columns`, `base.glossary`, `base.table_filters` and `base.theme`;
-  `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines`, `base.session`,
+  `page.explanation_panel`, `page.task_panel`, `baseline.xml_baselines`, `base.session`,
   `base.file_headers` and `base.code_picker` read `base.ui`;
+  `page.activity_details` reads `base.ui` and `page.longer_task_section`;
+  `page.longer_task_section` reads `baseline.baselines`, `base.session`, `base.ui`, `page.cache` and `page.downloads`;
   `baseline.kept_baselines` reads `base.session`;
   `baseline.baseline_file` reads `base.file_headers`, `baseline.kept_baselines` and `base.session`;
   `baseline.baseline_export` reads `baseline.baseline_file`, `base.session` and `baseline.xml_baselines`;
@@ -617,7 +620,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors
   on the right, the driving flag of each link recalculated by the CPM); as one block under the
   Gantt (`show_card`) or as P6's tabs General, Status, Resources, Relationships, Constraints on
-  the Tasks page (`show_activity_details`).
+  the Tasks page (`show_activity_details`), which adds the tab of `longer_task_section`.
+- **`page/longer_task_section.py`:** the tab **If this task lasts longer** of a task's details, on the Gantt and on the
+  Tasks page (`show_longer_task`): the working days asked, then the tasks that finish later
+  (`analysis/schedule/what_if/longer_task.py`). Nothing is calculated before **Recalculate** is pressed.
 - **`page/task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart
@@ -840,6 +846,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_site_alerts.py` | DX-01 and DX-02 by hand cases: one or several activities, day before and after the finish, 14 and 15 days, latest update of a folder |
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_duration_cuts.py` | the remaining durations shortened before the start: what is listed, in which days, the finish with the first durations put back |
+| `test_longer_task.py`, `test_longer_task_page.py` | one task made longer, on networks dated by hand: who is listed and from when, the dates that stop the delay, the scheduling options; on the page, each sentence only when it applies, and the download |
 | `test_shortened_durations_page.py` | the same on the Delay analysis page: the sentence under the cards and the list of the tasks, dates counted by hand |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_baseline_lookahead.py` | what the baseline asks for in the next four weeks: hand-dated tasks, the bounds of the 28 days, the page with and without a baseline |

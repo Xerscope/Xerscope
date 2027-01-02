@@ -511,6 +511,17 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "matched": ("Matched", "int", "Tasks found in both updates, matched by Task ID."),
     "added": ("Added", "int", "Tasks the update holds and the previous one did not."),
     "float_before_d": ("Total float before (wd)", "d1", ""),
+    # the tasks that finish later when one task lasts longer (analysis/schedule/what_if/longer_task.py)
+    "start_before": ("Start before", "date", "Start of the work still to do, in the plan recalculated as it is."),
+    "start_after": ("Start after", "date", "The same, with the task made longer."),
+    "finish_before": ("Finish before", "date", "Early finish in the plan recalculated as it is."),
+    "finish_after": ("Finish after", "date", "Early finish with the task made longer."),
+    "finish_later_d": ("Finish later by (wd)", "d1", "Working days of its own calendar between the two finishes."),
+    "immediate_successor": (
+        "Immediate successor",
+        "bool",
+        "A relationship goes straight from the task made longer to this one.",
+    ),
     # the tasks whose remaining duration was shortened before the start (analysis/updates/duration_cuts.py)
     "first_d": (
         "Remaining duration, first update (wd)",

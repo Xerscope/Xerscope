@@ -37,6 +37,8 @@ from xerscope.app.page.downloads import (
     sources_of,
 )
 from xerscope.app.page.gantt_drawing import drawing_to_send, send_again
+from xerscope.app.page.longer_task_section import TITLE as LONGER_TITLE
+from xerscope.app.page.longer_task_section import show_longer_task
 from xerscope.app.page.sets import show_steps
 from xerscope.app.page.state import (
     checks_rule,
@@ -684,10 +686,12 @@ def show_explorer(task_code: str, settings) -> None:
 
 def show_details(task_code: str) -> None:
     """The task shown under the chart: its card and logic, its history, its neighbours' floats and
-    constraints, one tab each. The two tabs that read the logic of every update are written once open: each
-    update is scheduled for them, seconds on a large project."""
-    card, history, floats, trace = st.tabs(
-        ["Details", "History", "Floats and constraints", "Trace Logic settings"], key=TABS_KEY, on_change="rerun"
+    constraints, what moves if it lasts longer, one tab each. The two tabs that read the logic of every update
+    are written once open: each update is scheduled for them, seconds on a large project."""
+    card, history, floats, longer, trace = st.tabs(
+        ["Details", "History", "Floats and constraints", LONGER_TITLE, "Trace Logic settings"],
+        key=TABS_KEY,
+        on_change="rerun",
     )
     with trace:
         settings = st.container()
@@ -701,6 +705,9 @@ def show_details(task_code: str) -> None:
     if floats.open:
         with floats:
             show_trail(store, st.session_state[TRAIL_KEY], neighbours_by_update(task_code), open_task=open_from_panel)
+    if longer.open:
+        with longer:
+            show_longer_task(snapshot, task_code, open_task=open_from_panel)
 
 
 def neighbours_by_update(task_code: str) -> pd.DataFrame:

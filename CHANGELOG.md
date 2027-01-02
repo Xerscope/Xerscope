@@ -16,6 +16,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Gantt and Tasks: **If this task lasts longer**, in the details of a task. Set a number of working days and click
+  **Recalculate**: the tasks that finish later by 1 working day or more, with their dates before and after, and the
+  project finish. It is P6's longer Remaining Duration and F9, on the recalculation; the file is not changed. The page
+  says what stops the delay, which scheduling option was read, and that resources are not levelled.
 - User defined fields: the text fields of the tasks filter and group wherever an activity code does (Gantt, PPC &
   progress, Completion rate, Earned value, Delay analysis, Report, `report --code`, Site items), under the name
   `<title> (user defined field)`, and show in the task details. A field of more than 200 values filters only. Ask the

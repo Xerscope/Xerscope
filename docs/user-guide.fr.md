@@ -994,9 +994,21 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    `Échap` ferme une couche à la fois.
 7. Sous le graphique, les onglets donnent l'identité, le statut, les dates, les contraintes, les ressources et
    la logique de l'activité (**Details**), son **History**, ses marges et contraintes (**Floats and
-   constraints**) et les réglages de Trace Logic (**Trace Logic settings**). Les chiffres de la branche sont
-   sous **Figures** (Chiffres).
-8. Pour conserver les lignes affichées, ouvrez **Table view** (Vue tableau) et cliquez sur
+   constraints**), la réponse à **If this task lasts longer** (Si cette activité dure plus longtemps) et les
+   réglages de Trace Logic (**Trace Logic settings**). Les chiffres de la branche sont sous **Figures**
+   (Chiffres).
+8. Pour savoir qui est décalé quand l'activité prend plus de temps, ouvrez **If this task lasts longer** (le
+   dernier onglet sur la page **Tasks**), réglez **Working days longer** (Jours ouvrés en plus) et cliquez sur
+   **Recalculate** (Recalculer). Tout le planning est recalculé comme P6 le fait avec une durée restante plus
+   longue et F9 ; le fichier n'est pas modifié. La page donne la fin du projet avant et après, puis les activités
+   qui finissent plus tard de 1 jour ouvré ou plus, celle qui commence le plus tôt en premier, avec leurs dates,
+   leur marge totale dans le planning et si elles sont des successeurs immédiats. Quand aucune activité ne
+   bouge, elle donne la marge libre à la place. Les lignes sous la réponse disent ce qu'il faut garder en tête :
+   une date obligatoire ou une fin prévue (Expected Finish) qui arrête le retard, du travail fait hors séquence
+   et l'option de calcul lue, des dates du fichier qui ne sont pas celles recalculées, des ressources qui ne
+   sont pas nivelées. Une activité terminée, un jalon, un Level of Effort, une activité sans durée restante et
+   une activité As Late As Possible ont une phrase qui dit pourquoi il n'y a rien à calculer.
+9. Pour conserver les lignes affichées, ouvrez **Table view** (Vue tableau) et cliquez sur
    **Download CSV**.
 
 Pour filtrer le Gantt par une phrase, procédez comme suit sur la même page ; la page **Tasks** (Activités) a le
@@ -1415,8 +1427,8 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Menu | Page | Mise à jour | Contenu |
 |---|---|---|---|
 | Overview | **Overview** (page d'ouverture) | La dernière | Son titre dit quand le projet finit et les jours ouvrés perdus ou gagnés depuis la première mise à jour ; dessous, ceux de cette mise à jour. **Percent complete** (% d'avancement), **SPI (labor units)**, **Tasks complete**, **Critical tasks** ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **To look at** (À regarder), une fin qui recule dans cette mise à jour, le nombre de tâches non commencées dont la durée restante est plus courte que dans la première mise à jour chargée, le PPC et le SPI sous leur seuil et les critères P6 en échec, une fois calculés, chacun avec la page qui l'explique ; repliés : **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan, et **Updates loaded** (Mises à jour chargées). |
-| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code** (Code de tâche : code d'activité de P6 ou User Defined Field de type texte), **Date in a period** (Date dans une période : Any date), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
-| Schedule | **Tasks** (Activités) | Partagée | **Ask the schedule** ; le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
+| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code** (Code de tâche : code d'activité de P6 ou User Defined Field de type texte), **Date in a period** (Date dans une période : Any date), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **If this task lasts longer**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
+| Schedule | **Tasks** (Activités) | Partagée | **Ask the schedule** ; le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships**, **Constraints** et **If this task lasts longer**. |
 | Schedule | **Milestone trend** | La dernière | **Ask the schedule** ; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Ask the schedule**, **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; les durées restantes raccourcies avant le début et la fin avec les premières durées, avec la liste de ces tâches ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |

@@ -2582,6 +2582,12 @@ def _end_points(snapshot: Snapshot, frame: pd.DataFrame) -> list[str]:
     return [code for code in scheduled_work if code not in has_successor]
 
 
+def hours_given_up(base: Schedule, late: Schedule, delayed_code: str) -> pd.Series:
+    """Remaining hours an expected finish took back in ``late``, by Task ID, the delayed activity left out."""
+    shortened = (base.frame["rem_override_hr"] - late.frame["rem_override_hr"].reindex(base.frame.index)).fillna(0)
+    return shortened[(shortened > 1e-6) & (shortened.index != delayed_code)]
+
+
 def _delay_outcome(
     snapshot: Snapshot, target: pd.Series, delay_days: float, base: Schedule, late: Schedule
 ) -> _DelayOutcome:
@@ -2594,7 +2600,6 @@ def _delay_outcome(
         snapshot.calendar(target["clndr_id"]), base_finish.date(), (delayed_finish + pd.Timedelta(days=1)).date()
     )
     ends = base.frame.loc[end_points, "ef"]
-    shortened = (base.frame["rem_override_hr"] - late.frame["rem_override_hr"].reindex(base.frame.index)).fillna(0)
     return _DelayOutcome(
         code=code,
         delay_days=delay_days,
@@ -2605,7 +2610,7 @@ def _delay_outcome(
         own_move=late.frame.at[code, "ef"] - base.frame.at[code, "ef"],
         end_move=delayed_finish - base_finish,
         is_reached=late.frame.loc[ends.index[ends == base_finish], "ef"].max() > base_finish,
-        shortened_hr=shortened[(shortened > 1e-6) & (shortened.index != code)],
+        shortened_hr=hours_given_up(base, late, code),
     )
 
 
@@ -2646,7 +2651,7 @@ def _calendar_reading(snapshot: Snapshot, outcome: _DelayOutcome) -> str:
     )
 
 
-def _pinned_by_a_mandatory_date(activities: pd.DataFrame) -> list[dict]:
+def pinned_by_a_mandatory_date(activities: pd.DataFrame) -> list[dict]:
     """Open activities with a mandatory date: only open work can absorb a delay, a finished
     activity's mandatory date is history."""
     mandatory = activities["cstr_type"].isin(MANDATORY) | activities["cstr_type2"].isin(MANDATORY)
@@ -2679,7 +2684,7 @@ def _what_stops_the_delay(snapshot: Snapshot, outcome: _DelayOutcome) -> tuple[l
     follows_the_finish = links[(links["pred_code"] == code) & links["type"].isin(["FS", "FF"])]
     if not outcome.is_reached and follows_the_finish.empty:
         note += f"; {code} has no FS or FF successor: nothing follows its finish"
-    pinned = _pinned_by_a_mandatory_date(snapshot.activities)
+    pinned = pinned_by_a_mandatory_date(snapshot.activities)
     if pinned:
         note += f"; mandatory constraints may absorb it: {', '.join(pin['task_code'] for pin in pinned[:5])}"
     absorbing = _absorbing_expected_finishes(snapshot.activities, outcome)

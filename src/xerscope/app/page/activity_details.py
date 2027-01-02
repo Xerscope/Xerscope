@@ -16,6 +16,7 @@ import streamlit as st
 from xerscope.analysis.schedule.cpm import ScheduleError, schedule
 from xerscope.analysis.updates.activity_trail import constraint_text, driving_flags
 from xerscope.app.base import ui
+from xerscope.app.page import longer_task_section
 from xerscope.config import DATETIME_FMT
 from xerscope.xer.model import PCT_COMPLETE_TYPE, RSRC_TYPE, TASK_TYPE
 from xerscope.xer.user_field_values import is_user_field
@@ -263,12 +264,12 @@ def show_relationships(
             )
 
 
-ACTIVITY_TABS = ["General", "Status", "Resources", "Relationships", "Constraints"]
+ACTIVITY_TABS = ["General", "Status", "Resources", "Relationships", "Constraints", longer_task_section.TITLE]
 CARD_SECTIONS_BY_TAB = {"General": ["Identity"], "Status": ["Status", "Dates"], "Constraints": ["Constraints"]}
 
 
 def show_activity_details(snapshot, task_code: str, pick_task: Callable[[str], None]) -> None:
-    """Show the activity's details as P6's Activity Details tabs.
+    """Show the activity's details as P6's Activity Details tabs, and what moves if it lasts longer.
 
     The card's sections, its resources, its relationships (a row opens its activity through ``pick_task``).
     """
@@ -287,5 +288,7 @@ def _show_activity_tab(snapshot, task_code: str, name: str, sections: dict, pick
         show_resources(snapshot, task_code)
     elif name == "Relationships":
         show_relationships(snapshot, task_code, pick_task=pick_task)
+    elif name == longer_task_section.TITLE:
+        longer_task_section.show_longer_task(snapshot, task_code, pick_task=pick_task)
     else:
         st.html(card_html([(title, sections[title]) for title in CARD_SECTIONS_BY_TAB[name]]))

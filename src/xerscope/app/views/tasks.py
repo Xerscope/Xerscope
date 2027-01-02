@@ -5,8 +5,8 @@ without its timeline (viz.gantt_data): a WBS row folds open and closed, its band
 the columns are original and remaining duration, % complete, start, finish, total float. A click on an
 activity selects it. Below, for the activity selected, P6's Activity Details tabs (activity_details):
 General, Status, Resources, Relationships (predecessors on the left, successors on the right, the driving
-flag recalculated by the CPM), Constraints. Every value is read from the update picked. A sentence in Ask keeps
-some tasks: the tree holds them and their branches, open.
+flag recalculated by the CPM), Constraints, and a last tab, If this task lasts longer. Every value is
+read from the update picked. A sentence in Ask keeps some tasks: the tree holds them and their branches, open.
 """
 
 from functools import partial
@@ -44,7 +44,8 @@ with top:
         store,
         snapshot,
         lead="The WBS and its tasks as P6's Activities view lists them. Click a task for its details: "
-        "General, Status, Resources, Relationships (predecessors on the left, successors on the right), Constraints.",
+        "General, Status, Resources, Relationships (predecessors on the left, successors on the right), Constraints, "
+        "If this task lasts longer.",
     )
 
 

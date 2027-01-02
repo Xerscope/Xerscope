@@ -983,6 +983,44 @@ Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-sta
 start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
 must be found again, the expected values coming from a forward pass written in the test.
 
+### 5.6 If a task lasts longer (analysis/schedule/what_if/longer_task.py)
+
+Which tasks finish later when one task alone lasts N working days longer, and whether the project finish moves. Total
+float says how far the project finish is, free float whether an immediate successor moves; neither says who moves beyond
+it. P6 answers with a longer Remaining Duration in a copy of the project, scheduled again (F9); this is the same on the
+recalculation. Shown in the task's details, on the Gantt and on the Tasks page.
+Decision: [ADR-0054](adr/0054-who-a-longer-task-moves-is-recalculated.md).
+
+| Quantity | Definition |
+|---|---|
+| before, after | the plan recalculated as it is, and the same with N × the hours per day of the task's calendar added to its remaining duration. An expected finish on that task is put aside: it would take the days back |
+| tasks listed | open tasks and milestones, As Late As Possible included, whose early finish is later by 1 working day or more; level of effort, complete tasks and the task itself left out. The 1 working day is xerscope's: no source sets one |
+| `finish_later_d` | working days between the two early finishes, on the calendar of the task listed |
+| `start_before`, `start_after` | start of the remaining work: an actual start does not move |
+| `float_before_d` | total float in the plan recalculated, days of the task's calendar |
+| `immediate_successor` | a relationship goes straight from the task made longer to this one |
+| `project_finish_later_d` | working days of the project calendar between the two project finishes; below 0 when the project finishes earlier |
+| `free_float_d` | free float of the task made longer, in the plan |
+| `starts_earlier_d` | working days by which that task starts earlier, when an FF or SF link or a date holds its finish |
+| `held_by` | where the delay stops: a mandatory date the delay runs into (the work that leads to it then has a total float below 0), or an expected finish that takes remaining duration back, as in the critical path test (2.6) |
+| `scheduling_option` | the option for progressed work, given when a task is out of sequence (INT-02) |
+| `tasks_dated_otherwise` | open tasks whose early start or early finish in the file is not the one recalculated, to the minute |
+
+Not offered, with the reason: a complete task, a level of effort, a milestone, a task without remaining duration, an As
+Late As Possible task (made longer, it starts earlier).
+
+Worked example (`test_a_successor_as_late_as_possible_is_listed_with_its_dates`): A 3 d then P 1 d, As Late As
+Possible, then Z 2 d, which also waits for X 5 d, from Monday 2 March 2026. P is on Friday 6 and Z ends Tuesday 10. A, 5
+days longer, ends Wednesday 11: P is on Thursday 12 and Z ends Monday 16, 4 days later each.
+
+Limits:
+
+- Resources are not levelled: two tasks that share a crew do not delay each other.
+- The dates before are the recalculated ones. The page says how many tasks have others in the file.
+- Where negative float comes from something else (Must Finish By), a mandatory date further on can be named although the
+  delay does not reach it.
+- The engine's own limits (section 6) apply.
+
 ### 5.7 Days held by one task (analysis/schedule/recovery/finish_levers.py)
 
 The critical path drag, by its definition: "Set the activity's remaining duration to zero, reschedule, and see how far

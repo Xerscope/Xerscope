@@ -14,7 +14,8 @@ from test_app import _ok, _run, downloads  # noqa: F401
 from test_longer_task import following, lasting
 from xerkit import FM, active, done, hours, todo, xer_text
 
-from xerscope.analysis.schedule import cpm, longer_task
+from xerscope.analysis.schedule import cpm
+from xerscope.analysis.schedule.what_if import longer_task
 from xerscope.app.base.ui import COLUMNS
 
 pytestmark = pytest.mark.oracle("property")
@@ -241,6 +242,13 @@ def test_the_section_says_why_it_is_not_offered_and_has_no_button(tmp_path, monk
         pick(at, task_code)
         assert sentence in text_of(at), task_code
         assert recalculate_buttons(at) == [], task_code
+
+
+def test_a_loop_in_the_logic_is_said_instead_of_an_answer(tmp_path, monkeypatch):
+    """A and Z wait for each other: nothing can be recalculated, and the page stays up."""
+    at = ask(gantt_on(tmp_path, monkeypatch, TWO_TASKS, [*TWO_LINKS, ("Z", "A", "FS", 0)]))
+    assert "This update cannot be recalculated." in "\n".join(error.value for error in at.main.error)
+    assert tables(at) == [] and RESOURCES not in text_of(at)
 
 
 # --- words, columns, the Tasks page, downloads ----------------------------------------------------
